@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hcp.example/schemas/2.0-draft-3/operations/issuer-policy-update-request.json",
+  "title": "Issuer policy update request",
+  "description": "Issuer policy update request. Defined in 5.2.9 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "purpose": {
+      "$ref": "../common.json#/$defs/purposeCode"
+    },
+    "rule": {
+      "const": "issuer"
+    },
+    "expectedVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "expectedRuleToken": {
+      "$ref": "../common.json#/$defs/ruleToken"
+    },
+    "permittedPurposes": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "../common.json#/$defs/purposeCode"
+          },
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "purpose",
+    "version",
+    "rule",
+    "expectedVersion",
+    "expectedRuleToken",
+    "permittedPurposes"
+  ],
+  "additionalProperties": false
+}

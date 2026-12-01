@@ -212,5 +212,75 @@
     "timestamp",
     "participants"
   ],
-  "$comment": "eventType values: context.created, context.read, context.revised, context.recategorized, context.withdrawn, context.hardDeleted, context.confirmed, context.exported, context.imported, context.expired, context.credentialStatus, grant.issued, grant.revoked, grant.expired, delegation.established, delegation.ended, rule.set, rule.removed, conflict.detected, conflict.resolved, context.restricted, conflict.proposed, directive.set, directive.removed, context.shared (8.1). Left open here so that the event types of a later draft do not fail validation."
+  "$comment": "eventType values: context.created, context.read, context.revised, context.recategorized, context.withdrawn, context.hardDeleted, context.confirmed, context.exported, context.imported, context.expired, context.credentialStatus, grant.issued, grant.revoked, grant.expired, delegation.established, delegation.ended, rule.set, rule.removed, conflict.detected, conflict.resolved, context.restricted, context.policyRead, conflict.proposed, directive.set, directive.removed, context.shared (8.1). Left open here so that the event types of a later draft do not fail validation.",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "const": "context.restricted"
+          }
+        },
+        "required": [
+          "eventType"
+        ]
+      },
+      "then": {
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "rule": {
+                "enum": [
+                  "principal",
+                  "issuer"
+                ]
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "common.json#/$defs/purposeCode"
+                    },
+                    "uniqueItems": true
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "common.json#/$defs/purposeCode"
+                    },
+                    "uniqueItems": true
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "rule",
+              "from",
+              "to"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }

@@ -18,7 +18,7 @@ Draft 4 will take in comments on Draft 3, the findings of the HCP Development an
 
 This table is not a complete readiness checklist. Open technical questions include [E2E confidentiality and delivery (#22)](https://github.com/loyalagents/hcp-spec/issues/22) and [hard deletion and replay (#23)](https://github.com/loyalagents/hcp-spec/issues/23). Their remedies and implications for a final release remain subject to review.
 
-[Mutation authority (#38)](https://github.com/loyalagents/hcp-spec/issues/38) still owns target-purpose restrictions, the person's correction authority, and category coverage for revision and withdrawal; requiring a named write purpose does not settle those questions. [In-flight revocation (#2)](https://github.com/loyalagents/hcp-spec/issues/2) tracks the remaining handoff and ordering questions. Maintainers and implementers should revisit these issues before treating the affected draft behavior as final.
+The working amendment for [mutation authority (#38)](https://github.com/loyalagents/hcp-spec/issues/38) separates content-write and policy authority, defines all-current-category revision/withdrawal checks, and introduces version-specific use policies with direct rule administration ([4.2.6](specification.md#426-use-policy-and-permitted-purposes), [5.2.9](specification.md#529-issuer-policy-access), [5.4.4](specification.md#544-principal-policy-access)). Its wire contract is `2.0-draft-3.1`; adoption requires explicit client version checks. It is not a claim of implementation conformance. [In-flight revocation (#2)](https://github.com/loyalagents/hcp-spec/issues/2) tracks the remaining handoff and ordering questions. Maintainers and implementers should revisit these issues before treating the affected draft behavior as final.
 
 ## P1.2 Done in Draft 2
 
@@ -32,6 +32,9 @@ Draft 3 includes the planned sections and features summarized in P3. Inclusion i
 
 | Item | What remains open | Home | Source |
 |--------------------------------|------------------------------------------------------------------|--------------|------------|
+| Portable issuer policy authorization | Standardized current client-to-issuer binding and explicit policy delegation, without upgrading existing attestation credentials or adding issuer inventory lookup. Initial direct access requires a verified provider-supported binding. | 3.6, 5.2.9, 13, 14.10 | [#38](https://github.com/loyalagents/hcp-spec/issues/38) |
+| Policy changes across several versions | Explicit scope, preview, concurrent-change handling and partial-failure behavior for a bulk operation. Current single-version edits and the latest-version ceiling remain sufficient for the initial contract. | 4.2.6, 5.4.4 | [#38](https://github.com/loyalagents/hcp-spec/issues/38) |
+| Additional restrictive policy types | Concrete recipient/other restriction semantics, controllers, composition and explicit support negotiation. Unknown security rules must never be ignored. | 4.2.6, Appendix A | [#38](https://github.com/loyalagents/hcp-spec/issues/38) |
 | Automated conflict resolution | Resolving a conflict without the Context Subject's act: confidence-weighted resolution, or deprecation of stale inferences. It waits for pilots to report how often conflicts arise, how people resolve them, and how often they accept proposals ([G1.2](guides.md#g12-what-pilots-should-record)). A registered dimension vocabulary waits for the values pilots adopt. | 4.7, 15 | v1 §7.2; workshop |
 | Cross-HCP federation | How two HCP instances share context. No new actor is needed: one provider acts as a client toward another. | A Federation Profile | v1 §7.5 |
 | On-device and federated execution | Keeping sensitive context on the person's device. Core is unaffected. | G1.3 | v1 §7.4 |
@@ -116,6 +119,8 @@ A v1 → v2 section map, recording where each v1 section went and listing every 
 *This document is a working draft developed under the Loyal Agents initiative, a joint venture of Stanford University and Consumer Reports. It has not been formally reviewed or endorsed by Stanford University, Consumer Reports, or any convening partner.*
 
 *DRAFT — Not for distribution*
+
+**Working revision, December 1, 2026 ([#38](https://github.com/loyalagents/hcp-spec/issues/38)).** Separates content mutation from use-policy administration. Each content version carries principal/issuer rules; direct edits have current authority and independent rule-change guards. Current/latest rules govern historical disclosure. The issuer policy action has a limited view and original-channel completion. New protocol/entry identifiers, mandatory client checks and retired-field rejection prevent silent restriction loss. Updated schemas and synthetic cases check artifact consistency, not runtime conformance. Earlier draft summaries remain historical.
 
 ---
 

@@ -8,7 +8,7 @@ forbids it. Cross-member rules a schema cannot state (an evidence index pointing
 a credential subject matching the entry subject) are checked by tools/check_schemas.py and by the
 specification's own requirements. Where a schema and the text differ, the text governs (25.2).
 """
-import json, os, sys
+import copy, json, os, sys
 
 OUT = sys.argv[1]
 DRAFT = sys.argv[2] if len(sys.argv) > 2 else '2.0-draft-2'
@@ -354,7 +354,7 @@ if D3:
 EVENTS = ['context.created', 'context.read', 'context.revised', 'context.recategorized', 'context.withdrawn', 'context.hardDeleted',
           'context.confirmed', 'context.exported', 'context.imported', 'context.expired', 'context.credentialStatus',
           'grant.issued', 'grant.revoked', 'grant.expired', 'delegation.established', 'delegation.ended', 'rule.set', 'rule.removed',
-          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else [])
+          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'context.policyRead', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else [])
 schema('audit-event', 'HCP audit event', 'One event in the Context Subject\'s audit log. Not listed in 25.2; offered for the conformance suite.', {
     'type': 'object',
     'properties': {
@@ -406,6 +406,99 @@ schema('discovery', 'HCP discovery document', 'The discovery document every conf
                'then': {'required': ['conflict_detection']}},
               {'if': {'properties': {'conformsTo': {'contains': {'const': 'https://hcp.example/spec/profiles/oauth-interop/2.0'}}}},
                'then': {'required': ['protected_resource_metadata']}}]}, '19')
+
+# Working Draft 3 amendment #38. Historical Draft 2 generation is unchanged.
+if D3:
+    contract_version = '2.0-draft-3.1'
+    entry_schema = 'https://hcp.example/spec/entry/' + contract_version
+    purpose_list = arr(c('purposeCode'), uniqueItems=True)
+    common_defs['purposeRule'] = obj({'permittedPurposes': purpose_list},
+                                     ['permittedPurposes'], additionalProperties=False)
+    common_defs['usePolicy'] = obj({'rules': obj({
+        'principal': c('purposeRule'), 'issuer': c('purposeRule')}, additionalProperties=False)},
+        ['rules'], additionalProperties=False)
+    common_defs['ruleToken'] = {'type': 'string', 'minLength': 1,
+        'description': 'Opaque change token for one version and rule, including absence (5.2.9). Not a hash of current values.'}
+    common_defs['assertion']['properties']['permittedPurposes'] = False
+    common_defs['classification']['properties']['permittedPurposes'] = False
+    common_defs['grantAction']['enum'].append('policy')
+    schemas['grant']['properties']['scopes']['items']['pattern'] = '^hcp:[^:]+(:[^:]+)*:(read|write|provenance|policy)$'
+    ep = schemas['entry']['properties']
+    ep['schema'] = {'const': entry_schema}
+    ep['usePolicy'] = c('usePolicy')
+    schemas['entry']['required'].append('usePolicy')
+    schemas['entry'].setdefault('allOf', []).append({
+        'if': {'required': ['usePolicy'], 'properties': {'usePolicy': {
+            'required': ['rules'], 'properties': {'rules': {'required': ['issuer']}}}}},
+        'then': {'properties': {'assertion': {'properties': {'declarationType': {'const': 'issuer-attested'}}}}}})
+    # Disclosure computes a version-specific effective set; storage must not carry it.
+    dp = schemas['disclosure']['properties']
+    dp['classification'] = copy.deepcopy(common_defs['classification'])
+    dp['classification']['properties']['permittedPurposes'] = purpose_list
+    for field in ('usePolicy', 'ruleToken', 'policyHistory'):
+        dp[field] = False
+    for operation in ('create', 'revise'):
+        req = schemas['operations/' + operation + '-request']
+        props = req['properties']
+        props.update({'narrowPurposes': arr(rc('purposeCode'), uniqueItems=True),
+                      'issuerPurposes': nullable(arr(rc('purposeCode'), uniqueItems=True)),
+                      'usePolicy': False, 'permittedPurposes': False})
+        if operation == 'create':
+            props['schema'] = {'const': entry_schema}
+        else:
+            props['assertion']['properties'].update({'permittedPurposes': False, 'basis': rc('basis')})
+        declaration = {'properties': {'declarationType': {'const': 'issuer-attested'}}}
+        if operation == 'create':
+            declaration['required'] = ['declarationType']
+        req.setdefault('allOf', []).append({
+            'if': {'required': ['issuerPurposes']},
+            'then': {'properties': {'assertion': declaration}}})
+        req['$comment'] += ' Policy inputs follow 4.2.6; omitted revision declaration type and all current authority are checked by the provider.'
+    schemas['operations/withdraw-request']['properties']['permittedPurposes'] = False
+    schema('policy-rule-view', 'HCP policy rule view',
+        'The complete authorized view of one rule. No content or other-controller state.',
+        obj({'version': {'type': 'integer', 'minimum': 1},
+             'latestVersion': {'type': 'integer', 'minimum': 1},
+             'rule': nullable(c('purposeRule')), 'ruleToken': c('ruleToken')},
+            ['version', 'latestVersion', 'rule', 'ruleToken'], additionalProperties=False), '5.2.9, 5.4.4')
+    for kind in ('issuer', 'principal'):
+        sec = '5.2.9' if kind == 'issuer' else '5.4.4'
+        # The address is carried by the HTTP path, as for other Core operation schemas.
+        fields = {'version': {'type': 'integer', 'minimum': 1}}
+        needed = []
+        if kind == 'issuer':
+            fields['purpose'] = rc('purposeCode'); needed.append('purpose')
+        op(kind + '-policy-read-request', kind.title() + ' policy read request', sec,
+           obj(fields, needed, additionalProperties=False))
+        op(kind + '-policy-read-result', kind.title() + ' policy read result', sec, r('policy-rule-view'))
+        fields = dict(fields, rule={'const': kind},
+            expectedVersion={'type': 'integer', 'minimum': 1}, expectedRuleToken=rc('ruleToken'),
+            permittedPurposes=nullable(arr(rc('purposeCode'), uniqueItems=True)))
+        op(kind + '-policy-update-request', kind.title() + ' policy update request', sec,
+           obj(fields, needed + ['version', 'rule', 'expectedVersion', 'expectedRuleToken', 'permittedPurposes'],
+               additionalProperties=False))
+        result = r('policy-rule-view')
+        op(kind + '-policy-update-result', kind.title() + ' policy update result', sec,
+           write_result(result) if kind == 'issuer' else result)
+    # Import accepts an envelope for per-entry processing, including rejected/converted
+    # entries. The emitted export schema continues to validate complete current entries.
+    schemas['export']['properties']['entries'] = arr(ref('entry'))
+    schemas['export']['properties']['versions'] = arr(ref('entry'))
+    import_document = copy.deepcopy(schemas['export'])
+    for field in ('$schema', '$id', 'title', 'description'):
+        import_document.pop(field, None)
+    import_document['properties']['entries'] = arr({'type': 'object'})
+    import_document['properties']['versions'] = arr({'type': 'object'})
+    schema('import-document', 'HCP import document',
+        'Incoming export envelope; entry schemas and restrictions are checked per entry, never silently dropped.',
+        import_document, '5.4.3')
+    schemas['operations/import-request']['properties']['export'] = r('import-document')
+    schemas['discovery']['properties']['hcp_version'] = {'const': contract_version}
+    schemas['audit-event'].setdefault('allOf', []).append({
+        'if': {'properties': {'eventType': {'const': 'context.restricted'}}, 'required': ['eventType']},
+        'then': {'required': ['data'], 'properties': {'data': obj({
+            'version': {'type': 'integer', 'minimum': 1}, 'rule': {'enum': ['principal', 'issuer']},
+            'from': nullable(purpose_list), 'to': nullable(purpose_list)}, ['version', 'rule', 'from', 'to'])}}})
 
 for name, s in schemas.items():
     p = os.path.join(OUT, name + '.json'); os.makedirs(os.path.dirname(p), exist_ok=True)

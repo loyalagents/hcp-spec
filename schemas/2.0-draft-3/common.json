@@ -396,13 +396,7 @@
         "basis": {
           "$ref": "common.json#/$defs/basis"
         },
-        "permittedPurposes": {
-          "type": "array",
-          "items": {
-            "$ref": "common.json#/$defs/purposeCode"
-          },
-          "uniqueItems": true
-        }
+        "permittedPurposes": false
       },
       "required": [
         "declarationType"
@@ -461,13 +455,7 @@
             }
           ]
         },
-        "permittedPurposes": {
-          "type": "array",
-          "items": {
-            "$ref": "common.json#/$defs/purposeCode"
-          },
-          "uniqueItems": true
-        }
+        "permittedPurposes": false
       },
       "required": [
         "categories"
@@ -552,7 +540,8 @@
       "enum": [
         "read",
         "write",
-        "provenance"
+        "provenance",
+        "policy"
       ],
       "description": "6.1.5"
     },
@@ -576,6 +565,48 @@
         }
       },
       "description": "What an assertion was drawn from (4.2.5). It identifies no party but the Context Subject."
+    },
+    "purposeRule": {
+      "type": "object",
+      "properties": {
+        "permittedPurposes": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/purposeCode"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "permittedPurposes"
+      ],
+      "additionalProperties": false
+    },
+    "usePolicy": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "object",
+          "properties": {
+            "principal": {
+              "$ref": "common.json#/$defs/purposeRule"
+            },
+            "issuer": {
+              "$ref": "common.json#/$defs/purposeRule"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "rules"
+      ],
+      "additionalProperties": false
+    },
+    "ruleToken": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque change token for one version and rule, including absence (5.2.9). Not a hash of current values."
     }
   }
 }

@@ -135,7 +135,11 @@ The completion-only result (5.6, 9.6) is published as `operations/completion-res
 
 `capturedBy` and `userVerified` are removed (3.5). `credentialType`, `NLPreference`, `VerifiablePreference`, and `claim` are removed with the tiers (4.2).
 
+The amendment adds Core schemas for issuer/principal policy read and update requests/results. Policy updates use opaque rule-change tokens; issuer update results admit the fixed completion object (5.6). These shape checks do not establish authority, durable commit, token freshness or invalidation.
+
 ## A.3 Extension Points
+
+Δ CHANGED (working revision, #38) --- The closed `usePolicy` subtree and retired HCP purpose fields are exceptions to extension preservation (4.2.6). Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted. MCP rejects retired write aliases even if descriptors omit them. Distinct entry-schema and protocol identifiers plus client checks prevent silent policy loss (9.3, 10.2).
 
 A custom value at any extension point below MUST be an absolute URI under a domain its definer controls. The `hcp-custom:` prefix of v1 is removed. Each extension point states what an implementation does with a value it does not recognize:
 
@@ -143,7 +147,7 @@ A custom value at any extension point below MUST be an absolute URI under a doma
 |------------------------------|------------------------------------|------------------------------------------------------------------|------------|
 | Category | URI | Rejected on write with invalid request | 4.5 |
 | Content profile | URI | Rejected on write with invalid request; an entry already held is preserved and returned as stored | 4.2 |
-| Entry member not defined by this specification | Member name of the definer's choosing | Preserved and not interpreted | 4.2 |
+| Entry member not defined by this specification | Member name of the definer's choosing | Preserved and not interpreted, except the closed policy subtree and reserved retired fields | 4.2, 4.2.6 |
 | Evidence type | URI | Preserved and not interpreted; never raises assurance | 4.2.2 |
 | Grant restriction (`narrowedTo` key) | URI | Rejected at issuance; a provider that cannot enforce it treats the detail as reaching no entry (fails closed) | 6.1.5.1 |
 | Purpose code | URI | Accepted; its description is what the person is shown | 6.1.5.2 |

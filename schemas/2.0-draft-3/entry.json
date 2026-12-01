@@ -12,7 +12,7 @@
       ]
     },
     "schema": {
-      "const": "https://hcp.example/spec/entry/2.0"
+      "const": "https://hcp.example/spec/entry/2.0-draft-3.1"
     },
     "id": {
       "$ref": "common.json#/$defs/urnUuid"
@@ -310,6 +310,9 @@
         "version",
         "provenance"
       ]
+    },
+    "usePolicy": {
+      "$ref": "common.json#/$defs/usePolicy"
     }
   },
   "required": [
@@ -320,6 +323,41 @@
     "content",
     "assertion",
     "classification",
-    "record"
+    "record",
+    "usePolicy"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "usePolicy"
+        ],
+        "properties": {
+          "usePolicy": {
+            "required": [
+              "rules"
+            ],
+            "properties": {
+              "rules": {
+                "required": [
+                  "issuer"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assertion": {
+            "properties": {
+              "declarationType": {
+                "const": "issuer-attested"
+              }
+            }
+          }
+        }
+      }
+    }
   ]
 }
