@@ -18,7 +18,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context` | 4.5 | By a new version of the category registry, versioned separately (4.5). Custom categories are URIs and are not portable |
 | Declaration types | `person-declared`, `model-inferred`, `issuer-attested` | 4.4 | No |
 | Entry status | `active`, `deprecated`, `conflicted`, `expired`, `revoked`, `suspended`, `deleted` | 4.2, 4.2.4 | No |
-| Entry schemas | `https://hcp.example/spec/entry/2.0` | 4.2, 4.3 | By later versions of this specification |
+| Entry schemas | `https://hcp.example/spec/entry/2.0-draft-3.1` | 4.2, 4.3 | By later versions of this specification |
 | Export schemas | `https://hcp.example/spec/export/2.0` | 5.4.1 | By later versions of this specification |
 | Content profiles | The General Context Profile (11) and VC Evidence Profile (14) identifiers | 4.2 | Yes, as URIs |
 | Evidence roles | `content`, `supports` | 4.2.2 | No |
@@ -32,11 +32,11 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Proposal acts | `reject`, `accept`, `supersede` | 4.7.4 | No |
 | Proposal considerations | `basis`, `declarationType`, `standing`, `permittedPurposes`, `recency`, `confidence` | 4.7.4 | Yes |
 | Basis kinds | `conversation`, `document`, `observation`, `assessment`, `entries` | 4.2.5 | Yes |
-| Grant actions | `read`, `write`, `provenance` | 6.1.5 | By later versions of this specification |
+| Grant actions | `read`, `write`, `provenance`, `policy` | 6.1.5 | By later versions of this specification |
 | Asserter assurance | `unverified`, `authenticated`, `cryptographically-verified` | 3.6 | No |
 | Confirmation dispositions | `confirmed`, `rejected` | 3.8 | No |
 | Relevance methods | `lexical`, `semantic`, `llm`, `none` | 7.3 | Yes |
-| Audit event types | The 26 event types in 8.1 | 8.1 | No |
+| Audit event types | The event types in 8.1 | 8.1 | No |
 | Audit integrity levels | `append-only`, `hash-chained`, `signed-checkpoints`, `anchored` | 8.7 | No |
 | Security event types | `https://hcp.example/spec/events/grant-revoked` | 9.9 | By later versions of this specification |
 | Initiator roles | `management-client`, `context-client`, `authorization-service`, `hcp-provider` | 3.9 | No |
@@ -72,7 +72,7 @@ Identifiers use the placeholder namespace (1.7). Dates are given in each draft's
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry (4.2) | Not a processing requirement (4.1.1) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims (18.1) | Compared as exact strings; need not resolve (1.7) |
 
-**Core schemas.** One schema each for the request and the result of query, get entry, create, revise, withdraw, reading one's own grant, relinquishing it, and reporting onward sharing (5.2), of import, the disclosure summary, and the delegations list (5.4.3, 8.6, 9.4.13), plus the entry (4.2, 11, 14), the export (5.4.1), the disclosure (7.4), the grant (6.1.5), the delegation (17.2), the standing rule (6.3), the directive (6.4), the minimization report (7.5), and the Core error (5.5), with HTTP problem details (9.7). Schemas are written in JSON Schema 2020-12, under a base that names the draft. They are open: they admit members this specification does not define, which an HCP Provider preserves (A.3). Where a schema and the text of this specification differ, the text governs.
+**Core schemas.** One schema each for the request and the result of query, get entry, create, revise, withdraw, reading one's own grant, relinquishing it, reporting onward sharing, and issuer policy read/update (5.2), of principal policy read/update, import, the disclosure summary, and the delegations list (5.4.3, 5.4.4, 8.6, 9.4.13), plus the entry (4.2, 11, 14), the export and import envelope (5.4.1, 5.4.3), the policy rule view (5.2.9), the disclosure (7.4), the grant (6.1.5), the delegation (17.2), the standing rule (6.3), the directive (6.4), the minimization report (7.5), and the Core error (5.5), with HTTP problem details (9.7). Schemas are written in JSON Schema 2020-12, under a base that names the draft. They are open unless explicitly closed: they admit members this specification does not define, which an HCP Provider preserves (A.3). Where a schema and the text of this specification differ, the text governs.
 
 The completion-only result (5.6, 9.6) is published as `operations/completion-result.json` and referenced by the create, revise, withdraw and import result schemas. Unlike an ordinary extensible entry, it permits exactly its two fixed members. A result schema alone cannot prove that the operation committed, that the caller is authorized, or that the request permits this alternative: a dry-run import and hard deletion do not. Providers must enforce those operation and release rules separately.
 
@@ -99,6 +99,9 @@ The completion-only result (5.6, 9.6) is published as `operations/completion-res
         "declarationType": "hcp:declarationType",
         "categories": "hcp:categories",
         "basis": "hcp:basis",
+        "usePolicy": "hcp:usePolicy",
+        "principal": "hcp:principal",
+        "issuer": "hcp:issuer",
         "permittedPurposes": "hcp:permittedPurposes",
         "dimension": "hcp:dimension",
         "confidence": "hcp:confidence",
@@ -139,7 +142,9 @@ The amendment adds Core schemas for issuer/principal policy read and update requ
 
 ## A.3 Extension Points
 
-Δ CHANGED (working revision, #38) --- The closed `usePolicy` subtree and retired HCP purpose fields are exceptions to extension preservation (4.2.6). Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted. MCP rejects retired write aliases even if descriptors omit them. Distinct entry-schema and protocol identifiers plus client checks prevent silent policy loss (9.3, 10.2).
+Δ CHANGED (working revision, #38) --- Policy-specific exceptions to extension preservation.
+
+The closed `usePolicy` subtree and retired HCP purpose fields are exceptions to extension preservation (4.2.6). Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted. MCP rejects retired write aliases even if descriptors omit them. Distinct entry-schema and protocol identifiers plus client checks prevent silent policy loss (9.3, 10.2).
 
 A custom value at any extension point below MUST be an absolute URI under a domain its definer controls. The `hcp-custom:` prefix of v1 is removed. Each extension point states what an implementation does with a value it does not recognize:
 

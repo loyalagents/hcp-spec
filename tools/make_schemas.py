@@ -354,7 +354,7 @@ if D3:
 EVENTS = ['context.created', 'context.read', 'context.revised', 'context.recategorized', 'context.withdrawn', 'context.hardDeleted',
           'context.confirmed', 'context.exported', 'context.imported', 'context.expired', 'context.credentialStatus',
           'grant.issued', 'grant.revoked', 'grant.expired', 'delegation.established', 'delegation.ended', 'rule.set', 'rule.removed',
-          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'context.policyRead', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else [])
+          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'context.policyRead', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared', 'revocation.notified'] if D3 else [])
 schema('audit-event', 'HCP audit event', 'One event in the Context Subject\'s audit log. Not listed in 25.2; offered for the conformance suite.', {
     'type': 'object',
     'properties': {
@@ -454,7 +454,11 @@ if D3:
             'if': {'required': ['issuerPurposes']},
             'then': {'properties': {'assertion': declaration}}})
         req['$comment'] += ' Policy inputs follow 4.2.6; omitted revision declaration type and all current authority are checked by the provider.'
-    schemas['operations/withdraw-request']['properties']['permittedPurposes'] = False
+    withdrawal = schemas['operations/withdraw-request']['properties']
+    for field in ('permittedPurposes', 'usePolicy', 'narrowPurposes', 'issuerPurposes'):
+        withdrawal[field] = False
+    for field in ('assertion', 'classification'):
+        withdrawal[field] = obj({'permittedPurposes': False})
     schema('policy-rule-view', 'HCP policy rule view',
         'The complete authorized view of one rule. No content or other-controller state.',
         obj({'version': {'type': 'integer', 'minimum': 1},
@@ -463,8 +467,10 @@ if D3:
             ['version', 'latestVersion', 'rule', 'ruleToken'], additionalProperties=False), '5.2.9, 5.4.4')
     for kind in ('issuer', 'principal'):
         sec = '5.2.9' if kind == 'issuer' else '5.4.4'
-        # The address is carried by the HTTP path, as for other Core operation schemas.
-        fields = {'version': {'type': 'integer', 'minimum': 1}}
+        # Accept full Core requests and HTTP body/query subsets, where the required
+        # target is supplied in the path, as for existing entry operation schemas.
+        target = {'ref': S} if kind == 'issuer' else {'entryId': rc('urnUuid')}
+        fields = dict(target, version={'type': 'integer', 'minimum': 1})
         needed = []
         if kind == 'issuer':
             fields['purpose'] = rc('purposeCode'); needed.append('purpose')

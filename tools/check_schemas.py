@@ -17,7 +17,7 @@ Usage: python3 -I tools/check_schemas.py SCHEMA_DIR SOURCE_DIR
   and MCP structured/text consistency checks. These do not test provider runtime behavior.
 Prints PASS/FAIL lines and a list of findings; exit 1 on any FAIL.
 """
-import copy, json, os, re, sys
+import copy, json, os, re, sys, tempfile
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
@@ -404,8 +404,6 @@ if _OLD is not None:
     for operation, request in core_requests.items():
         v = validator('operations/' + operation + '-request')
         check(not v.is_valid({**request, 'permittedPurposes': [care]}), operation + ' rejects retired top-level alias')
-        if operation == 'withdraw':
-            continue
         for field in ('assertion', 'classification'):
             for value in (None, [], [care]):
                 legacy = copy.deepcopy(request)
@@ -413,6 +411,10 @@ if _OLD is not None:
                 check(not v.is_valid(legacy), operation + ' rejects retired ' + field + ' purpose field ' + repr(value))
         check(not v.is_valid({**request, 'usePolicy': sample['usePolicy']}),
               operation + ' rejects direct replacement of enclosing policy')
+        if operation == 'withdraw':
+            for field in ('narrowPurposes', 'issuerPurposes'):
+                check(not v.is_valid({**request, field: []}), 'withdraw rejects ' + field)
+            continue
         declared = {**request, 'assertion': {'declarationType': 'person-declared'}, 'issuerPurposes': [care]}
         check(not v.is_valid(declared), operation + ' rejects issuer terms on a nonissuer declaration')
         attested = {**declared, 'assertion': {'declarationType': 'issuer-attested'}, 'narrowPurposes': [care]}
@@ -423,6 +425,15 @@ if _OLD is not None:
         for value in (None, [], [care]):
             check(not v.is_valid({**tool_requests[operation], 'permittedPurposes': value}),
                   'MCP ' + operation + ' rejects cached legacy argument ' + repr(value))
+            for field in ('assertion', 'classification'):
+                check(not v.is_valid({**tool_requests[operation], field: {'permittedPurposes': value}}),
+                      'MCP ' + operation + ' rejects retired ' + field + ' purpose field ' + repr(value))
+        for field, value in (('usePolicy', sample['usePolicy']), ('issuerPurposes', [])):
+            check(not v.is_valid({**tool_requests[operation], field: value}),
+                  'MCP ' + operation + ' rejects unsupported policy input ' + field)
+        if operation == 'withdraw':
+            check(not v.is_valid({**tool_requests[operation], 'narrowPurposes': []}),
+                  'MCP withdraw rejects policy narrowing')
     own_view = {'version': 2, 'latestVersion': 3, 'rule': {'permittedPurposes': [care]}, 'ruleToken': 'opaque-1'}
     for rule in (None, own_view['rule']):
         validate('policy-rule-view', {**own_view, 'rule': rule}, 'minimal rule view includes explicit absence')
@@ -430,11 +441,22 @@ if _OLD is not None:
         check(not validator('policy-rule-view').is_valid({**own_view, field: {}}),
               'rule view excludes ' + field)
     for kind in ('issuer', 'principal'):
+        target = {'ref': 'r_review'} if kind == 'issuer' else {
+            'entryId': 'urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f'}
+        wrong_target = {'entryId': 'urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f'} if kind == 'issuer' else {'ref': 'r_review'}
+        read = {'purpose': care} if kind == 'issuer' else {}
+        rv = validator('operations/' + kind + '-policy-read-request')
+        for version in ({}, {'version': 2}):
+            check(rv.is_valid({**read, **version}), kind + ' policy read accepts HTTP query subset')
+            check(rv.is_valid({**read, **version, **target}), kind + ' policy read accepts Core target')
+        check(not rv.is_valid({**read, **wrong_target}), kind + ' policy read rejects other target form')
         request = {'version': 2, 'rule': kind, 'expectedVersion': 3,
                    'expectedRuleToken': 'opaque-1', 'permittedPurposes': [care]}
         if kind == 'issuer': request['purpose'] = care
         v = validator('operations/' + kind + '-policy-update-request')
         check(v.is_valid(request), kind + ' direct update has complete guards')
+        check(v.is_valid({**request, **target}), kind + ' direct update accepts Core target')
+        check(not v.is_valid({**request, **wrong_target}), kind + ' direct update rejects other target form')
         for field in request:
             check(not v.is_valid({k: val for k, val in request.items() if k != field}),
                   kind + ' direct update requires ' + field)
@@ -481,6 +503,37 @@ if _OLD is not None:
     requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
     check(bool(requests) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in requests),
           'every shown HCP HTTP request selects the amended wire contract')
+
+    # Regeneration consistency alone cannot detect requirements inside removable
+    # amendment notes. Exercise the publisher and check these binding clauses in
+    # its actual output, including the normative registry used by implementers.
+    import make_pages
+    with tempfile.TemporaryDirectory(prefix='hcp-pages-check-') as output:
+        make_pages.main(SRC, output, '2.0-draft-3')
+        published = open(os.path.join(output, 'specification.md'), encoding='utf-8').read()
+    for label, requirement in (
+        ('wire contract', 'Clients MUST select/check the amended contract'),
+        ('separate authority', 'Content-write authority and use-policy authority are separate.'),
+        ('issuer operation boundary', 'These are context operations under a grant, carried by HTTP initially'),
+        ('principal operation boundary', 'Only management authority for the Authorizing Principal or an authorized delegate'),
+        ('policy approval', 'It MUST be separately and affirmatively approved; existing grants do not acquire it automatically.'),
+        ('issuer HTTP address', '`{entryId}` MUST be a ref under the acting grant'),
+        ('MCP compatibility', 'the MCP host MUST verify that the provider\'s discovery document advertises `hcp_version: "2.0-draft-3.1"`'),
+        ('policy extension rejection', 'Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted.')):
+        check(requirement in published, label + ' requirement survives reading-page generation')
+    registry_rows = {cells[0].strip(): cells[1].strip()
+                     for line in published.split('## A.1 ', 1)[1].split('## A.2 ', 1)[0].splitlines()
+                     if line.startswith('|') and len(cells := line.strip('|').split('|')) >= 2}
+    check(re.findall(r'`([^`]+)`', registry_rows['Entry schemas']) ==
+          [schemas[sid('entry')]['properties']['schema']['const']],
+          'published entry-schema registry matches the generated entry contract')
+    check(set(re.findall(r'`([^`]+)`', registry_rows['Grant actions'])) ==
+          set(schemas[sid('common')]['$defs']['grantAction']['enum']),
+          'published grant-action registry matches the generated action vocabulary')
+    audit_section = published.split('## 8.1 ', 1)[1].split('## 8.2 ', 1)[0]
+    events = set(re.findall(r'^\| `([^`]+)` \|', audit_section, re.M))
+    inventory = schemas[sid('audit-event')]['$comment'].split('eventType values: ', 1)[1].split(' (8.1)', 1)[0]
+    check(events == set(inventory.split(', ')), 'published audit-event inventory matches the schema inventory')
 
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)

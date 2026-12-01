@@ -5,6 +5,9 @@
   "description": "Issuer policy read request. Defined in 5.2.9 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
   "type": "object",
   "properties": {
+    "ref": {
+      "type": "string"
+    },
     "version": {
       "type": "integer",
       "minimum": 1
