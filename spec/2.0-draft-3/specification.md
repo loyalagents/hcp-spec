@@ -4105,6 +4105,7 @@ A custom value at any extension point below MUST be an absolute URI under a doma
 |------------------------------|------------------------------------|------------------------------------------------------------------|------------|
 | Category | URI | Rejected on write with invalid request | 4.5 |
 | Content profile | URI | Rejected on write with invalid request; an entry already held is preserved and returned as stored | 4.2 |
+| Directive action | URI | Read from the directive's `text`; never treated as a permission | 6.4 |
 | Entry member not defined by this specification | Member name of the definer's choosing | Preserved and not interpreted | 4.2 |
 | Evidence type | URI | Preserved and not interpreted; never raises assurance | 4.2.2 |
 | Grant restriction (`narrowedTo` key) | URI | Rejected at issuance; a provider that cannot enforce it treats the detail as reaching no entry (fails closed) | 6.1.5.1 |
