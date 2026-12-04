@@ -111,7 +111,8 @@
               "target"
             ]
           }
-        }
+        },
+        "deprecated": false
       },
       "required": [
         "provenance"

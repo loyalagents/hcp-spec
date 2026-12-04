@@ -779,6 +779,7 @@ The fields required in `content` are defined by its content profile ([11](#11-ge
 | `evidence` | Evidence items ([4.2.2](#422-evidence)). Absent or empty when the entry carries none. |
 | `record.provenance.confirmations` | Confirmation records for this version ([3.8](#38-confirmation)). Absent or empty when the version has none. |
 | `record.provenance.assertedBy.via` | Present only where an HCP Client attested for an issuer under the issuer's authorization: its kind, and the identifier of the attestation authorization or the recorded arrangement ([3.7](#37-statements-attributed-to-the-context-subject)) |
+| `record.deprecated` | Provider-maintained `true` marker retaining deprecation beneath another lifecycle status ([4.2.4](#424-status)). False and null are invalid. |
 | `record.relationships` | Relationships to other entries ([4.2.3](#423-relationships)). Absent or empty when there are none. |
 | `record.conversion` | Present only on an entry converted from v1 ([4.3](#43-one-form-and-conversion-from-v1)). |
 | `record.metadata` | Optional. Object. Free-form key-value data an implementation attaches to the entry for its own purposes — internal identifiers, application tags, integration bookkeeping. Not part of the assertion and not interpreted by HCP. |
@@ -842,14 +843,15 @@ Under the VC Evidence Profile, a `supports` credential is verified on ingest and
 | Type | Meaning | Effect in this draft |
 |----------------|------------------------------------------------------------------|----------------------|
 | `derivedFrom` | This entry was inferred or composed from the target | None; informational |
-| `supersedes` | This entry replaces the target | Where a Management Client or the target's own Context Asserter asserts it, the replacement must be part of an authorized content write under 4.2.6; the target becomes `deprecated`, subject to lifecycle precedence ([4.2.4](#424-status)). Otherwise informational only |
+| `supersedes` | This entry replaces the target | Always an authorized replacement within create or revise under 4.2.6; the target is deprecated, subject to lifecycle precedence ([4.2.4](#424-status)). Never informational only |
 | `contradicts` | This entry and the target cannot both be true | The conflict rules in 4.7 |
 | `duplicates` | This entry states the same thing as the target | None; informational |
 
 Requirements:
 
+- Imported relationships are preserved as historical records under 5.4.3. The following rules for fresh assertion, assigning initiator/time, target access and immediate effects do not re-assert or replay those records.
 - A relationship is asserted by an HCP Client with a create or revise ([5.2.3](#523-create), [5.2.4](#524-revise)), by a Management Client, or by the HCP Provider under the Memory Manager Profile ([15](#15-memory-manager-profile)). The provider records `assertedBy` (the role, as in 3.9, and identifier of the asserting party) and `recordedAt`. It MUST NOT take either from a request.
-- The superseding replacements defined in 4.2.6 MUST be asserted within create or revise, for every asserting role. A standalone relationship operation attempting such a replacement MUST fail with not authorized; it MUST NOT silently succeed without applying the replacement rules. Other relationships retain their existing requirements.
+- Every fresh `supersedes` MUST be asserted within create or revise under 4.2.6, for every asserting role. A standalone operation attempting it MUST fail with not authorized; it MUST NOT silently succeed as an informational relationship. Other relationships retain their existing requirements.
 - An HCP Client MAY assert a relationship only to an entry in a category its grant authorizes it to read. Any other target fails with not authorized ([5.5](#55-errors)), without disclosing whether the target exists.
 - A `contradicts` relationship is symmetric: the provider records it on both entries. It MAY carry a proposal for resolving the conflict, which changes nothing until the Context Subject accepts it ([4.7.4](#474-proposals)).
 - When either entry in a `contradicts` relationship is revised, a relationship asserted by an HCP Client is removed unless the revision asserts it again, and a relationship asserted under the Memory Manager Profile is kept only if the provider's method still finds the conflict ([15.3](#153-re-evaluation)).
@@ -863,16 +865,19 @@ Requirements:
 |------------------------------|-----------------------------------|------------------------------------------------|----------------------------------------|----------------|
 | `active` | Current and usable | Created; or returned to by the transitions in 4.7.3 and below | Any other transition | Reads it |
 | `deprecated` | Replaced or set aside | A `supersedes` relationship that deprecates it ([4.2.3](#423-relationships)); acceptance of a conflicting entry ([4.7.3](#473-resolution)) | A revision | Cannot read it |
-| `conflicted` | Held until the person resolves a conflict | 4.7.2 | 4.7.3 | Cannot read it |
+| `conflicted` | Held until a conflict is resolved | 4.7.2 | Authorized replacement or resolution under 4.7 | Cannot read it |
 | `expired` | Its content no longer holds | Its `assertion.validUntil`, or its credential's `validUntil` ([14.2](#142-credential-and-signature-boundary)), has passed | A revision whose validity has not passed | Cannot read it |
 | `revoked` | Its content credential's issuer has revoked it | The status of its content credential shows it revoked ([14.7](#147-credential-status)) | A revision carrying a new credential | Cannot read it |
-| `suspended` | Its content credential's issuer has suspended it | The status of its content credential shows it suspended ([14.7](#147-credential-status)) | The issuer lifts the suspension, returning it to the state it held; or a revision carrying a new credential | Cannot read it |
+| `suspended` | Its content credential's issuer has suspended it | The status of its content credential shows it suspended ([14.7](#147-credential-status)) | The issuer lifts the suspension, applying the retained deprecation and precedence rules below; or a revision carrying a new credential | Cannot read it |
 | `deleted` | Withdrawn, and still held | Withdraw ([5.2.5](#525-withdraw)); rejection in a conflict ([4.7.3](#473-resolution)) | Hard deletion ([5.4.2](#542-hard-deletion)), which removes the entry | Cannot read it |
 
 - A Context Client reads only `active` entries. A query never returns an entry in another state, and a get entry by `ref` for one MUST fail with not authorized ([5.5](#55-errors)), exactly as for an entry that does not exist.
 - The Context Subject sees entries in every state, through a Management Client and in export ([5.4.1](#541-export)).
 - `expired` is set lazily, as a grant's expiry is ([8.1](#81-required-log-events)). The HCP Provider MUST NOT disclose an entry whose validity has passed, whether or not it has set the status yet. It MUST set `expired`, and append a `context.expired` event, no later than the first access to the entry after its validity passes, or within 24 hours of that time, whichever is first.
-- `expired` takes precedence over `active`, `deprecated`, `conflicted` and `suspended`; `revoked` over every state but `deleted`; `suspended` over `active`, `deprecated` and `conflicted`; `deleted` over all. A deleted entry is held in full until it is hard-deleted.
+- `expired` takes precedence over `active`, `deprecated`, `conflicted` and `suspended`; `revoked` over every state but `deleted`; `suspended` over `active`, `deprecated` and `conflicted`; `deprecated` over `conflicted` and `active`; `deleted` over all. A deleted entry is held in full until it is hard-deleted.
+- Deprecation is retained entry lifecycle state, even when another status is visible. The provider MUST emit `record.deprecated: true` whenever deprecation is masked by `expired`, `revoked`, `suspended` or `deleted`. It MAY also emit it with `status: deprecated`; that status itself establishes deprecation. The marker MUST be absent with `active` or `conflicted`, and false or null is invalid. This covers both deprecation of an already blocked entry and a later condition masking an already-deprecated entry. Exports and imports preserve it without needing the replacement entry or its relationship to be present.
+- Lifting suspension on a deprecated entry MUST yield `deprecated` unless a higher-priority condition remains. Removing a conflict or changing the replacement cannot clear this deprecation. Only a successful authorized revision of the target itself may clear it for the new current state; retained historical records are not rewritten, and any newly applicable deprecation still applies. Historical-version records MUST NOT overwrite the current entry's lifecycle state.
+- The marker is provider-maintained, not a content-write input. Create, revise and withdraw MUST reject caller-supplied `record.deprecated`, including false or null. Import preserves it under 5.4.3.
 - `revoked` and `suspended` are set without delay once the provider establishes the status ([14.7](#147-credential-status)), and each change is recorded as a `context.credentialStatus` event ([8.1](#81-required-log-events)).
 
 ## 4.2.5 Basis
@@ -919,13 +924,13 @@ An authorized issuer-attested write may also supply `issuerPurposes`, a distinct
 
 A revision MUST NOT make a version issuer-attested unless the current version is already issuer-attested by the same established issuer. A revision of an issuer-attested current version MUST remain issuer-attested by that issuer or its authorized attestation client. These checks apply to every caller; failure is opaque not authorized ([5.5](#55-errors)), without revealing the stored declaration type or issuer. An issuer's attestation about a person/model entry and the person's correction to an attestation are separate assertions, created under their respective write authority. Neither takes over the other's entry history.
 
-**Superseding replacements.** The target's own Context Asserter means that the replacement version being recorded and the target's current version have exactly equal `record.provenance.assertedBy.id` strings at commit. This compares recorded asserters, not submitting clients or relationship initiators; it does not authenticate a caller or grant authority.
+**Superseding replacements.** Every freshly asserted `supersedes` requests a real replacement. Its authorization, policy inheritance and lifecycle effects MUST NOT depend on whether the replacement and target have equal asserter identifiers. There is no informational fallback.
 
-When a create or revise asserts `supersedes` as a Management Client or as the target's own Context Asserter ([4.2.3](#423-relationships)), the provider MUST intersect the new version's principal rule with the current principal rule of every such target, evaluated at commit, before applying `narrowPurposes`. On revise, the replacement's own inherited principal rule also remains in this intersection. An absent rule adds no limit; an empty intersection permits no content disclosure. This applies even if a target is already deprecated or lifecycle precedence keeps it in another state. It copies no issuer rule, follows no transitive relationship, and creates no ongoing coupling: later target changes do not edit the replacement's policy.
+When a create or revise asserts `supersedes` ([4.2.3](#423-relationships)), the provider MUST intersect the new version's principal rule with the current principal rule of every such target, evaluated at commit, before applying `narrowPurposes`. On revise, the replacement's own inherited principal rule also remains in this intersection. An absent rule adds no limit; an empty intersection permits no content disclosure. This applies even if a target is already deprecated or lifecycle precedence keeps it in another state. It copies no issuer rule, follows no transitive relationship, and creates no ongoing coupling: later target changes do not edit the replacement's policy.
 
-Existing role-correct target access and relationship-effect conditions still apply. In addition to write authority for the replacement, the same named execution purpose MUST have current write coverage for every current category and the target itself, for every target of a qualifying superseding replacement, regardless of its current status or whether that status will change. An informational relationship or proposal peer still needs only its existing authorized target access; this additional mutation check does not apply to them or to ordinary conflict quarantine ([4.7.2](#472-consequences)). A `contradicts` relationship alone does not authorize self-replacement ([4.7](#47-conflicts)). A failed target check MUST reject the whole write with opaque not authorized, without identifying hidden categories or target state.
+Existing role-correct target access and relationship-effect conditions still apply. In addition to write authority for the replacement, the same named execution purpose MUST have current write coverage for every current category and the target itself, for every `supersedes` target, regardless of its current status or whether that status will change. Other informational relationships and proposal peers still need only their existing authorized target access; this additional mutation check does not apply to them or to ordinary conflict quarantine ([4.7.2](#472-consequences)). A `contradicts` relationship alone does not authorize self-replacement ([4.7](#47-conflicts)). A failed target check MUST reject the whole write with opaque not authorized, without identifying hidden categories or target state.
 
-The replacement content, inherited restrictions, authorized target status changes and required audit MUST commit together. Target eligibility, policies and category authority MUST reflect the same commit decision, ordered with concurrent revisions, recategorization and policy changes. No separate `policy` action or administrative rule disclosure is needed to preserve these restrictions. Inheritance grants neither mutation authority over a target nor authority to disclose the replacement. Unlinked new assertions and informational relationships do not acquire automatic policy inheritance.
+The replacement content, inherited restrictions, authorized target lifecycle changes (including retained deprecation) and required audit MUST commit together. Target eligibility, policies and category authority MUST reflect the same commit decision, ordered with concurrent revisions, recategorization and policy changes. No separate `policy` action or administrative rule disclosure is needed to preserve these restrictions. Inheritance grants neither mutation authority over a target nor authority to disclose the replacement. Unlinked new assertions and informational relationships do not acquire automatic policy inheritance.
 
 **Direct changes.** Management may add, widen, narrow or remove the principal rule on a selected version ([5.4.4](#544-principal-policy-access)), never its issuer rule. A currently authenticated direct issuer may inspect and change only its own version's issuer rule under a separately approved `policy` action ([5.2.9](#529-issuer-policy-access)). Neither path replaces the whole policy. Content, content version, content provenance and confirmations remain unchanged. Each change MUST append `context.restricted` with the target version, rule kind, prior/new rule and real initiator ([8](#8-audit)). Re-attestation with different terms remains possible under existing write authority; it creates a new content version without inherited confirmations. The policy action controls in-place edits and administrative inspection, not every redisclosure of the same facts.
 
@@ -951,9 +956,14 @@ The initial policy supports these two purpose-rule kinds only. Additional restri
 | Replacement supersedes two targets, one care-only and one research-only | The principal intersection is empty; the authorized write may commit but no content disclosure is allowed. |
 | Replacement targets include an already deprecated entry whose principal rule is care-only | Its care-only rule still contributes; prior deprecation does not bypass inheritance. |
 | Target policy narrows before replacement commit | The replacement inherits the narrowed current rule; a later target change does not alter it. |
-| App can read a partial-category target but cannot write all its categories | An informational relationship may be accepted; a qualifying explicit replacement is denied, even if the target's status would not change. |
+| App can read a partial-category target but cannot write all its categories | An informational relationship may be accepted; every `supersedes` is denied, even if the target's status would not change. |
 | Same model writes a contradictory correction without an authorized `supersedes` | Ordinary conflict handling applies; the newer inference does not automatically replace the older one. |
 | Authorized replacement also contradicts its target | That pair does not quarantine the replacement; unrelated conflicts still apply. |
+| Client guesses the target's asserter ID while asserting `supersedes` | Matching and nonmatching IDs have the same replacement authority, inheritance and lifecycle rules. |
+| Target is superseded while suspended, or suspended after deprecation | `record.deprecated: true` travels with it; lifting suspension cannot revive the superseded entry, including after export/import. |
+| Replacement was conflicted only because of the pair it supersedes | It becomes active when no other lifecycle restriction remains. |
+| Education delegate's confirmation would deprecate a health-only peer | The whole confirmation is denied without changing either entry or revealing the peer. |
+| Delegate imports education-only data using an ID held with health categories | Scope is checked before duplicate/content/policy comparison; the entry is opaquely rejected. |
 | Delegate covers education but an entry also has health context | Policy access, whole-entry inspection/export and recategorization cannot reach it through that delegation. Removing the health category is not a bypass. |
 | Issuer identity is recorded with unverified assurance | Its restrictions still inherit by exact recorded issuer ID; this grants no direct policy authority. |
 | Detailed version 1 is care-only; version 2 permits research | Research may reach version 2, not version 1. |
@@ -972,7 +982,7 @@ The structure in 4.2 is the only form in which an HCP Provider emits an entry.
 
 **Retained data from the earlier `2.0` contract.** An upgrade MUST NOT discard retained data or silently widen its permitted uses. Before serving a retained entry under the amended contract, the provider MUST preserve the old effective restrictions for every retained version in the new representation; if it cannot do so, it MUST withhold that entry from Context Clients rather than treat missing converted rules as unrestricted. This requirement does not enable old-format writes or imports rejected by 4.2.6, require a particular storage migration, or authorize reconstruction of retained retry responses under a different contract ([9.6](#96-idempotency)).
 
-Conversion MUST use the following mapping, preserving rule kinds and version associations: apply the old entry-wide `classification.permittedPurposes` as a principal rule on every retained version. For each version, its old `assertion.permittedPurposes` becomes the issuer rule if issuer-attested; otherwise it is intersected into that version's principal rule. An absent list contributes no limit; an empty list remains an empty limit. If the provider cannot establish the old restrictions or enforce them after conversion, it MUST fail closed for Context Client disclosure. An amended export MUST preserve those restrictions and their controllers for every included version; if an otherwise-included entry or requested version cannot be represented faithfully, the export MUST fail without an export document ([5.4.1](#541-export), [9.4.8](#948-export)). It MUST NOT silently omit that record or replace an issuer restriction with a principal-controlled fallback, including an empty principal rule. Conversion changes neither content versions nor their provenance, assurance or confirmations; it is not a content revision or a new authorization to widen policy.
+Conversion MUST use the following mapping, preserving rule kinds and version associations: apply the old entry-wide `classification.permittedPurposes` as a principal rule on every retained version. For each version, its old `assertion.permittedPurposes` becomes the issuer rule if issuer-attested; otherwise it is intersected into that version's principal rule. An absent list contributes no limit; an empty list remains an empty limit. If the provider cannot establish the old restrictions or enforce them after conversion, it MUST fail closed for Context Client disclosure. Ordinary principal or issuer policy administration MUST NOT release data withheld because its original restrictions could not be faithfully converted or enforced. Withholding ends only when that preservation and enforcement are established; no particular internal representation of the block is required. An amended export MUST preserve those restrictions and their controllers for every included version; if an otherwise-included entry or requested version cannot be represented faithfully, the export MUST fail without an export document ([5.4.1](#541-export), [9.4.8](#948-export)). It MUST NOT silently omit that record or replace an issuer restriction with a principal-controlled fallback, including an empty principal rule. Conversion changes neither content versions nor their provenance, assurance or confirmations; it is not a content revision or a new authorization to widen policy.
 
 The amended eligibility and permanent affected-response invalidation rules ([4.2.6](#426-use-policy-and-permitted-purposes), [9.6](#96-idempotency)) apply when converted data becomes available; an old prepared or retained response MUST NOT escape those checks merely because its stored representation predates the amendment.
 
@@ -1077,7 +1087,7 @@ Content destined for an HCP instance that arrives before a grant authorizing its
 
 ## 4.7 Conflicts
 
-Core defines what happens when two entries conflict. Two entries conflict when a `contradicts` relationship links them ([4.2.3](#423-relationships)), whether an HCP Client, a Management Client, or the HCP Provider asserted it. How a provider finds conflicts itself is defined by the Memory Manager Profile ([15](#15-memory-manager-profile)). An HCP Provider that accepts `model-inferred` entries MUST conform to the Memory Manager Profile.
+Core defines what happens when two entries conflict. Two entries conflict when a freshly asserted `contradicts` relationship links them ([4.2.3](#423-relationships)), whether an HCP Client, a Management Client, or the HCP Provider asserted it. Imported historical relationships alone do not establish a new unresolved conflict or trigger status changes ([5.4.3](#543-import)). How a provider independently finds conflicts itself is defined by the Memory Manager Profile ([15](#15-memory-manager-profile)). An HCP Provider that accepts `model-inferred` entries MUST conform to the Memory Manager Profile.
 
 What a conflict changes depends on the declaration types of the two entries:
 
@@ -1091,9 +1101,9 @@ What a conflict changes depends on the declaration types of the two entries:
 
 "Same asserter" means the same `record.provenance.assertedBy.id` on the current versions. The HCP Provider MUST NOT set `record.status` to `conflicted` on an `issuer-attested` entry ([4.4](#44-declaration-types)), and MUST NOT compare confidence values across asserters to decide a conflict ([4.4](#44-declaration-types)).
 
-**Explicit replacement.** Self-replacement requires `supersedes` within an authorized create or revise ([4.2.6](#426-use-policy-and-permitted-purposes)), not merely a `contradicts` relationship or provider-detected conflict. For a pair covered by a superseding replacement authorized in that same write, the replacement rules determine the pair's status effects; 4.7.2 MUST NOT additionally quarantine either entry because of that pair. A failed qualifying replacement rejects the whole write; it is not downgraded to an informational relationship. Other unresolved conflicts and lifecycle precedence remain effective. A contradiction involving an already-deprecated entry MUST NOT, by itself, quarantine the other entry or reactivate the deprecated entry.
+**Explicit replacement.** Self-replacement requires `supersedes` within an authorized create or revise ([4.2.6](#426-use-policy-and-permitted-purposes)), not merely a `contradicts` relationship or provider-detected conflict. For a pair covered by a superseding replacement authorized in that same write, the replacement rules determine the pair's status effects; 4.7.2 MUST NOT additionally quarantine either entry because of that pair. A failed replacement rejects the whole write; it is not downgraded to an informational relationship. Other unresolved conflicts and lifecycle precedence remain effective. A contradiction involving an already-deprecated entry MUST NOT, by itself, quarantine the other entry or reactivate the deprecated entry.
 
-Whatever the pair, the HCP Provider appends `conflict.detected` and surfaces the conflict ([4.7.2](#472-consequences)). Where an explicit replacement settles that pair, it also appends `conflict.resolved` in the same commit, with transition `asserter-superseded` for the same asserter, otherwise `superseded`. No unresolved conflict remains for that pair. A conflict that changed no status and was not settled by a replacement stays recorded while the `contradicts` relationship stands, and is resolved with transition `ended` when either entry is withdrawn, rejected, or revised so that the conflict no longer holds; the Context Subject may also keep both ([4.7.3](#473-resolution)).
+Whatever the pair, the HCP Provider appends `conflict.detected` and surfaces the conflict ([4.7.2](#472-consequences)). Where an explicit replacement settles that pair, it also appends `conflict.resolved` in the same commit, with transition `superseded`, regardless of asserter identity. No unresolved conflict remains for that pair. A replacement currently conflicted solely because of that pair MUST return to `active` when no other unresolved conflict or lifecycle restriction prevents it; resolution does not clear retained deprecation. A conflict that changed no status and was not settled by a replacement stays recorded while the `contradicts` relationship stands, and is resolved with transition `ended` when either entry is withdrawn, rejected, or revised so that the conflict no longer holds; the Context Subject may also keep both ([4.7.3](#473-resolution)).
 
 A provider never selects a replacement merely because it detects a conflict. It may propose a resolution ([4.7.4](#474-proposals)) or apply an explicitly authorized replacement as above.
 
@@ -1116,6 +1126,8 @@ Subject to the explicit-replacement and already-deprecated-entry rules in 4.7, h
 ### 4.7.3 Resolution
 
 Resolution is an act of the Context Subject, performed through a Management Client. Automated resolution is not defined ([P1](path-to-v2-final.md#p1-roadmap)); a provider or client may propose one ([4.7.4](#474-proposals)).
+
+A delegated resolution requires scope for every entry whose status, deprecation or conflict state the act must change ([17.4](#174-scope-and-grants-under-a-delegation)). If any required effect is outside scope, the whole act MUST fail opaquely before any mutation; it MUST NOT apply only the in-scope part.
 
 Before the Context Subject resolves a conflict, the Management Client SHOULD show them, for each entry, its basis ([4.2.5](#425-basis)), declaration type ([4.4](#44-declaration-types)), standing ([4.7.1](#471-standing)), and permitted purposes ([4.2.6](#426-use-policy-and-permitted-purposes)), and any proposal with its rationale ([4.7.4](#474-proposals)). These are what a person needs to judge an inference, and what a proposal is required to say it weighed.
 
@@ -1290,7 +1302,7 @@ The HCP Provider assigns everything else:
 | Field | Assigned by |
 |-------------------------------------------|---------------------------------------------------------|
 | `id` | HCP Provider |
-| `record.status` | HCP Provider |
+| `record.status`, `record.deprecated` | HCP Provider ([4.2.4](#424-status)); the deprecation marker is never accepted from a content write |
 | `record.version` | HCP Provider |
 | `record.provenance.assertedBy.assurance`, `submittedByClient`, `authorizedUnder`, `recordedByProvider`, `recordedAt`, `confirmations` | HCP Provider ([3.5](#35-provenance-layers)) |
 | `record.relationships[].assertedBy`, `recordedAt` | HCP Provider ([4.2.3](#423-relationships)) |
@@ -1404,7 +1416,7 @@ Draft 1 let a query ask for a `minimal` response, which reduced each General Con
 
 ## 5.4 Governance Operations
 
-Governance operations are performed only by a Management Client acting for the Authorizing Principal ([6.1.9](#619-governance-operations)), and are carried only by the HTTP Binding ([1.6](#16-context-plane-and-governance-plane), [9](#9-http-binding)). The audit events they produce are listed in 8.1. Delegated entry-level governance and whole-entry management inspection/export require all current categories within scope ([17.4](#174-scope-and-grants-under-a-delegation)); recategorization also requires all proposed categories within scope.
+Governance operations are performed only by a Management Client acting for the Authorizing Principal ([6.1.9](#619-governance-operations)), and are carried only by the HTTP Binding ([1.6](#16-context-plane-and-governance-plane), [9](#9-http-binding)). The audit events they produce are listed in 8.1. Delegated entry-level governance and whole-entry management inspection/export require all current categories within scope ([17.4](#174-scope-and-grants-under-a-delegation)); recategorization also requires all resulting categories within scope. The scope covers every required effect on other entries and import comparisons, as specified in 17.4.
 
 | Operation | Effect | Section |
 |-------------------------|------------------------------------------------------------------|---------|
@@ -1471,7 +1483,7 @@ An export request MAY ask for:
 
 Entries removed by hard deletion are by definition unrecoverable and MUST NOT be returned under any option.
 
-The HCP Provider MUST append a `context.exported` event for every export, recording the options used in detail.
+The HCP Provider MUST append a `context.exported` event for an export prepared successfully for authorized release, recording the options used in detail. A conversion-failed export under 4.3 and 9.4.8 produces no export document and MUST NOT append this successful-export event. Subsequent loss of result authority or delivery does not erase an event already committed ([8.4](#84-durability)).
 
 ### 5.4.2 Hard Deletion
 
@@ -1495,14 +1507,16 @@ Result: one outcome for each entry in the export: `imported`, `converted` (a v1 
 
 Requirements:
 
+- Delegated import authorizes each entry and its supplied history before held-ID comparisons ([17.4](#174-scope-and-grants-under-a-delegation)): all incoming categories and all resulting categories after `categoryMap` must be in scope. If that ID is already held, every current category of the held entry must also be in scope before comparing content, policy, status or duplicate identity. Insufficient scope gives an opaque per-entry `rejected` outcome, never a revealing `skipped`/difference result; unrelated authorized entries can still import.
 - An implementation that imports v1 entries converts them as 4.3 requires.
 - An entry whose `id` is already held, with different content, MUST be rejected. It is never overwritten.
-- For an `id` already held, every supplied current or historical version MUST have a corresponding held version with the same `usePolicy`; otherwise the entry and its supplied history are rejected. Compare purpose arrays as sets, while keeping absent and empty rules distinct. A policy difference is not an exact duplicate: import MUST NOT skip it as one, merge it, or overwrite the held policy. Omitted historical versions do not alter held history. Policy changes to an entry already held use the separately authorized operations in 5.2.9 and 5.4.4.
+- For an `id` already held, every supplied current or historical version MUST have a corresponding held version with the same `usePolicy`; otherwise the entry and its supplied history are rejected. Compare purpose arrays as sets, while keeping absent and empty rules distinct. A policy difference is not an exact duplicate: import MUST NOT skip it as one, merge it, or overwrite the held policy. Omitted historical versions do not alter held history. Import MUST NOT alter a held entry's lifecycle: a differing current status or retained deprecation state also rejects the incoming entry and its history. Presence of `record.deprecated: true` with visible `deprecated` is equivalent to that status alone ([4.2.4](#424-status)). Policy changes to an entry already held use the separately authorized operations in 5.2.9 and 5.4.4.
 - The HCP Provider MUST NOT reinstate as active any entry carrying `record.status: deleted`. It either preserves the status or omits the entry. The safeguard against deleted context resurfacing at another provider belongs on the reading side, not in what a person is permitted to see of their own data.
+- For entries that pass the existing credential checks, import MUST preserve exported non-active status and retained deprecation. Verification or conflict re-evaluation at import MUST NOT reset a deprecated, conflicted or deleted entry to active; current credential/validity checks may impose further restrictions or reject the import. Normal subsequent authorized lifecycle transitions remain available ([4.2.4](#424-status)).
 - The HCP Provider MUST preserve each entry's `assertion.declarationType` and `record.provenance`, including its confirmation records, as exported. Assurance values remain the exporting provider's record, which `recordedByProvider` shows. Nothing is upgraded ([3.11](#311-actor-invariants), invariant 15).
 - An entry whose content is a credential is verified again under the VC Evidence Profile, with its status ([14.6](#146-ingest), [14.7](#147-credential-status)). One that fails is rejected as credential invalid ([5.5](#55-errors)). A supporting credential is verified again and its `verification` recorded anew ([14.8](#148-supporting-credentials)).
 - The HCP Provider MUST NOT silently re-categorize an imported entry: because `classification.categories` governs which grants reach the entry ([4.2.1](#421-mutability)), assigning a different category on import changes what the Authorizing Principal's existing and future grants mean. An entry with a category the provider does not hold is rejected, unless `categoryMap` replaces each such category. Each replacement is recorded as a `context.recategorized` event naming the prior and new categories, exactly as for any other change of categories ([4.2.1](#421-mutability)).
-- Imported relationships are preserved as recorded history, not re-asserted by the importing Management Client. Import MUST NOT replay their supersession effects or use them to mutate another held entry or its policy. Ordinary import validation and required conflict detection still apply.
+- Imported relationships are preserved as recorded history, not freshly asserted by the importing Management Client. Their recorded initiators and times are preserved; 4.2.3's fresh-assertion rules do not apply. Historical links alone MUST NOT replay supersession, policy inheritance or conflict-quarantine effects. Required provider conflict detection ([15](#15-memory-manager-profile)) still evaluates the imported content independently and may assert a new conflict; it is not a replay of an incoming link. For delegated import, all effects required by that detection must pass the peer-scope checks in 17.4 before that entry commits, or the affected entry is opaquely rejected without those effects.
 - Standing rules in the export are applied as the Context Subject's own ([6.3](#63-standing-rules)). Delegations in the export are not established; the Management Client shows them to the Context Subject as a record ([17.2](#172-delegations)).
 - The HCP Provider MUST append one `context.imported` event for each import other than a dry run, listing the entries and their outcomes ([8.1](#81-required-log-events)).
 
@@ -2067,7 +2081,7 @@ The audit log is append-only, inspectable by the Context Subject, and required f
 | `context.withdrawn` | Any withdraw ([5.2.5](#525-withdraw)) |
 | `context.hardDeleted` | Any hard deletion ([5.4.2](#542-hard-deletion)) |
 | `context.confirmed` | Any confirmation or rejection of an entry ([3.8](#38-confirmation)), with the disposition in detail |
-| `context.exported` | Any export ([5.4.1](#541-export)) |
+| `context.exported` | An export prepared successfully for authorized release; not a conversion-failed export ([5.4.1](#541-export)) |
 | `context.imported` | Any import other than a dry run ([5.4.3](#543-import)) |
 | `context.shared` | A client reports sharing context with another organization ([5.2.8](#528-report-onward-sharing)) |
 | `context.expired` | An entry's validity has passed, and its status is set to `expired` ([4.2.4](#424-status)) |
@@ -2135,7 +2149,7 @@ For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId`
 
 | Event type | `data` members |
 |---------------------------|------------------------------------------------------------------|
-| `context.created`, `context.revised` | `version`, initial `usePolicy`; `reason` (revise) |
+| `context.created`, `context.revised` | `version`, initial `usePolicy`; `reason` (revise); `supersedes`, the distinct stable entry IDs of every replacement target, when present |
 | `context.read` | `maxEntries` (query); `categoriesSearched` (query); `directives`, the `directiveId` of each directive the result carried ([6.4](#64-directives)) |
 | `context.recategorized` | `from`, `to` (each a list of categories) |
 | `context.restricted` | `version`, `rule` (`principal` or `issuer`), `from`, `to` (each a list of purpose codes, or null); the initiator remains in `participants` |
@@ -2154,9 +2168,13 @@ For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId`
 | `delegation.ended` | `delegationId`, `reason` ([17.6](#176-ending-a-delegation)) |
 | `rule.set`, `rule.removed` | `ruleId`, `operators`, `requires`, `categories`, `setBy` ([6.3](#63-standing-rules)) |
 | `directive.set`, `directive.removed` | `directiveId`, `action`, `effect`, `categories`, `operators`, `setBy` ([6.4](#64-directives)) |
-| `conflict.detected`, `conflict.resolved` | `transition` (resolved: `rejected`, `accepted`, or `superseded`, [4.7](#47-conflicts), [4.7.3](#473-resolution); `dismissed`, [4.7.3](#473-resolution); `asserter-superseded` or `ended`, [4.7](#47-conflicts)); `proposal` (resolved: true where the act followed a proposal, [4.7.4](#474-proposals)) |
+| `conflict.detected`, `conflict.resolved` | `transition` (resolved: `rejected`, `accepted`, or `superseded`, [4.7](#47-conflicts), [4.7.3](#473-resolution); `dismissed`, [4.7.3](#473-resolution); `ended`, [4.7](#47-conflicts); historical `asserter-superseded` records are preserved, but new replacement resolutions use `superseded`); `proposal` (resolved: true where the act followed a proposal, [4.7.4](#474-proposals)) |
 | `conflict.proposed` | `act`, `entry`, `weighed`, `proposedBy` ([4.7.4](#474-proposals)) |
 | `revocation.notified` | `outcome` (`delivered` or `abandoned`), `attempts`, `lastUseUntil` ([6.2.4](#624-when-notification-fails)) |
+
+New `context.created`/`context.revised` events for replacements MUST record every `supersedes` target in `data.supersedes`, including already-deprecated targets and targets whose visible status is masked. These are stable entry IDs in the person's audit, not Context Client refs; 17.7 limits delegated disclosure.
+
+Retained events recorded under an earlier contract MUST NOT be rewritten to match a later contract. Reads and exports preserve their recorded shape, subject to the authorized disclosure projections in 17.7. In particular, earlier `context.restricted` data containing only `from` and `to`, and earlier `asserter-superseded` transitions, remain valid historical records. Providers MUST NOT invent missing version or rule-controller facts. Newly recorded amended `context.restricted` events MUST include both `version` and `rule` as well as `from` and `to`; accepting historical shapes for read/export does not permit emitting new events in that shape. An event with either versioned member MUST have both. The audit schema admits the historical alternative for retention, not as a new-operation contract.
 
 Implementations MAY add members to `data`. They are preserved and not interpreted ([A.3](#a3-extension-points)).
 
@@ -2313,6 +2331,7 @@ Response (200):
 **Response: HCP Provider → Context Client (HTTP)**
 
     HTTP/1.1 200 OK
+    HCP-Version: 2.0-draft-3.1
     Content-Type: application/json
 
     {
@@ -2344,6 +2363,7 @@ Response (200), shown for a General Context entry disclosed to a Context Client 
 **Response: HCP Provider → Context Client (HTTP)**
 
     HTTP/1.1 200 OK
+    HCP-Version: 2.0-draft-3.1
     Content-Type: application/json
 
     {
@@ -2492,7 +2512,7 @@ Responses MAY be paginated per 9.5.
 
 The `context.exported` event records the parameters used in detail.
 
-If the requested export cannot faithfully represent an otherwise-included entry or version under 4.3 and 5.4.1, return HTTP 500 with an `application/problem+json` response ([9.7](#97-errors)), `type: "about:blank"`, and no export document. Conversion-specific detail requires current management authority and scope. This is a server failure, not a malformed client request, and introduces no new Core error or retry entitlement.
+If the requested export cannot faithfully represent an otherwise-included entry or version under 4.3 and 5.4.1, return HTTP 500 with an `application/problem+json` response ([9.7](#97-errors)), `type: "about:blank"`, and no export document. Conversion-specific detail requires current management authority and scope. This is a server failure, not a malformed client request, and introduces no new Core error or retry entitlement. It appends no successful `context.exported` event ([5.4.1](#541-export)).
 
 **Response: HCP Provider → currently authorized Management Client (export cannot preserve restrictions)**
 
@@ -2579,6 +2599,7 @@ Response (200): one outcome per entry, or, only for a successfully committed non
 **Response: HCP Provider → Management Client (HTTP)**
 
     HTTP/1.1 200 OK
+    HCP-Version: 2.0-draft-3.1
     Content-Type: application/json
 
     {
@@ -2856,7 +2877,7 @@ Before relying on inherited use policies or supplying amended policy inputs, the
 
 Content-write tools MUST reject the retired top-level `permittedPurposes` argument and retired nested purpose fields ([4.2.6](#426-use-policy-and-permitted-purposes)) as Core invalid request ([10.4](#104-errors)), even if an old cached descriptor supplied them. Removing them from a descriptor without execution-time rejection is insufficient. Caller-supplied `usePolicy` and `issuerPurposes` are also invalid for these tools. Optional `narrowPurposes` has the Core meaning on create and revise; omission inherits. Withdrawal accepts no policy-setting input. The initial MCP tools do not expose issuer-attested writes or issuer policy administration; those remain HTTP operations.
 
-These tools accept the flattened arguments they advertise, not Core `assertion` or `classification` objects; either object supplied as a tool argument MUST be rejected as invalid request. Forbidden arguments are excluded by presence constraints without advertising them as supported properties. For these content-write tools, the following Core container names and flattened input names are reserved: `schema`, `subject`, `entryId`, `ref`, `expectedVersion`, `content`, `evidence`, `assertion`, `classification`, `record`, `purpose`, `reason`, `narrowPurposes`, `issuerPurposes`, `usePolicy`, `permittedPurposes`, `categories`, `dimension`, `declarationType`, `confidence`, `validUntil`, `assertedBy`, `assertedAt`, `sourceContext`, `basis`, `relationships`, `hardDelete`. A reserved name that the particular tool does not advertise MUST produce invalid request, regardless of its value; it MUST NOT be silently ignored or interpreted as an extension. Other unadvertised arguments are ignored and have no HCP effect. A schema check does not replace execution-time enforcement.
+These tools accept the flattened arguments they advertise, not Core `assertion` or `classification` objects; either object supplied as a tool argument MUST be rejected as invalid request. Forbidden arguments are excluded by presence constraints without advertising them as supported properties. For these content-write tools, the following Core container names and flattened input names are reserved: `schema`, `subject`, `entryId`, `ref`, `expectedVersion`, `content`, `evidence`, `assertion`, `classification`, `record`, `purpose`, `reason`, `narrowPurposes`, `issuerPurposes`, `usePolicy`, `permittedPurposes`, `categories`, `dimension`, `declarationType`, `confidence`, `validUntil`, `assertedBy`, `assertedAt`, `sourceContext`, `basis`, `relationships`, `hardDelete`, `deprecated`. A reserved name that the particular tool does not advertise MUST produce invalid request, regardless of its value; it MUST NOT be silently ignored or interpreted as an extension. Other unadvertised arguments are ignored and have no HCP effect. A schema check does not replace execution-time enforcement.
 
 ## 10.3 Tools
 
@@ -2998,7 +3019,8 @@ This tool is new in v2. v1 offered single-entry retrieval over HTTP only.
           { "required": ["permittedPurposes"] },
           { "required": ["validUntil"] },
           { "required": ["assertedAt"] },
-          { "required": ["hardDelete"] }
+          { "required": ["hardDelete"] },
+          { "required": ["deprecated"] }
         ] },
         "required": ["categories", "content", "declarationType", "sourceContext", "purpose"],
         "allOf": [
@@ -3072,7 +3094,8 @@ A write that violates the `confidence` rule in 5.2.3 is rejected with invalid re
           { "required": ["assertedAt"] },
           { "required": ["basis"] },
           { "required": ["relationships"] },
-          { "required": ["hardDelete"] }
+          { "required": ["hardDelete"] },
+          { "required": ["deprecated"] }
         ] },
         "required": ["ref", "expectedVersion", "content", "reason", "purpose"]
       }
@@ -3121,7 +3144,8 @@ The provider MUST check the effective declaration type even when `declarationTyp
           { "required": ["sourceContext"] },
           { "required": ["basis"] },
           { "required": ["relationships"] },
-          { "required": ["hardDelete"] }
+          { "required": ["hardDelete"] },
+          { "required": ["deprecated"] }
         ] },
         "required": ["ref", "reason", "purpose"]
       }
@@ -3582,7 +3606,7 @@ A credential whose issuer can revoke or suspend it names a status entry in `cred
 - **Mechanism.** An implementation conforming to this profile MUST support Bitstring Status List v1.0: a `credentialStatus` of type `BitstringStatusListEntry`, with `statusPurpose` `revocation` or `suspension`. The status list credential is itself a credential, and MUST be verified before it is relied on. A content credential naming only a status mechanism the HCP Provider does not support is rejected as `credential-invalid`, because its status cannot be kept.
 - **At ingest.** A content credential that is revoked or suspended is rejected ([14.6](#146-ingest)).
 - **Before disclosure.** The HCP Provider MUST NOT disclose an entry whose content credential is revoked or suspended. It establishes status from a cached copy of the status list no older than its declared interval, `credential_status_interval` ([19](#19-discovery-document)). The interval MUST NOT exceed 24 hours, or 1 hour under the Health Context Profile ([16.2](#162-health-context-profile)). Where it cannot establish status within the interval, it MUST NOT disclose the entry until it can; the entry's status does not change.
-- **Resting states.** A revoked content credential makes the entry `revoked`, and a suspended one makes it `suspended` ([4.2.4](#424-status)). Neither is read by a Context Client. A `revoked` entry leaves that state only by a revision carrying a new credential. A `suspended` entry returns to the state it held when the issuer lifts the suspension.
+- **Resting states.** A revoked content credential makes the entry `revoked`, and a suspended one makes it `suspended` ([4.2.4](#424-status)). Neither is read by a Context Client. A `revoked` entry leaves that state only by a revision carrying a new credential. When the issuer lifts suspension, the provider applies the retained deprecation and lifecycle precedence rules in 4.2.4. A deprecated target, including one whose deprecation is carried by `record.deprecated: true`, does not return to active merely because suspension ended.
 - **Audit.** The HCP Provider MUST append a `context.credentialStatus` event when it sets or lifts either state, and when it changes the `verification` of a supporting credential for a change of status ([8.1](#81-required-log-events)).
 
 The HCP Provider fetches and caches a status list whole. It MUST NOT fetch status in a way that identifies a credential to its issuer, or that is timed to a disclosure, so that an issuer does not learn when a person's credential is used. A credential without `credentialStatus` cannot be revoked by its issuer, and its expiry is its only end ([4.2.4](#424-status)).
@@ -3791,7 +3815,9 @@ A delegation records one person's authority to act as Authorizing Principal for 
 
 - A high-sensitivity category ([4.5](#45-category-vocabulary)), and any custom category whatever sensitivity is declared for it, MAY be in scope only where it is listed in `basis.covers`, recording that the basis extends to it. A parent's authority over a minor's learning context does not by itself extend to their `health_context`.
 - A grant authorized by the delegate MUST NOT reach a category or action outside the delegation's scope, or one a standing rule denies ([6.3](#63-standing-rules)). A request for one is refused at issuance. A delegate may set standing rules within the delegation's scope, which the Context Subject can remove ([6.3](#63-standing-rules)).
-- Entry-level governance ([5.4](#54-governance-operations)) and whole-entry management inspection/export performed by a delegate require every current category of the entry to be within the delegation's scope. This includes principal policy access, confirmation/rejection and recategorization. Recategorization additionally requires every resulting category within scope. These checks precede guard comparison or entry/rule disclosure; insufficient scope is opaque not authorized, without identifying excluded categories. Collection results, including exports, omit out-of-scope entries without revealing their existence. Ordinary Context Client reads retain their separate category-access rules.
+- All delegated governance reaches only entries within scope. Entry-level governance ([5.4](#54-governance-operations)) and whole-entry management inspection/export require every current category of each affected entry within scope. This includes principal policy access, confirmation/rejection and recategorization; recategorization also requires every resulting category within scope. Check before guards, comparisons or disclosure, ordered with concurrent category changes. Insufficient scope is opaque not authorized, without identifying excluded categories.
+- Authority covers every required effect on other entries, including deprecation, quarantine, reactivation and changes to conflict state or relationships. If any such effect is out of scope, reject the whole governance act before any mutation. Import applies this rule per incoming entry, including mandatory conflict detection, and checks incoming, mapped and already-held categories before comparisons ([5.4.3](#543-import)). It MUST NOT defer required import effects and relabel them independent provider activity to bypass scope.
+- Delegated inspection/export omits out-of-scope entries and versions without revealing their existence. Within a visible entry, omit the complete relationship/proposal if its target or any entry named by its proposal is outside scope; do not merely remove its target identifier. Stored records remain unchanged. Audit views follow 17.7, including export's optional audit. These requirements do not change ordinary Context Client read rules or genuinely independent provider conflict detection.
 
 **Grants.** A grant authorized by a delegate is an ordinary grant ([6.1.5](#615-grant-representation)), with these differences:
 
@@ -3845,6 +3871,7 @@ When a delegation ends:
 | A former delegate | The events of grants they authorized: issued, revoked, and expired, and the reads and writes made under them. Each shows the event type, time, client, Client Operator, category, and purpose. Never `entryId`, `relatedEntryId`, `disclosed`, or the `data` of a `context.*` event, and never an event in a category outside the delegation's scope |
 | Anyone else | Nothing |
 
+- An active delegate's audit view MUST NOT disclose entry details outside their current scope, including peers referenced by relationships, proposals or replacement-target lists. For an otherwise-entitled event that refers to any such entry, or whose current entry scope cannot be established, return only `eventType`, `timestamp`, `participants` containing `initiator` and, if present, `clientOperator`, in-scope `categories`, and `purpose`. The summary omits all other members, including `eventId`, `entryId`, `relatedEntryId`, `disclosed`, `purposeDescription` and the entire `data`. It is the authorized summary alternative in the audit read/export schema, not a newly recorded event; the stored event is unchanged. The former-delegate view remains the limited summary above.
 - A former delegate's access lasts as long as the audit log is kept ([8.4](#84-durability)). It exists because a person who consented on someone else's behalf stays accountable for what they approved.
 - The Context Subject cannot end a former delegate's access, and MUST be told that it exists, in the summary at the age of majority and wherever their audit log is presented.
 - A delegate's or former delegate's read of the log is a governance operation ([5.4](#54-governance-operations)), performed through a Management Client acting for them.
@@ -4304,7 +4331,7 @@ Identifiers use the placeholder namespace ([1.7](#17-conformance-identifiers)). 
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry ([4.2](#42-entry)) | Not a processing requirement ([4.1.1](#411-processing-requirements)) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims ([18.1](#181-claims)) | Compared as exact strings; need not resolve ([1.7](#17-conformance-identifiers)) |
 
-**Core schemas.** One schema each for the request and the result of query, get entry, create, revise, withdraw, reading one's own grant, reporting onward sharing, and issuer policy read/update ([5.2](#52-context-operations)), of principal policy read/update, import, the disclosure summary, and the delegations list ([5.4.3](#543-import), [5.4.4](#544-principal-policy-access), [8.6](#86-disclosure-summary), [9.4.13](#9413-delegations)), plus the entry ([4.2](#42-entry), [11](#11-general-context-profile), [14](#14-vc-evidence-profile)), the export and import envelope ([5.4.1](#541-export), [5.4.3](#543-import)), the policy rule view ([5.2.9](#529-issuer-policy-access)), the disclosure ([7.4](#74-disclosures-to-context-clients)), the grant ([6.1.5](#615-grant-representation)), the delegation ([17.2](#172-delegations)), the standing rule ([6.3](#63-standing-rules)), the directive ([6.4](#64-directives)), the minimization report ([7.5](#75-reporting)), and the Core error ([5.5](#55-errors)), with HTTP problem details ([9.7](#97-errors)). Schemas are written in JSON Schema 2020-12, under a base that names the draft. They are open unless explicitly closed: they admit members this specification does not define, which an HCP Provider preserves ([A.3](#a3-extension-points)). Where a schema and the text of this specification differ, the text governs.
+**Core schemas.** Schemas for the applicable requests and results of query, get entry, create, revise, withdraw, reading one's own grant, reporting onward sharing, and issuer policy read/update ([5.2](#52-context-operations)), and of principal policy read/update, import, the disclosure summary, and the delegations list ([5.4.3](#543-import), [5.4.4](#544-principal-policy-access), [8.6](#86-disclosure-summary), [9.4.13](#9413-delegations)), plus the entry ([4.2](#42-entry), [11](#11-general-context-profile), [14](#14-vc-evidence-profile)), the export and import envelope ([5.4.1](#541-export), [5.4.3](#543-import)), the policy rule view ([5.2.9](#529-issuer-policy-access)), the disclosure ([7.4](#74-disclosures-to-context-clients)), the grant ([6.1.5](#615-grant-representation)), the delegation ([17.2](#172-delegations)), the standing rule ([6.3](#63-standing-rules)), the directive ([6.4](#64-directives)), the minimization report ([7.5](#75-reporting)), and the Core error ([5.5](#55-errors)), with HTTP problem details ([9.7](#97-errors)). Schemas are written in JSON Schema 2020-12, under a base that names the draft. They are open unless explicitly closed: they admit members this specification does not define, which an HCP Provider preserves ([A.3](#a3-extension-points)). Where a schema and the text of this specification differ, the text governs.
 
 The completion-only result ([5.6](#56-completion-and-response-disclosure), [9.6](#96-idempotency)) is published as `operations/completion-result.json` and referenced by the create, revise, withdraw, issuer policy update and import result schemas. Unlike an ordinary extensible entry, it permits exactly its two fixed members. A result schema alone cannot prove that the operation committed, that the caller is authorized, or that the request permits this alternative: a dry-run import, hard deletion and principal policy update do not. Providers must enforce those operation and release rules separately.
 

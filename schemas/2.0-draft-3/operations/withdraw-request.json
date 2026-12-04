@@ -18,6 +18,12 @@
     "purpose": {
       "$ref": "../common.json#/$defs/purposeCode"
     },
+    "record": {
+      "type": "object",
+      "properties": {
+        "deprecated": false
+      }
+    },
     "permittedPurposes": false,
     "usePolicy": false,
     "narrowPurposes": false,

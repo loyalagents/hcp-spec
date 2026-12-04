@@ -428,6 +428,12 @@ if D3:
     schemas['grant']['properties']['scopes']['items']['pattern'] = '^hcp:[^:]+(:[^:]+)*:(read|write|provenance|policy)$'
     ep = schemas['entry']['properties']
     ep['schema'] = {'const': entry_schema}
+    ep['record']['properties']['deprecated'] = {
+        'const': True,
+        'description': 'Provider-maintained retained deprecation, including when a higher-priority lifecycle status masks it (4.2.4).'}
+    ep['record'].setdefault('allOf', []).append({
+        'if': {'required': ['deprecated']},
+        'then': {'properties': {'status': {'enum': ['deprecated', 'expired', 'revoked', 'suspended', 'deleted']}}}})
     ep['usePolicy'] = c('usePolicy')
     schemas['entry']['required'].append('usePolicy')
     schemas['entry'].setdefault('allOf', []).append({
@@ -446,6 +452,7 @@ if D3:
         props.update({'narrowPurposes': arr(rc('purposeCode'), uniqueItems=True),
                       'issuerPurposes': nullable(arr(rc('purposeCode'), uniqueItems=True)),
                       'usePolicy': False, 'permittedPurposes': False})
+        props['record']['properties']['deprecated'] = False
         if operation == 'create':
             props['schema'] = {'const': entry_schema}
         else:
@@ -458,6 +465,7 @@ if D3:
             'then': {'properties': {'assertion': declaration}}})
         req['$comment'] += ' Policy inputs follow 4.2.6; omitted revision declaration type and all current authority are checked by the provider.'
     withdrawal = schemas['operations/withdraw-request']['properties']
+    withdrawal['record'] = obj({'deprecated': False})
     for field in ('permittedPurposes', 'usePolicy', 'narrowPurposes', 'issuerPurposes'):
         withdrawal[field] = False
     for field in ('assertion', 'classification'):
@@ -507,7 +515,30 @@ if D3:
         'if': {'properties': {'eventType': {'const': 'context.restricted'}}, 'required': ['eventType']},
         'then': {'required': ['data'], 'properties': {'data': obj({
             'version': {'type': 'integer', 'minimum': 1}, 'rule': {'enum': ['principal', 'issuer']},
-            'from': nullable(purpose_list), 'to': nullable(purpose_list)}, ['version', 'rule', 'from', 'to'])}}})
+            'from': nullable(purpose_list), 'to': nullable(purpose_list)}, ['from', 'to'],
+            allOf=[{'if': {'anyOf': [{'required': ['version']}, {'required': ['rule']}]},
+                    'then': {'required': ['version', 'rule']}}],
+            **{'$comment': 'The from/to-only shape is retained pre-amendment history. New amended events MUST contain both version and rule (8.2); this read/export schema does not authorize new legacy-shaped events.'})}}})
+    schemas['audit-event']['allOf'].append({
+        'if': {'properties': {'eventType': {'enum': ['context.created', 'context.revised']}}, 'required': ['eventType']},
+        'then': {'properties': {'data': obj({'supersedes': arr(c('urnUuid'), minItems=1, uniqueItems=True)})}}})
+    # The stored event and the authorized delegate summary share the read/export
+    # artifact. A summary is never an allowed substitute for a new audit append.
+    audit = schemas['audit-event']
+    metadata = {k: v for k, v in audit.items() if k.startswith('$') or k in ('title', 'description')}
+    stored_event = {k: v for k, v in audit.items() if k not in metadata}
+    delegate_summary = obj({
+        'eventType': S, 'timestamp': DT,
+        'participants': obj({'initiator': obj({'role': c('role'), 'id': S}, ['role', 'id']),
+                             'clientOperator': obj({'id': S}, ['id'])},
+                            ['initiator'], additionalProperties=False),
+        'categories': arr(c('category')), 'purpose': nullable(c('purposeCode'))},
+        ['eventType', 'timestamp', 'participants'], additionalProperties=False,
+        description='Authorized active-delegate disclosure summary only (17.7); never a newly recorded audit event.')
+    audit.clear()
+    audit.update(metadata)
+    audit['$defs'] = {'storedEvent': stored_event, 'delegateSummary': delegate_summary}
+    audit['anyOf'] = [{'$ref': '#/$defs/storedEvent'}, {'$ref': '#/$defs/delegateSummary'}]
 
 for name, s in schemas.items():
     p = os.path.join(OUT, name + '.json'); os.makedirs(os.path.dirname(p), exist_ok=True)

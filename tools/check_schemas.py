@@ -169,8 +169,8 @@ def validate(name, inst, label):
     errs = sorted(validator(name).iter_errors(inst), key=lambda e: list(e.path))
     check(not errs, f'{label} validates against {name} ' + ('; '.join(f'{"/".join(map(str, e.path))}: {e.message[:110]}' for e in errs[:4])))
 
-def template(name, inst, label):
-    n0 = len(findings); compare(inst, {'$ref': sid(name)}, BASE, label)
+def template(name, inst, label, fragment=''):
+    n0 = len(findings); compare(inst, {'$ref': sid(name) + fragment}, BASE, label)
     new = findings[n0:]
     check(not new, f'{label} (template) matches {name} members' + ('' if not new else f': {len(new)} finding(s)'))
 
@@ -184,7 +184,8 @@ errs = list(Draft202012Validator({'$ref': sid('common') + '#/$defs/accessDetail'
 check(not errs, '6.1.5.1 narrowed detail validates against common#accessDetail ' + '; '.join(e.message[:100] for e in errs))
 template('standing-rule', ex('6.3'), '6.3 standing rule')
 template('disclosure', ex('7.4'), '7.4 disclosure')
-template('audit-event', ex('8.2'), '8.2 audit event')
+# 8.2 shows the stored event, not the scoped read/export projection in 17.7.
+template('audit-event', ex('8.2'), '8.2 audit event', '#/$defs/storedEvent' if _OLD else '')
 validate('operations/query-request', ex('9.4.1', 0), '9.4.1 query request')
 (template if is_template(ex('9.4.1', 1)) else validate)('operations/query-result', ex('9.4.1', 1), '9.4.1 query result')
 (template if is_template(ex('9.4.2')) else validate)('operations/get-entry-result', ex('9.4.2'), '9.4.2 get entry result')
@@ -375,6 +376,9 @@ if _OLD is not None:
           'export server failure is not an authorization-denial response')
     check(not validator('problem').is_valid({**temporary, 'status': 500}),
           'export failure does not change keyed-recovery status semantics')
+    check(not validator('problem').is_valid({**temporary,
+              'type': 'https://hcp.example/problems/scope-denied', 'status': 500}),
+          'a named Core problem cannot use the generic export-failure status')
     check(not validator('error').is_valid({'type': 'about:blank', 'detail': export_failure['detail']}),
           'export server failure adds no Core/MCP error code')
     validate('problem', ex('9.4.8'), '9.4.8 published export-failure body')
@@ -403,6 +407,34 @@ if _OLD is not None:
     sample = copy.deepcopy(ex('11.4'))
     sample['usePolicy'] = {'rules': {'principal': {'permittedPurposes': [care]}}}
     validate('entry', sample, 'stored principal policy uses the new representation')
+    for status in ('deprecated', 'suspended', 'expired', 'revoked', 'deleted'):
+        marked = copy.deepcopy(sample)
+        marked['record'].update(status=status, deprecated=True)
+        validate('entry', marked, 'deprecation survives visible lifecycle state ' + status)
+    for status, marker in (('active', True), ('conflicted', True),
+                           ('suspended', False), ('suspended', None)):
+        marked = copy.deepcopy(sample)
+        marked['record'].update(status=status, deprecated=marker)
+        check(not validator('entry').is_valid(marked),
+              'invalid deprecation representation is rejected: ' + repr((status, marker)))
+    historical_event = {
+        'eventId': 'urn:uuid:11111111-1111-4111-8111-111111111111',
+        'eventType': 'context.restricted', 'timestamp': '2026-11-01T12:00:00Z',
+        'participants': {'initiator': {'role': 'management-client', 'id': 'manager'},
+                         'provider': {'id': 'provider'}},
+        'data': {'from': None, 'to': [care]}}
+    validate('audit-event', historical_event, 'retained pre-amendment restriction event remains readable')
+    delegate_summary = {k: historical_event[k] for k in ('eventType', 'timestamp')}
+    delegate_summary['participants'] = {'initiator': historical_event['participants']['initiator']}
+    validate('audit-event', delegate_summary, 'authorized delegate summary excludes stored entry details')
+    for field in ('data', 'entryId', 'relatedEntryId', 'disclosed', 'purposeDescription'):
+        check(not validator('audit-event').is_valid({**delegate_summary, field: {}}),
+              'delegate summary cannot carry withheld field ' + field)
+    for extra, allowed in (({'version': 1, 'rule': 'principal'}, True),
+                           ({'version': 1}, False), ({'rule': 'principal'}, False)):
+        event = {**historical_event, 'data': {**historical_event['data'], **extra}}
+        check(validator('audit-event').is_valid(event) == allowed,
+              'versioned audit data has both version and rule: ' + repr(extra))
     for policy in ({'rules': {}}, {'rules': {'principal': {'permittedPurposes': []}}}):
         validate('entry', {**sample, 'usePolicy': policy}, 'absent and empty rules are representable')
     for bad_policy in ({'rules': {'other': {'permittedPurposes': [care]}}},
@@ -425,6 +457,11 @@ if _OLD is not None:
           'a disclosure cannot carry an empty effective-purpose set')
     for operation, request in core_requests.items():
         v = validator('operations/' + operation + '-request')
+        for marker in (True, False, None):
+            supplied = copy.deepcopy(request)
+            supplied.setdefault('record', {})['deprecated'] = marker
+            check(not v.is_valid(supplied),
+                  operation + ' rejects caller-controlled deprecation ' + repr(marker))
         check(not v.is_valid({**request, 'permittedPurposes': [care]}), operation + ' rejects retired top-level alias')
         for field in ('assertion', 'classification'):
             for value in (None, [], [care]):
@@ -442,8 +479,17 @@ if _OLD is not None:
         attested = {**declared, 'assertion': {'declarationType': 'issuer-attested'}, 'narrowPurposes': [care]}
         validate('operations/' + operation + '-request', attested,
                  operation + ' represents attested terms and principal narrowing together (authority is runtime)')
+    mcp_source = open(os.path.join(SRC, 's10.md'), encoding='utf-8').read()
+    reserved_text = mcp_source.split('flattened input names are reserved: ', 1)[1].split('. A reserved name', 1)[0]
+    reserved_names = set(re.findall(r'`([^`]+)`', reserved_text))
     for operation, sec in [('create', '10.3.3'), ('revise', '10.3.4'), ('withdraw', '10.3.5')]:
         v = Draft202012Validator(ex(sec)['inputSchema'], format_checker=FormatChecker())
+        advertised = set(ex(sec)['inputSchema']['properties'])
+        exclusions = ex(sec)['inputSchema']['not']['anyOf']
+        check(all(set(item) == {'required'} and len(item['required']) == 1 for item in exclusions)
+              and len(exclusions) == len(reserved_names - advertised)
+              and {item['required'][0] for item in exclusions} == reserved_names - advertised,
+              'MCP ' + operation + ' exclusions exactly match reserved minus advertised names')
         unsupported = {'permittedPurposes', 'usePolicy', 'issuerPurposes', 'assertion', 'classification'}
         if operation == 'withdraw': unsupported.add('narrowPurposes')
         check(not unsupported.intersection(ex(sec)['inputSchema']['properties']),
@@ -531,6 +577,19 @@ if _OLD is not None:
                 'exportedBy': 'https://provider.example', 'exportedAt': '2026-12-01T00:00:00Z',
                 'entries': [sample], 'versions': [sample], 'rules': []}
     validate('export', exported, 'export carries actual current and historical policy rules')
+    masked_export = copy.deepcopy(exported)
+    for entry in masked_export['entries'] + masked_export['versions']:
+        entry['record'].update(status='suspended', deprecated=True)
+    masked_export['audit'] = [historical_event]
+    validate('export', masked_export, 'export carries masked deprecation and unmodified historical audit')
+    validate('export', {**exported, 'audit': [delegate_summary]},
+             'delegated export can carry the authorized restriction-event summary')
+    for targets, allowed in (([sample['id']], True), (['r_client_ref'], False),
+                              ([sample['id'], sample['id']], False), ([], False)):
+        event = {**historical_event, 'eventType': 'context.created',
+                 'data': {'version': 1, 'usePolicy': sample['usePolicy'], 'supersedes': targets}}
+        check(validator('audit-event').is_valid(event) == allowed,
+              'replacement audit identifies distinct stable targets: ' + repr(targets))
     validate('operations/import-request', {'export': exported}, 'supported export is valid import input')
     for location in ('entries', 'versions'):
         bad_export = copy.deepcopy(exported)
@@ -557,6 +616,10 @@ if _OLD is not None:
     requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /v2/[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
     check(bool(requests) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in requests),
           'every shown client-to-provider HCP HTTP request selects the amended wire contract')
+    responses = re.findall(r'^    HTTP/1\.1 [^\n]+\n((?:    [^\n]+\n)+)',
+                           http_source.split('## 9.9 ', 1)[0], re.M)
+    check(bool(responses) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in responses),
+          'every shown provider operation response carries the HCP version')
     notification = re.search(r'^    POST /hcp/events HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
     check(notification is not None and 'HCP-Version:' not in notification[1],
           'provider-to-client SET push does not impose HCP request version negotiation')
@@ -572,7 +635,9 @@ if _OLD is not None:
         ('wire contract', 'Clients MUST select/check the amended contract'),
         ('separate authority', 'Content-write authority and use-policy authority are separate.'),
         ('issuer lineage', 'A revision MUST NOT make a version issuer-attested unless the current version is already issuer-attested by the same established issuer.'),
-        ('replacement atomicity', 'The replacement content, inherited restrictions, authorized target status changes and required audit MUST commit together.'),
+        ('replacement atomicity', 'The replacement content, inherited restrictions, authorized target lifecycle changes (including retained deprecation) and required audit MUST commit together.'),
+        ('uniform replacement', 'Every freshly asserted `supersedes` requests a real replacement.'),
+        ('retained deprecation', 'The provider MUST emit `record.deprecated: true` whenever deprecation is masked'),
         ('explicit self-replacement', 'Self-replacement requires `supersedes` within an authorized create or revise'),
         ('replacement/conflict composition', '4.7.2 MUST NOT additionally quarantine either entry because of that pair.'),
         ('retained-data safety', 'An upgrade MUST NOT discard retained data or silently widen its permitted uses.'),

@@ -3,284 +3,421 @@
   "$id": "https://hcp.example/schemas/2.0-draft-3/audit-event.json",
   "title": "HCP audit event",
   "description": "One event in the Context Subject's audit log. Not listed in 25.2; offered for the conformance suite. Defined in 8.2 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
-  "type": "object",
-  "properties": {
-    "eventId": {
-      "$ref": "common.json#/$defs/urnUuid"
-    },
-    "eventType": {
-      "type": "string"
-    },
-    "timestamp": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "participants": {
+  "$comment": "eventType values: context.created, context.read, context.revised, context.recategorized, context.withdrawn, context.hardDeleted, context.confirmed, context.exported, context.imported, context.expired, context.credentialStatus, grant.issued, grant.revoked, grant.expired, delegation.established, delegation.ended, rule.set, rule.removed, conflict.detected, conflict.resolved, context.restricted, context.policyRead, conflict.proposed, directive.set, directive.removed, context.shared, revocation.notified (8.1). Left open here so that the event types of a later draft do not fail validation.",
+  "$defs": {
+    "storedEvent": {
       "type": "object",
       "properties": {
-        "initiator": {
-          "type": "object",
-          "properties": {
-            "role": {
-              "$ref": "common.json#/$defs/role"
-            },
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "role",
-            "id"
-          ]
-        },
-        "clientOperator": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "id"
-          ]
-        },
-        "requestingParty": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "id"
-          ]
-        },
-        "authorizingPrincipal": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "id"
-          ]
-        },
-        "provider": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "id"
-          ]
-        },
-        "retrievalId": {
+        "eventId": {
           "$ref": "common.json#/$defs/urnUuid"
         },
-        "model": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "id"
-          ]
-        }
-      },
-      "required": [
-        "initiator",
-        "provider"
-      ]
-    },
-    "entryId": {
-      "anyOf": [
-        {
-          "$ref": "common.json#/$defs/urnUuid"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "relatedEntryId": {
-      "anyOf": [
-        {
-          "$ref": "common.json#/$defs/urnUuid"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "categories": {
-      "type": "array",
-      "items": {
-        "$ref": "common.json#/$defs/category"
-      }
-    },
-    "purpose": {
-      "anyOf": [
-        {
-          "$ref": "common.json#/$defs/purposeCode"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "purposeDescription": {
-      "anyOf": [
-        {
+        "eventType": {
           "type": "string"
         },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "grantId": {
-      "anyOf": [
-        {
-          "$ref": "common.json#/$defs/urnUuid"
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
         },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "disclosed": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "entryId": {
-            "$ref": "common.json#/$defs/urnUuid"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "useUntil": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "provenance": {
-            "type": "boolean"
-          },
-          "revealed": {
-            "type": "array",
-            "items": {
+        "participants": {
+          "type": "object",
+          "properties": {
+            "initiator": {
               "type": "object",
               "properties": {
-                "evidence": {
-                  "type": "integer",
-                  "minimum": 0
+                "role": {
+                  "$ref": "common.json#/$defs/role"
                 },
-                "claims": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
+                "id": {
+                  "type": "string"
                 }
               },
               "required": [
-                "evidence",
-                "claims"
+                "role",
+                "id"
+              ]
+            },
+            "clientOperator": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "requestingParty": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "authorizingPrincipal": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "provider": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "retrievalId": {
+              "$ref": "common.json#/$defs/urnUuid"
+            },
+            "model": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
               ]
             }
+          },
+          "required": [
+            "initiator",
+            "provider"
+          ]
+        },
+        "entryId": {
+          "anyOf": [
+            {
+              "$ref": "common.json#/$defs/urnUuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "relatedEntryId": {
+          "anyOf": [
+            {
+              "$ref": "common.json#/$defs/urnUuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/category"
           }
         },
-        "required": [
-          "entryId",
-          "version",
-          "useUntil"
-        ]
-      }
-    },
-    "data": {
-      "type": "object"
-    }
-  },
-  "required": [
-    "eventId",
-    "eventType",
-    "timestamp",
-    "participants"
-  ],
-  "$comment": "eventType values: context.created, context.read, context.revised, context.recategorized, context.withdrawn, context.hardDeleted, context.confirmed, context.exported, context.imported, context.expired, context.credentialStatus, grant.issued, grant.revoked, grant.expired, delegation.established, delegation.ended, rule.set, rule.removed, conflict.detected, conflict.resolved, context.restricted, context.policyRead, conflict.proposed, directive.set, directive.removed, context.shared, revocation.notified (8.1). Left open here so that the event types of a later draft do not fail validation.",
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "eventType": {
-            "const": "context.restricted"
-          }
+        "purpose": {
+          "anyOf": [
+            {
+              "$ref": "common.json#/$defs/purposeCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
-        "required": [
-          "eventType"
-        ]
-      },
-      "then": {
-        "required": [
-          "data"
-        ],
-        "properties": {
-          "data": {
+        "purposeDescription": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grantId": {
+          "anyOf": [
+            {
+              "$ref": "common.json#/$defs/urnUuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disclosed": {
+          "type": "array",
+          "items": {
             "type": "object",
             "properties": {
+              "entryId": {
+                "$ref": "common.json#/$defs/urnUuid"
+              },
               "version": {
                 "type": "integer",
                 "minimum": 1
               },
-              "rule": {
+              "useUntil": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "provenance": {
+                "type": "boolean"
+              },
+              "revealed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "evidence": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "claims": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "evidence",
+                    "claims"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "entryId",
+              "version",
+              "useUntil"
+            ]
+          }
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "participants"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "context.restricted"
+              }
+            },
+            "required": [
+              "eventType"
+            ]
+          },
+          "then": {
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rule": {
+                    "enum": [
+                      "principal",
+                      "issuer"
+                    ]
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "common.json#/$defs/purposeCode"
+                        },
+                        "uniqueItems": true
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "to": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "common.json#/$defs/purposeCode"
+                        },
+                        "uniqueItems": true
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "version"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "rule"
+                          ]
+                        }
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "version",
+                        "rule"
+                      ]
+                    }
+                  }
+                ],
+                "$comment": "The from/to-only shape is retained pre-amendment history. New amended events MUST contain both version and rule (8.2); this read/export schema does not authorize new legacy-shaped events."
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
                 "enum": [
-                  "principal",
-                  "issuer"
-                ]
-              },
-              "from": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "$ref": "common.json#/$defs/purposeCode"
-                    },
-                    "uniqueItems": true
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "to": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "$ref": "common.json#/$defs/purposeCode"
-                    },
-                    "uniqueItems": true
-                  },
-                  {
-                    "type": "null"
-                  }
+                  "context.created",
+                  "context.revised"
                 ]
               }
             },
             "required": [
-              "version",
-              "rule",
-              "from",
-              "to"
+              "eventType"
             ]
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "supersedes": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "common.json#/$defs/urnUuid"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                }
+              }
+            }
           }
         }
-      }
+      ]
+    },
+    "delegateSummary": {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "participants": {
+          "type": "object",
+          "properties": {
+            "initiator": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "$ref": "common.json#/$defs/role"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "role",
+                "id"
+              ]
+            },
+            "clientOperator": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          },
+          "required": [
+            "initiator"
+          ],
+          "additionalProperties": false
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/category"
+          }
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "$ref": "common.json#/$defs/purposeCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "eventType",
+        "timestamp",
+        "participants"
+      ],
+      "additionalProperties": false,
+      "description": "Authorized active-delegate disclosure summary only (17.7); never a newly recorded audit event."
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/storedEvent"
+    },
+    {
+      "$ref": "#/$defs/delegateSummary"
     }
   ]
 }

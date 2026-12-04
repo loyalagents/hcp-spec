@@ -303,12 +303,38 @@
         },
         "metadata": {
           "type": "object"
+        },
+        "deprecated": {
+          "const": true,
+          "description": "Provider-maintained retained deprecation, including when a higher-priority lifecycle status masks it (4.2.4)."
         }
       },
       "required": [
         "status",
         "version",
         "provenance"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "deprecated"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "deprecated",
+                  "expired",
+                  "revoked",
+                  "suspended",
+                  "deleted"
+                ]
+              }
+            }
+          }
+        }
       ]
     },
     "usePolicy": {
