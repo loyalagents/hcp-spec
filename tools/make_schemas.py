@@ -529,8 +529,8 @@ if D3:
     stored_event = {k: v for k, v in audit.items() if k not in metadata}
     delegate_summary = obj({
         'eventType': S, 'timestamp': DT,
-        'participants': obj({'initiator': obj({'role': c('role'), 'id': S}, ['role', 'id']),
-                             'clientOperator': obj({'id': S}, ['id'])},
+        'participants': obj({'initiator': obj({'role': c('role'), 'id': S}, ['role', 'id'], additionalProperties=False),
+                             'clientOperator': obj({'id': S}, ['id'], additionalProperties=False)},
                             ['initiator'], additionalProperties=False),
         'categories': arr(c('category')), 'purpose': nullable(c('purposeCode'))},
         ['eventType', 'timestamp', 'participants'], additionalProperties=False,

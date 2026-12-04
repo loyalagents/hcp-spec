@@ -367,7 +367,8 @@
               "required": [
                 "role",
                 "id"
-              ]
+              ],
+              "additionalProperties": false
             },
             "clientOperator": {
               "type": "object",
@@ -378,7 +379,8 @@
               },
               "required": [
                 "id"
-              ]
+              ],
+              "additionalProperties": false
             }
           },
           "required": [

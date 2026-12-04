@@ -427,6 +427,18 @@ if _OLD is not None:
     delegate_summary = {k: historical_event[k] for k in ('eventType', 'timestamp')}
     delegate_summary['participants'] = {'initiator': historical_event['participants']['initiator']}
     validate('audit-event', delegate_summary, 'authorized delegate summary excludes stored entry details')
+    summary_with_operator = copy.deepcopy(delegate_summary)
+    summary_with_operator['participants']['clientOperator'] = {'id': 'operator'}
+    validate('audit-event', summary_with_operator, 'delegate summary permits the bounded client operator identity')
+    for participant in ('initiator', 'clientOperator'):
+        for field, value in (('entryId', sample['id']), ('purposeDescription', 'withheld peer details')):
+            leaking_summary = copy.deepcopy(summary_with_operator)
+            leaking_summary['participants'][participant][field] = value
+            check(not validator('audit-event').is_valid(leaking_summary),
+                  'delegate summary rejects nested ' + participant + '.' + field)
+    stored_extension = copy.deepcopy(historical_event)
+    stored_extension['participants']['initiator']['extension'] = 'retained historical field'
+    validate('audit-event', stored_extension, 'stored event identity extensions remain preserved')
     for field in ('data', 'entryId', 'relatedEntryId', 'disclosed', 'purposeDescription'):
         check(not validator('audit-event').is_valid({**delegate_summary, field: {}}),
               'delegate summary cannot carry withheld field ' + field)
