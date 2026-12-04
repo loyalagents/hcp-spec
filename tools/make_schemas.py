@@ -418,7 +418,7 @@ if D3:
         'principal': c('purposeRule'), 'issuer': c('purposeRule')}, additionalProperties=False)},
         ['rules'], additionalProperties=False)
     common_defs['ruleToken'] = {'type': 'string', 'minLength': 1,
-        'description': 'Opaque change token for one version and rule, including absence (5.2.9). Not a hash of current values.'}
+        'description': 'Opaque change token for one version and rule, including absence (5.2.9). Not a hash of current values; it must not reveal activity outside this rule.'}
     common_defs['assertion']['properties']['permittedPurposes'] = False
     common_defs['classification']['properties']['permittedPurposes'] = False
     common_defs['grantAction']['enum'].append('policy')
@@ -434,7 +434,7 @@ if D3:
     # Disclosure computes a version-specific effective set; storage must not carry it.
     dp = schemas['disclosure']['properties']
     dp['classification'] = copy.deepcopy(common_defs['classification'])
-    dp['classification']['properties']['permittedPurposes'] = purpose_list
+    dp['classification']['properties']['permittedPurposes'] = dict(purpose_list, minItems=1)
     for field in ('usePolicy', 'ruleToken', 'policyHistory'):
         dp[field] = False
     for operation in ('create', 'revise'):

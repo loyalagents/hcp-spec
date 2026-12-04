@@ -130,10 +130,10 @@ The changelog is in P3. A v1 → v2 section map recording where each v1 section 
 
 **Working revision, November 27, 2026 ([PR #49](https://github.com/loyalagents/hcp-spec/pull/49)).** Intervening corrections to Draft 3 separate committed-write completion from response disclosure (5.6), require an explicit purpose for create, revise and withdraw (6.1.5.2), move HTTP soft withdrawal to POST (9.4.5), and define authorized HTTP retries and a temporary unresolved-outcome response (9.6, 9.7). The historical November 6 draft summary above is unchanged; use a commit-specific link to identify the working text reviewed.
 
+**Working revision, December 1, 2026 ([#38](https://github.com/loyalagents/hcp-spec/issues/38)).** Separates content mutation from use-policy administration. Each content version carries principal/issuer rules; direct edits have current authority and independent rule-change guards. Current/latest rules govern historical disclosure. The issuer policy action has a limited view and original-channel completion. New protocol/entry identifiers, mandatory client checks and retired-field rejection prevent silent restriction loss. Updated schemas and synthetic cases check artifact consistency, not runtime conformance. Earlier draft summaries remain historical.
+
 A v1 → v2 section map, recording where each v1 section went and listing every rule tightened in the move, is available on request.
 
 *This document is a working draft developed under the Loyal Agents initiative, a joint venture of Stanford University and Consumer Reports. It has not been formally reviewed or endorsed by Stanford University, Consumer Reports, or any convening partner.*
 
 *DRAFT --- Not for distribution*
-
-**Working revision, December 1, 2026 ([#38](https://github.com/loyalagents/hcp-spec/issues/38)).** Separates content mutation from use-policy administration. Each content version carries principal/issuer rules; direct edits have current authority and independent rule-change guards. Current/latest rules govern historical disclosure. The issuer policy action has a limited view and original-channel completion. New protocol/entry identifiers, mandatory client checks and retired-field rejection prevent silent restriction loss. Updated schemas and synthetic cases check artifact consistency, not runtime conformance. Earlier draft summaries remain historical.

@@ -65,7 +65,8 @@
           "items": {
             "$ref": "common.json#/$defs/purposeCode"
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "minItems": 1
         }
       },
       "required": [

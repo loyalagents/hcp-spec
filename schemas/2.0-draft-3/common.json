@@ -606,7 +606,7 @@
     "ruleToken": {
       "type": "string",
       "minLength": 1,
-      "description": "Opaque change token for one version and rule, including absence (5.2.9). Not a hash of current values."
+      "description": "Opaque change token for one version and rule, including absence (5.2.9). Not a hash of current values; it must not reveal activity outside this rule."
     }
   }
 }

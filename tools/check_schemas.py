@@ -401,6 +401,16 @@ if _OLD is not None:
               'unknown policy semantics and duplicate purpose codes are rejected: ' + repr(bad_policy))
     check(not validator('entry').is_valid({**sample, 'usePolicy': {
         'rules': {'issuer': {'permittedPurposes': [care]}}}}), 'nonissuer stored version cannot carry an issuer rule')
+    disclosure = copy.deepcopy(ex('9.4.2')['entry'])
+    for purposes in (None, [care]):
+        if purposes is None:
+            disclosure['classification'].pop('permittedPurposes', None)
+        else:
+            disclosure['classification']['permittedPurposes'] = purposes
+        validate('disclosure', disclosure, 'disclosure permits an absent or nonempty effective-purpose set')
+    disclosure['classification']['permittedPurposes'] = []
+    check(not validator('disclosure').is_valid(disclosure),
+          'a disclosure cannot carry an empty effective-purpose set')
     for operation, request in core_requests.items():
         v = validator('operations/' + operation + '-request')
         check(not v.is_valid({**request, 'permittedPurposes': [care]}), operation + ' rejects retired top-level alias')
@@ -422,6 +432,16 @@ if _OLD is not None:
                  operation + ' represents attested terms and principal narrowing together (authority is runtime)')
     for operation, sec in [('create', '10.3.3'), ('revise', '10.3.4'), ('withdraw', '10.3.5')]:
         v = Draft202012Validator(ex(sec)['inputSchema'], format_checker=FormatChecker())
+        unsupported = {'permittedPurposes', 'usePolicy', 'issuerPurposes', 'assertion', 'classification'}
+        if operation == 'withdraw': unsupported.add('narrowPurposes')
+        check(not unsupported.intersection(ex(sec)['inputSchema']['properties']),
+              'MCP ' + operation + ' advertises only supported policy arguments')
+        check(v.is_valid({**tool_requests[operation], 'https://client.example/extension': 'opaque'}),
+              'MCP ' + operation + ' exclusions do not reject unrelated extensions')
+        for field in ('assertion', 'classification'):
+            for value in ({}, None):
+                check(not v.is_valid({**tool_requests[operation], field: value}),
+                      'MCP ' + operation + ' rejects unsupported Core container ' + field + ' ' + repr(value))
         for value in (None, [], [care]):
             check(not v.is_valid({**tool_requests[operation], 'permittedPurposes': value}),
                   'MCP ' + operation + ' rejects cached legacy argument ' + repr(value))
@@ -450,6 +470,8 @@ if _OLD is not None:
             check(rv.is_valid({**read, **version}), kind + ' policy read accepts HTTP query subset')
             check(rv.is_valid({**read, **version, **target}), kind + ' policy read accepts Core target')
         check(not rv.is_valid({**read, **wrong_target}), kind + ' policy read rejects other target form')
+        check(not rv.is_valid({**read, 'controller': 'caller-selected'}),
+              kind + ' policy read rejects unrecognized request members')
         request = {'version': 2, 'rule': kind, 'expectedVersion': 3,
                    'expectedRuleToken': 'opaque-1', 'permittedPurposes': [care]}
         if kind == 'issuer': request['purpose'] = care
@@ -457,6 +479,8 @@ if _OLD is not None:
         check(v.is_valid(request), kind + ' direct update has complete guards')
         check(v.is_valid({**request, **target}), kind + ' direct update accepts Core target')
         check(not v.is_valid({**request, **wrong_target}), kind + ' direct update rejects other target form')
+        check(not v.is_valid({**request, 'controller': 'caller-selected'}),
+              kind + ' direct update rejects unrecognized request members')
         for field in request:
             check(not v.is_valid({k: val for k, val in request.items() if k != field}),
                   kind + ' direct update requires ' + field)
@@ -514,6 +538,9 @@ if _OLD is not None:
     for label, requirement in (
         ('wire contract', 'Clients MUST select/check the amended contract'),
         ('separate authority', 'Content-write authority and use-policy authority are separate.'),
+        ('issuer lineage', 'A revision MUST NOT make a version issuer-attested unless the current version is already issuer-attested by the same established issuer.'),
+        ('replacement atomicity', 'The replacement content, inherited restrictions, authorized target status changes and required audit MUST commit together.'),
+        ('retained-data safety', 'An upgrade MUST NOT discard retained data or silently widen its permitted uses.'),
         ('issuer operation boundary', 'These are context operations under a grant, carried by HTTP initially'),
         ('principal operation boundary', 'Only management authority for the Authorizing Principal or an authorized delegate'),
         ('policy approval', 'It MUST be separately and affirmatively approved; existing grants do not acquire it automatically.'),
