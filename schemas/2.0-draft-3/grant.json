@@ -97,7 +97,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^hcp:[^:]+(:[^:]+)*:(read|write)$"
+        "pattern": "^hcp:[^:]+(:[^:]+)*:(read|write|provenance|policy)$"
       }
     },
     "grantType": {

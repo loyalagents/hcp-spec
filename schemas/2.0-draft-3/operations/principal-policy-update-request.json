@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hcp.example/schemas/2.0-draft-3/operations/principal-policy-update-request.json",
+  "title": "Principal policy update request",
+  "description": "Principal policy update request. Defined in 5.4.4 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
+  "type": "object",
+  "properties": {
+    "entryId": {
+      "$ref": "../common.json#/$defs/urnUuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rule": {
+      "const": "principal"
+    },
+    "expectedVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "expectedRuleToken": {
+      "$ref": "../common.json#/$defs/ruleToken"
+    },
+    "permittedPurposes": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "../common.json#/$defs/purposeCode"
+          },
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "rule",
+    "expectedVersion",
+    "expectedRuleToken",
+    "permittedPurposes"
+  ],
+  "additionalProperties": false
+}

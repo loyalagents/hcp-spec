@@ -17,7 +17,7 @@ Usage: python3 -I tools/check_schemas.py SCHEMA_DIR SOURCE_DIR
   and MCP structured/text consistency checks. These do not test provider runtime behavior.
 Prints PASS/FAIL lines and a list of findings; exit 1 on any FAIL.
 """
-import json, os, re, sys
+import copy, json, os, re, sys, tempfile
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
@@ -169,8 +169,8 @@ def validate(name, inst, label):
     errs = sorted(validator(name).iter_errors(inst), key=lambda e: list(e.path))
     check(not errs, f'{label} validates against {name} ' + ('; '.join(f'{"/".join(map(str, e.path))}: {e.message[:110]}' for e in errs[:4])))
 
-def template(name, inst, label):
-    n0 = len(findings); compare(inst, {'$ref': sid(name)}, BASE, label)
+def template(name, inst, label, fragment=''):
+    n0 = len(findings); compare(inst, {'$ref': sid(name) + fragment}, BASE, label)
     new = findings[n0:]
     check(not new, f'{label} (template) matches {name} members' + ('' if not new else f': {len(new)} finding(s)'))
 
@@ -184,7 +184,8 @@ errs = list(Draft202012Validator({'$ref': sid('common') + '#/$defs/accessDetail'
 check(not errs, '6.1.5.1 narrowed detail validates against common#accessDetail ' + '; '.join(e.message[:100] for e in errs))
 template('standing-rule', ex('6.3'), '6.3 standing rule')
 template('disclosure', ex('7.4'), '7.4 disclosure')
-template('audit-event', ex('8.2'), '8.2 audit event')
+# 8.2 shows the stored event, not the scoped read/export projection in 17.7.
+template('audit-event', ex('8.2'), '8.2 audit event', '#/$defs/storedEvent' if _OLD else '')
 validate('operations/query-request', ex('9.4.1', 0), '9.4.1 query request')
 (template if is_template(ex('9.4.1', 1)) else validate)('operations/query-result', ex('9.4.1', 1), '9.4.1 query result')
 (template if is_template(ex('9.4.2')) else validate)('operations/get-entry-result', ex('9.4.2'), '9.4.2 get entry result')
@@ -260,12 +261,12 @@ if _OLD is not None:
     check(bool(re.search(r'^    POST /v2/entries/[^/?\s]+/withdrawal HTTP/1\.1$', withdrawal_section, re.M)),
           '9.4.5 soft-withdrawal request example uses the POST mapping')
     create = {
-        'schema': 'https://hcp.example/spec/entry/2.0',
+        'schema': 'https://hcp.example/spec/entry/2.0-draft-3.1',
         'subject': {'id': 'urn:uuid:9a4b6c8d-2e1f-4a61-8b57-97ad11cc843f'},
         'content': {'profile': 'https://hcp.example/spec/profiles/general-context/2.0',
                     'value': 'I prefer an aisle seat.'},
         'classification': {'categories': ['general_preferences']},
-        'assertion': {'declarationType': 'person-declared', 'permittedPurposes': []},
+        'assertion': {'declarationType': 'person-declared'}, 'narrowPurposes': [],
         'record': {'provenance': {'source': 'person-input'}}, 'purpose': purpose}
     core_requests = {
         'create': create,
@@ -275,7 +276,7 @@ if _OLD is not None:
     tool_requests = {
         'create': {'categories': ['general_preferences'], 'content': 'I prefer an aisle seat.',
                    'declarationType': 'person-declared', 'sourceContext': 'person-input',
-                   'permittedPurposes': [], 'purpose': purpose},
+                   'narrowPurposes': [], 'purpose': purpose},
         'revise': {**core_requests['revise'], 'content': 'I prefer a window seat.'},
         'withdraw': core_requests['withdraw']}
     for operation, sec in [('create', '10.3.3'), ('revise', '10.3.4'), ('withdraw', '10.3.5')]:
@@ -338,7 +339,7 @@ if _OLD is not None:
         http_section = open(os.path.join(SRC, 's9.md'), encoding='utf-8').read().split('### 9.4.3 Create', 1)[1].split('### 9.4.4 Revise', 1)[0]
         header_match = re.search(r'    HTTP/1\.1 200 OK\n((?:    [^\n]+\n)+)\n', http_section)
         headers = dict(line.strip().split(': ', 1) for line in header_match[1].splitlines()) if header_match else {}
-        check(headers == {'Content-Type': 'application/ld+json', 'HCP-Version': '2.0'},
+        check(headers == {'Content-Type': 'application/ld+json', 'HCP-Version': '2.0-draft-3.1'},
               '9.4.3 completion uses HTTP 200 with version/media headers and no resource headers')
         envelope = ex('10.3')
         check(envelope.get('jsonrpc') == '2.0' and envelope.get('id') == 7 and
@@ -368,6 +369,21 @@ if _OLD is not None:
               'HTTP-only unresolved outcome is not a Core/MCP error: ' + code)
     check(not validator('problem').is_valid({**temporary, 'status': 409}),
           'idempotency-unresolved requires HTTP 503, not mismatch status 409')
+    export_failure = {'type': 'about:blank', 'title': 'Internal Server Error', 'status': 500,
+                      'detail': 'The requested export cannot preserve retained restrictions.'}
+    validate('problem', export_failure, 'unrepresentable export fails without an export document')
+    check(not validator('problem').is_valid({**export_failure, 'status': 403}),
+          'export server failure is not an authorization-denial response')
+    check(not validator('problem').is_valid({**temporary, 'status': 500}),
+          'export failure does not change keyed-recovery status semantics')
+    check(not validator('problem').is_valid({**temporary,
+              'type': 'https://hcp.example/problems/scope-denied', 'status': 500}),
+          'a named Core problem cannot use the generic export-failure status')
+    check(not validator('error').is_valid({'type': 'about:blank', 'detail': export_failure['detail']}),
+          'export server failure adds no Core/MCP error code')
+    validate('problem', ex('9.4.8'), '9.4.8 published export-failure body')
+    check(ex('9.4.8') == export_failure,
+          '9.4.8 failure example reports no replacement policy or export document')
     for key in ('type', 'title', 'status', 'detail'):
         check(not validator('problem').is_valid({k: v for k, v in temporary.items() if k != key}),
               'temporary problem requires ' + key)
@@ -380,8 +396,284 @@ if _OLD is not None:
     section = open(os.path.join(SRC, 's9.md'), encoding='utf-8').read().split('## 9.6 Idempotency', 1)[1].split('## 9.7 Errors', 1)[0]
     header_match = re.search(r'    HTTP/1\.1 503 Service Unavailable\n((?:    [^\n]+\n)+)\n', section)
     headers = dict(line.strip().split(': ', 1) for line in header_match[1].splitlines()) if header_match else {}
-    check(headers == {'Content-Type': 'application/problem+json', 'HCP-Version': '2.0', 'Retry-After': '1'},
+    check(headers == {'Content-Type': 'application/problem+json', 'HCP-Version': '2.0-draft-3.1', 'Retry-After': '1'},
           '9.6 temporary HTTP example carries Retry-After and no resource-specific headers')
+
+# #38 artifact checks. Authorization, token freshness, ordering and durable
+# completion remain provider-runtime obligations, not JSON Schema claims.
+if _OLD is not None:
+    care = 'https://purposes.example/care'
+    research = 'https://purposes.example/research'
+    sample = copy.deepcopy(ex('11.4'))
+    sample['usePolicy'] = {'rules': {'principal': {'permittedPurposes': [care]}}}
+    validate('entry', sample, 'stored principal policy uses the new representation')
+    for status in ('deprecated', 'suspended', 'expired', 'revoked', 'deleted'):
+        marked = copy.deepcopy(sample)
+        marked['record'].update(status=status, deprecated=True)
+        validate('entry', marked, 'deprecation survives visible lifecycle state ' + status)
+    for status, marker in (('active', True), ('conflicted', True),
+                           ('suspended', False), ('suspended', None)):
+        marked = copy.deepcopy(sample)
+        marked['record'].update(status=status, deprecated=marker)
+        check(not validator('entry').is_valid(marked),
+              'invalid deprecation representation is rejected: ' + repr((status, marker)))
+    historical_event = {
+        'eventId': 'urn:uuid:11111111-1111-4111-8111-111111111111',
+        'eventType': 'context.restricted', 'timestamp': '2026-11-01T12:00:00Z',
+        'participants': {'initiator': {'role': 'management-client', 'id': 'manager'},
+                         'provider': {'id': 'provider'}},
+        'data': {'from': None, 'to': [care]}}
+    validate('audit-event', historical_event, 'retained pre-amendment restriction event remains readable')
+    delegate_summary = {k: historical_event[k] for k in ('eventType', 'timestamp')}
+    delegate_summary['participants'] = {'initiator': historical_event['participants']['initiator']}
+    validate('audit-event', delegate_summary, 'authorized delegate summary excludes stored entry details')
+    summary_with_operator = copy.deepcopy(delegate_summary)
+    summary_with_operator['participants']['clientOperator'] = {'id': 'operator'}
+    validate('audit-event', summary_with_operator, 'delegate summary permits the bounded client operator identity')
+    for participant in ('initiator', 'clientOperator'):
+        for field, value in (('entryId', sample['id']), ('purposeDescription', 'withheld peer details')):
+            leaking_summary = copy.deepcopy(summary_with_operator)
+            leaking_summary['participants'][participant][field] = value
+            check(not validator('audit-event').is_valid(leaking_summary),
+                  'delegate summary rejects nested ' + participant + '.' + field)
+    stored_extension = copy.deepcopy(historical_event)
+    stored_extension['participants']['initiator']['extension'] = 'retained historical field'
+    validate('audit-event', stored_extension, 'stored event identity extensions remain preserved')
+    for field in ('data', 'entryId', 'relatedEntryId', 'disclosed', 'purposeDescription'):
+        check(not validator('audit-event').is_valid({**delegate_summary, field: {}}),
+              'delegate summary cannot carry withheld field ' + field)
+    for extra, allowed in (({'version': 1, 'rule': 'principal'}, True),
+                           ({'version': 1}, False), ({'rule': 'principal'}, False)):
+        event = {**historical_event, 'data': {**historical_event['data'], **extra}}
+        check(validator('audit-event').is_valid(event) == allowed,
+              'versioned audit data has both version and rule: ' + repr(extra))
+    for policy in ({'rules': {}}, {'rules': {'principal': {'permittedPurposes': []}}}):
+        validate('entry', {**sample, 'usePolicy': policy}, 'absent and empty rules are representable')
+    for bad_policy in ({'rules': {'other': {'permittedPurposes': [care]}}},
+                       {'rules': {}, 'controller': 'caller-chosen'},
+                       {'rules': {'principal': {'permittedPurposes': [care], 'controller': 'caller-chosen'}}},
+                       {'rules': {'principal': {'permittedPurposes': [care, care]}}}):
+        check(not validator('entry').is_valid({**sample, 'usePolicy': bad_policy}),
+              'unknown policy semantics and duplicate purpose codes are rejected: ' + repr(bad_policy))
+    check(not validator('entry').is_valid({**sample, 'usePolicy': {
+        'rules': {'issuer': {'permittedPurposes': [care]}}}}), 'nonissuer stored version cannot carry an issuer rule')
+    disclosure = copy.deepcopy(ex('9.4.2')['entry'])
+    for purposes in (None, [care]):
+        if purposes is None:
+            disclosure['classification'].pop('permittedPurposes', None)
+        else:
+            disclosure['classification']['permittedPurposes'] = purposes
+        validate('disclosure', disclosure, 'disclosure permits an absent or nonempty effective-purpose set')
+    disclosure['classification']['permittedPurposes'] = []
+    check(not validator('disclosure').is_valid(disclosure),
+          'a disclosure cannot carry an empty effective-purpose set')
+    for operation, request in core_requests.items():
+        v = validator('operations/' + operation + '-request')
+        for marker in (True, False, None):
+            supplied = copy.deepcopy(request)
+            supplied.setdefault('record', {})['deprecated'] = marker
+            check(not v.is_valid(supplied),
+                  operation + ' rejects caller-controlled deprecation ' + repr(marker))
+        check(not v.is_valid({**request, 'permittedPurposes': [care]}), operation + ' rejects retired top-level alias')
+        for field in ('assertion', 'classification'):
+            for value in (None, [], [care]):
+                legacy = copy.deepcopy(request)
+                legacy.setdefault(field, {})['permittedPurposes'] = value
+                check(not v.is_valid(legacy), operation + ' rejects retired ' + field + ' purpose field ' + repr(value))
+        check(not v.is_valid({**request, 'usePolicy': sample['usePolicy']}),
+              operation + ' rejects direct replacement of enclosing policy')
+        if operation == 'withdraw':
+            for field in ('narrowPurposes', 'issuerPurposes'):
+                check(not v.is_valid({**request, field: []}), 'withdraw rejects ' + field)
+            continue
+        declared = {**request, 'assertion': {'declarationType': 'person-declared'}, 'issuerPurposes': [care]}
+        check(not v.is_valid(declared), operation + ' rejects issuer terms on a nonissuer declaration')
+        attested = {**declared, 'assertion': {'declarationType': 'issuer-attested'}, 'narrowPurposes': [care]}
+        validate('operations/' + operation + '-request', attested,
+                 operation + ' represents attested terms and principal narrowing together (authority is runtime)')
+    mcp_source = open(os.path.join(SRC, 's10.md'), encoding='utf-8').read()
+    reserved_text = mcp_source.split('flattened input names are reserved: ', 1)[1].split('. A reserved name', 1)[0]
+    reserved_names = set(re.findall(r'`([^`]+)`', reserved_text))
+    for operation, sec in [('create', '10.3.3'), ('revise', '10.3.4'), ('withdraw', '10.3.5')]:
+        v = Draft202012Validator(ex(sec)['inputSchema'], format_checker=FormatChecker())
+        advertised = set(ex(sec)['inputSchema']['properties'])
+        exclusions = ex(sec)['inputSchema']['not']['anyOf']
+        check(all(set(item) == {'required'} and len(item['required']) == 1 for item in exclusions)
+              and len(exclusions) == len(reserved_names - advertised)
+              and {item['required'][0] for item in exclusions} == reserved_names - advertised,
+              'MCP ' + operation + ' exclusions exactly match reserved minus advertised names')
+        unsupported = {'permittedPurposes', 'usePolicy', 'issuerPurposes', 'assertion', 'classification'}
+        if operation == 'withdraw': unsupported.add('narrowPurposes')
+        check(not unsupported.intersection(ex(sec)['inputSchema']['properties']),
+              'MCP ' + operation + ' advertises only supported policy arguments')
+        check(v.is_valid({**tool_requests[operation], 'https://client.example/extension': 'opaque'}),
+              'MCP ' + operation + ' exclusions do not reject unrelated extensions')
+        for field, value in (('validUntil', '2027-01-01T00:00:00Z'), ('evidence', []),
+                             ('record', {}), ('entryId', sample['id']), ('hardDelete', True)):
+            for supplied in (value, None):
+                check(not v.is_valid({**tool_requests[operation], field: supplied}),
+                      'MCP ' + operation + ' rejects unsupported Core input ' + field + ' ' + repr(supplied))
+        if operation != 'create':
+            for field in ('categories', 'basis', 'relationships'):
+                check(not v.is_valid({**tool_requests[operation], field: []}),
+                      'MCP ' + operation + ' rejects unadvertised input ' + field)
+        if operation != 'withdraw':
+            # Purpose-code syntax must hold even when a consumer treats format
+            # as annotation; this checks the advertised artifact, not a provider.
+            syntax = Draft202012Validator(ex(sec)['inputSchema'])
+            for purposes, allowed in (([], True), ([care, 'urn:purpose:review'], True),
+                                      (['care'], False), (['https://purpose.example/a b'], False),
+                                      ([care, care], False)):
+                check(syntax.is_valid({**tool_requests[operation], 'narrowPurposes': purposes}) == allowed,
+                      'MCP ' + operation + ' purpose syntax without format checking: ' + repr(purposes))
+        for field in ('assertion', 'classification'):
+            for value in ({}, None):
+                check(not v.is_valid({**tool_requests[operation], field: value}),
+                      'MCP ' + operation + ' rejects unsupported Core container ' + field + ' ' + repr(value))
+        for value in (None, [], [care]):
+            check(not v.is_valid({**tool_requests[operation], 'permittedPurposes': value}),
+                  'MCP ' + operation + ' rejects cached legacy argument ' + repr(value))
+            for field in ('assertion', 'classification'):
+                check(not v.is_valid({**tool_requests[operation], field: {'permittedPurposes': value}}),
+                      'MCP ' + operation + ' rejects retired ' + field + ' purpose field ' + repr(value))
+        for field, value in (('usePolicy', sample['usePolicy']), ('issuerPurposes', [])):
+            check(not v.is_valid({**tool_requests[operation], field: value}),
+                  'MCP ' + operation + ' rejects unsupported policy input ' + field)
+        if operation == 'withdraw':
+            check(not v.is_valid({**tool_requests[operation], 'narrowPurposes': []}),
+                  'MCP withdraw rejects policy narrowing')
+    own_view = {'version': 2, 'latestVersion': 3, 'rule': {'permittedPurposes': [care]}, 'ruleToken': 'opaque-1'}
+    for rule in (None, own_view['rule']):
+        validate('policy-rule-view', {**own_view, 'rule': rule}, 'minimal rule view includes explicit absence')
+    for field in ('content', 'principal', 'categories', 'history', 'ref', 'id'):
+        check(not validator('policy-rule-view').is_valid({**own_view, field: {}}),
+              'rule view excludes ' + field)
+    for kind in ('issuer', 'principal'):
+        target = {'ref': 'r_review'} if kind == 'issuer' else {
+            'entryId': 'urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f'}
+        wrong_target = {'entryId': 'urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f'} if kind == 'issuer' else {'ref': 'r_review'}
+        read = {'purpose': care} if kind == 'issuer' else {}
+        rv = validator('operations/' + kind + '-policy-read-request')
+        for version in ({}, {'version': 2}):
+            check(rv.is_valid({**read, **version}), kind + ' policy read accepts HTTP query subset')
+            check(rv.is_valid({**read, **version, **target}), kind + ' policy read accepts Core target')
+        check(not rv.is_valid({**read, **wrong_target}), kind + ' policy read rejects other target form')
+        check(not rv.is_valid({**read, 'controller': 'caller-selected'}),
+              kind + ' policy read rejects unrecognized request members')
+        request = {'version': 2, 'rule': kind, 'expectedVersion': 3,
+                   'expectedRuleToken': 'opaque-1', 'permittedPurposes': [care]}
+        if kind == 'issuer': request['purpose'] = care
+        v = validator('operations/' + kind + '-policy-update-request')
+        check(v.is_valid(request), kind + ' direct update has complete guards')
+        check(v.is_valid({**request, **target}), kind + ' direct update accepts Core target')
+        check(not v.is_valid({**request, **wrong_target}), kind + ' direct update rejects other target form')
+        check(not v.is_valid({**request, 'controller': 'caller-selected'}),
+              kind + ' direct update rejects unrecognized request members')
+        for field in request:
+            check(not v.is_valid({k: val for k, val in request.items() if k != field}),
+                  kind + ' direct update requires ' + field)
+        check(not v.is_valid({**request, 'rule': 'principal' if kind == 'issuer' else 'issuer'}),
+              kind + ' update cannot target the other controller')
+        check(not v.is_valid({'expectedVersion': 3, 'permittedPurposes': [care]}),
+              kind + ' rejects legacy management request shape')
+    check(validator('operations/issuer-policy-update-result').is_valid(minimal),
+          'issuer update admits fixed original-channel completion')
+    for operation in ('issuer-policy-read', 'principal-policy-read', 'principal-policy-update'):
+        check(not validator('operations/' + operation + '-result').is_valid(minimal),
+              operation + ' has no completion-only entitlement')
+    for field in ('ruleToken', 'version', 'ref'):
+        check(not validator('operations/issuer-policy-update-result').is_valid({**minimal, field: 'hidden'}),
+              'issuer completion excludes ' + field)
+    exported = {'@context': ['https://hcp.example/contexts/v2'], 'type': 'ContextExport',
+                'schema': 'https://hcp.example/spec/export/2.0', 'subject': sample['subject'],
+                'exportedBy': 'https://provider.example', 'exportedAt': '2026-12-01T00:00:00Z',
+                'entries': [sample], 'versions': [sample], 'rules': []}
+    validate('export', exported, 'export carries actual current and historical policy rules')
+    masked_export = copy.deepcopy(exported)
+    for entry in masked_export['entries'] + masked_export['versions']:
+        entry['record'].update(status='suspended', deprecated=True)
+    masked_export['audit'] = [historical_event]
+    validate('export', masked_export, 'export carries masked deprecation and unmodified historical audit')
+    validate('export', {**exported, 'audit': [delegate_summary]},
+             'delegated export can carry the authorized restriction-event summary')
+    for targets, allowed in (([sample['id']], True), (['r_client_ref'], False),
+                              ([sample['id'], sample['id']], False), ([], False)):
+        event = {**historical_event, 'eventType': 'context.created',
+                 'data': {'version': 1, 'usePolicy': sample['usePolicy'], 'supersedes': targets}}
+        check(validator('audit-event').is_valid(event) == allowed,
+              'replacement audit identifies distinct stable targets: ' + repr(targets))
+    validate('operations/import-request', {'export': exported}, 'supported export is valid import input')
+    for location in ('entries', 'versions'):
+        bad_export = copy.deepcopy(exported)
+        bad_export[location][0]['classification']['permittedPurposes'] = [care]
+        check(not validator('export').is_valid(bad_export), 'export excludes disclosure projection from ' + location)
+        check(validator('operations/import-request').is_valid({'export': bad_export}),
+              'import envelope permits per-entry rejection; it does not validate ' + location)
+    check(not validator('entry').is_valid({**sample, 'schema': 'https://hcp.example/spec/entry/2.0'}),
+          'retired entry schema is rejected even without old purpose fields')
+    check(not validator('operations/create-request').is_valid({**create, 'schema': 'https://hcp.example/spec/entry/2.0'}),
+          'create requires the distinct amended entry schema')
+    for name, heading, schema_name in [('s5.md', '### 5.2.9', 'policy-rule-view'),
+                                        ('s9.md', '### 9.4.17', 'operations/issuer-policy-update-request')]:
+        source = open(os.path.join(SRC, name), encoding='utf-8').read()
+        section = source.split(heading, 1)[1].split('\n## ', 1)[0].split('\n### ', 1)[0]
+        match = re.search(r'^    \{.*?(?=\n\n|\Z)', section, re.M | re.S)
+        check(match is not None, heading + ' includes its JSON example')
+        if match:
+            try:
+                example = json.loads('\n'.join(line[4:] for line in match[0].splitlines()))
+                validate(schema_name, example, heading + ' published example')
+            except ValueError as error:
+                check(False, heading + ' malformed JSON: ' + str(error))
+    requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /v2/[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
+    check(bool(requests) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in requests),
+          'every shown client-to-provider HCP HTTP request selects the amended wire contract')
+    responses = re.findall(r'^    HTTP/1\.1 [^\n]+\n((?:    [^\n]+\n)+)',
+                           http_source.split('## 9.9 ', 1)[0], re.M)
+    check(bool(responses) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in responses),
+          'every shown provider operation response carries the HCP version')
+    notification = re.search(r'^    POST /hcp/events HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
+    check(notification is not None and 'HCP-Version:' not in notification[1],
+          'provider-to-client SET push does not impose HCP request version negotiation')
+
+    # Regeneration consistency alone cannot detect requirements inside removable
+    # amendment notes. Exercise the publisher and check these binding clauses in
+    # its actual output, including the normative registry used by implementers.
+    import make_pages
+    with tempfile.TemporaryDirectory(prefix='hcp-pages-check-') as output:
+        make_pages.main(SRC, output, '2.0-draft-3')
+        published = open(os.path.join(output, 'specification.md'), encoding='utf-8').read()
+    for label, requirement in (
+        ('wire contract', 'Clients MUST select/check the amended contract'),
+        ('separate authority', 'Content-write authority and use-policy authority are separate.'),
+        ('issuer lineage', 'A revision MUST NOT make a version issuer-attested unless the current version is already issuer-attested by the same established issuer.'),
+        ('replacement atomicity', 'The replacement content, inherited restrictions, authorized target lifecycle changes (including retained deprecation) and required audit MUST commit together.'),
+        ('uniform replacement', 'Every freshly asserted `supersedes` requests a real replacement.'),
+        ('retained deprecation', 'The provider MUST emit `record.deprecated: true` whenever deprecation is masked'),
+        ('explicit self-replacement', 'Self-replacement requires `supersedes` within an authorized create or revise'),
+        ('replacement/conflict composition', '4.7.2 MUST NOT additionally quarantine either entry because of that pair.'),
+        ('retained-data safety', 'An upgrade MUST NOT discard retained data or silently widen its permitted uses.'),
+        ('retained-rule control', 'Conversion MUST use the following mapping, preserving rule kinds and version associations'),
+        ('issuer operation boundary', 'These are context operations under a grant, carried by HTTP initially'),
+        ('principal operation boundary', 'Only management authority for the Authorizing Principal or an authorized delegate'),
+        ('policy approval', 'It MUST be separately and affirmatively approved; existing grants do not acquire it automatically.'),
+        ('issuer HTTP address', '`{entryId}` MUST be a ref under the acting grant'),
+        ('MCP compatibility', 'the MCP host MUST verify that the provider\'s discovery document advertises `hcp_version: "2.0-draft-3.1"`'),
+        ('policy extension rejection', 'Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted.')):
+        check(requirement in published, label + ' requirement survives reading-page generation')
+    registry_rows = {cells[0].strip(): cells[1].strip()
+                     for line in published.split('## A.1 ', 1)[1].split('## A.2 ', 1)[0].splitlines()
+                     if line.startswith('|') and len(cells := line.strip('|').split('|')) >= 2}
+    check(re.findall(r'`([^`]+)`', registry_rows['Entry schemas']) ==
+          [schemas[sid('entry')]['properties']['schema']['const']],
+          'published entry-schema registry matches the generated entry contract')
+    check(set(re.findall(r'`([^`]+)`', registry_rows['Grant actions'])) ==
+          set(schemas[sid('common')]['$defs']['grantAction']['enum']),
+          'published grant-action registry matches the generated action vocabulary')
+    audit_section = published.split('## 8.1 ', 1)[1].split('## 8.2 ', 1)[0]
+    events = set(re.findall(r'^\| `([^`]+)` \|', audit_section, re.M))
+    inventory = schemas[sid('audit-event')]['$comment'].split('eventType values: ', 1)[1].split(' (8.1)', 1)[0]
+    check(events == set(inventory.split(', ')), 'published audit-event inventory matches the schema inventory')
 
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)

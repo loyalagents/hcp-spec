@@ -75,7 +75,7 @@ A binding carries HCP over another protocol. This specification defines two: the
 Core defines one request schema and one result schema for each operation, and one error taxonomy ([5](#5-operations-and-errors)). Each binding maps them:
 
 - A binding MAY expose a subset of an operation's fields. It MUST NOT give any field a different meaning.
-- A restriction on what a caller may do is a Core rule, not a property of a binding's shape. That a Context Client cannot create an `issuer-attested` entry or an entry whose content is a credential follows from Core ([3.7](#37-statements-attributed-to-the-context-subject)), not from the fields an MCP tool happens to accept.
+- A restriction on what a caller may do is a Core rule, not a property of a binding's shape. That a client cannot attest without issuer authority follows from Core ([3.7](#37-statements-attributed-to-the-context-subject)), not from the fields an MCP tool happens to accept.
 - The HTTP Binding maps Core errors to HTTP status codes and problem types. The MCP Binding maps them to tool execution errors. The mappings are in 9 and 10.
 
 The discovery document declares the bindings an implementation exposes as `"bindings": ["http", "mcp"]` ([19](#19-discovery-document)). This replaces v1's `supported_transports`.
@@ -86,14 +86,16 @@ HCP operations fall on one of two planes.
 
 | Plane | Operations | Who may call | Bindings |
 |-------------------|------------------------------------------------------------|---------------------------------|---------------------|
-| Context | Query, get an entry, create, revise, withdraw (soft delete only); an HCP Client reading or relinquishing its own grant, or reporting onward sharing ([3.12](#312-onward-disclosure)) | Any HCP Client holding a grant that covers the operation ([6](#6-authorization)) | HTTP and MCP |
-| Governance | List grants; revoke a grant; read the audit log; read the disclosure summary; export and import; hard delete; confirm or reject an entry ([3.8](#38-confirmation)); change an entry's categories ([4.5](#45-category-vocabulary)); restrict its purposes ([4.2.6](#426-permitted-purposes)); set or remove a standing rule ([6.3](#63-standing-rules)); set or remove a directive ([6.4](#64-directives)) | A Management Client acting for the Authorizing Principal ([3.2.3](#323-hcp-client)) | HTTP only |
+| Context | Query, get an entry, create, revise, withdraw (soft delete only); an HCP Client reading or relinquishing its own grant, reporting onward sharing ([3.12](#312-onward-disclosure)), or issuer policy access ([5.2.9](#529-issuer-policy-access); HTTP only) | Any HCP Client holding a grant that covers the operation ([6](#6-authorization)) | HTTP and MCP |
+| Governance | List grants; revoke a grant; read the audit log; read the disclosure summary; export and import; hard delete; confirm or reject an entry ([3.8](#38-confirmation)); change an entry's categories ([4.5](#45-category-vocabulary)); inspect or update its principal rule ([5.4.4](#544-principal-policy-access)); set or remove a standing rule ([6.3](#63-standing-rules)); set or remove a directive ([6.4](#64-directives)) | A Management Client acting for the Authorizing Principal ([3.2.3](#323-hcp-client)) | HTTP only |
 
 Core restricts governance operations to a Management Client acting for the Authorizing Principal ([6](#6-authorization)), and the MCP Binding carries none of them ([10](#10-mcp-binding)). A Management Client can also perform context operations.
 
 The planes divide operations, not events. Operations on both planes produce audit events ([8](#8-audit)); reading the audit log is a governance operation.
 
 A binding is not a modality. The person-facing capabilities required by 18 can be offered through any modality the implementation supports, including natural language in an LLM-mediated interface. Where that interface is an HCP Client, it reaches governance operations as a Management Client over the HTTP Binding. A provider whose only binding is MCP, permitted under the First-Party package ([18](#18-conformance-claims-and-packages)), offers those capabilities through its own person-facing interface rather than through an HCP binding.
+
+Issuer policy access ([5.2.9](#529-issuer-policy-access)) is a context-plane operation under an explicitly approved policy grant, carried by HTTP. Principal policy access ([5.4.4](#544-principal-policy-access)) remains governance; the issuer action is not an exception to management-only governance ([6.1.9](#619-governance-operations)).
 
 ## 1.7 Conformance Identifiers
 
@@ -129,6 +131,8 @@ An implementation that accepts HCP Clients operated by anyone other than its own
 
 Until v2 is final, a draft may break compatibility with the draft before it. Each draft's changes to the wire are listed in its changelog entry ([P3](path-to-v2-final.md#p3-changelog)).
 
+This working revision uses protocol version `2.0-draft-3.1` and entry schema `https://hcp.example/spec/entry/2.0-draft-3.1`. They distinguish the new use-policy semantics from the earlier Draft 3 wire contract, whose protocol version was `2.0`. Family-level conformance identifiers above do not establish support for this amendment. Clients MUST select/check the amended contract as specified in 9.3 and 10.2.
+
 ## 1.8 Requirements Language
 
 The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, NOT RECOMMENDED, MAY, and OPTIONAL are to be interpreted as described in BCP 14 (RFC 2119, RFC 8174) when, and only when, they appear in all capitals. Sections and passages marked informative contain no requirements.
@@ -139,7 +143,7 @@ HCP is built from six building blocks. They name what the Specification defines;
 
 | Building block | What it defines | Where |
 |----------------|------------------------------------------------------------------------|--------|
-| Entries | The record of one piece of context: content, assertion, classification, evidence, and record, with provenance and lifecycle | 3, 4 |
+| Entries | The record of one piece of context: content, assertion, classification, use policy, evidence, and record, with provenance and lifecycle | 3, 4 |
 | Grants | The Authorizing Principal's permission for one HCP Client: categories, actions, purposes, duration, and revocation | 6.1, 6.2, 12, 13, 17 |
 | Disclosure | What a Context Client receives: minimized, with grant-scoped references and a use-until time | 5.2, 7 |
 | Rules | Standing rules the provider enforces across every grant, and directives that clients follow | 6.3, 6.4 |
@@ -175,13 +179,14 @@ This section is informative. It is a reader's map: each term is defined in the s
 
 | Term | Meaning |
 |------------------------|------------------------------------------------------------------------|
-| Entry | One piece of context about a Context Subject: `content`, `assertion`, `classification`, `evidence` and `record` ([4.2](#42-entry)) |
+| Entry | One piece of context about a Context Subject: `content`, `assertion`, `classification`, `usePolicy`, `evidence` and `record` ([4.2](#42-entry)) |
 | Declaration type | Whether the Context Subject stated the content, a model inferred it, or an issuer attested to it ([4.4](#44-declaration-types)) |
 | Basis | What an assertion was drawn from: a conversation, a document, an observation, an assessment, or other entries ([4.2.5](#425-basis)) |
 | Confidence | A model's estimate for an inference, required only for `model-inferred` entries ([4.4](#44-declaration-types)) |
 | Category | A kind of context, registered or custom, that grants and rules name; an entry may be in several ([4.5](#45-category-vocabulary)) |
 | Sensitivity | Low, Medium or High, the default each category carries ([4.5](#45-category-vocabulary)) |
-| Permitted purposes | Purposes an entry may be disclosed for, set by its asserter or the Authorizing Principal ([4.2.6](#426-permitted-purposes)) |
+| Use policy | A version's principal and issuer rules, which restrict disclosure purposes and have separate administration authority ([4.2.6](#426-use-policy-and-permitted-purposes)) |
+| Permitted purposes | The purposes allowed by the applicable use-policy rules; they restrict, and never grant, disclosure authority ([4.2.6](#426-use-policy-and-permitted-purposes), [7.4](#74-disclosures-to-context-clients)) |
 | Evidence | Items that make up or support an entry, such as a verifiable credential ([4.2.2](#422-evidence), [14](#14-vc-evidence-profile)) |
 | Provenance | Who asserted, submitted and confirmed each version of an entry ([3.5](#35-provenance-layers), [4.2](#42-entry)) |
 | Assurance | How strongly the HCP Provider established who the Context Asserter was ([3.6](#36-asserter-assurance)) |
@@ -501,6 +506,8 @@ An issuer authorizes a client in one of two ways, and the provider records which
 
 When an issuer revokes an authorization, or it expires, the provider refuses further `issuer-attested` writes under it. Entries already written keep the assurance recorded with them: provenance belongs to a version and records how the asserter was established when it was written ([3.5](#35-provenance-layers)).
 
+Attestation authorization permits terms on a newly attested version ([4.2.6](#426-use-policy-and-permitted-purposes)), not in-place administration of an existing version's policy. Direct issuer policy access requires its own current identity binding and explicitly approved action ([5.2.9](#529-issuer-policy-access)).
+
 ## 3.8 Confirmation
 
 Confirming or rejecting an entry is a governance operation ([1.6](#16-context-plane-and-governance-plane)), performed by the Context Subject through a Management Client. The provider appends a confirmation record: the `disposition` (`confirmed` or `rejected`), `confirmedBy`, and `confirmedAt`.
@@ -508,7 +515,8 @@ Confirming or rejecting an entry is a governance operation ([1.6](#16-context-pl
 - A confirmation does not change the entry's `declarationType` or its `assertedBy` ([3.11](#311-actor-invariants), invariant 12), and does not create a new version.
 - A confirmation applies to the version it was made on. A new version starts with no confirmations, so a revision never inherits the Context Subject's endorsement of earlier wording.
 - A Context Client MUST NOT revise an entry whose current version the Context Subject has rejected.
-- Where the Context Subject edits the entry while confirming it, the edit creates a new version. That version is the Context Subject's own statement: `declarationType` `person-declared`, `assertedBy.id` identifying the Context Subject, and assurance `authenticated`.
+- Where the Context Subject edits a non-issuer-attested entry while confirming it, the edit is a content revision ([5.2.4](#524-revise)), requiring current write authority for every current category and the target under one named approved purpose ([4.2.6](#426-use-policy-and-permitted-purposes), [6.1.5.2](#6152-purposes)). Confirmation authority alone does not authorize the write. The new version is the Context Subject's own statement: `declarationType` `person-declared`, `assertedBy.id` identifying the Context Subject, and assurance `authenticated`.
+- For an issuer-attested entry, the Context Subject's correction is a separate person-declared assertion under the create operation's write authority ([5.2.3](#523-create)); it MUST NOT relabel or revise the issuer's attestation as the person's statement ([4.2.6](#426-use-policy-and-permitted-purposes)). Where the person chooses to replace the old entry, the Management Client MUST assert `supersedes` in that write so the provider preserves the old principal restriction under 4.2.6. Confirmation or rejection of the issuer's version remains a governance operation.
 - Status transitions on confirmation and rejection are those in 4.
 
 An entry is authoritative in a conflict if it is a `person-declared` entry recorded as `authenticated` or `cryptographically-verified`, or if the most recent confirmation record on its current version is `confirmed`, whoever asserted it. Consumers MUST determine standing from assurance and confirmation records, not from `declarationType` alone.
@@ -632,6 +640,7 @@ An HCP entry describes the Context Subject through independent properties:
 | `content` | What is said, in the shape a content profile defines | HCP Client | 4.2; General Context Profile ([11](#11-general-context-profile)) |
 | `assertion` | What kind of party said it, how confident it is, and until when it holds | HCP Client | 4.2, 4.4 |
 | `classification` | Which category it belongs to, and the dimension it addresses | HCP Client on create; afterwards only by governance ([4.2.1](#421-mutability)) | 4.2, 4.5 |
+| `usePolicy` | Purpose restrictions on this content version | Inherited/narrowed on content writes; principal and established issuer administer their own rules | 4.2.6 |
 | `evidence` | Credentials that are the content, or that support it | HCP Client | 4.2.2; VC Evidence Profile ([14](#14-vc-evidence-profile)) |
 | `record` | Lifecycle, version, provenance, and relationships | HCP Provider | 4.2, 3.5, 4.2.3 |
 
@@ -656,7 +665,7 @@ Every HCP entry is a JSON document conforming to the following structure. It has
 
     {
       "@context": ["https://hcp.example/contexts/v2"],
-      "schema": "https://hcp.example/spec/entry/2.0",
+      "schema": "https://hcp.example/spec/entry/2.0-draft-3.1",
       "id": "urn:uuid:{entry-uuid}",
       "type": ["ContextEntry"],
       "subject": { "id": "{subject-identifier}", "relationship": null },
@@ -665,15 +674,14 @@ Every HCP entry is a JSON document conforming to the following structure. It has
         "declarationType": "person-declared | model-inferred | issuer-attested",
         "confidence": "{high | medium | low | null}",
         "validUntil": "{date-time | null}",
-        "basis": { },
-        "permittedPurposes": ["{purpose URI}"]
+        "basis": { }
       },
       "classification": {
         "categories": ["{category}"],
-        "dimension": "{dimension-string | null}",
-        "permittedPurposes": ["{purpose URI}"]
+        "dimension": "{dimension-string | null}"
       },
       "evidence": [ ],
+      "usePolicy": { "rules": {} },
       "record": { }
     }
 
@@ -681,11 +689,11 @@ Every HCP entry is a JSON document conforming to the following structure. It has
 
 `content` is what is said about the Context Subject. Its shape is named by `content.profile`, a URI. This specification defines two content profiles: the General Context Profile, for statements in natural language or as structured objects ([11](#11-general-context-profile)), and the VC Evidence Profile, for an entry whose content is a credential ([14](#14-vc-evidence-profile)). Where the content is a credential, `content` names the evidence item that holds it instead of restating it ([4.2.2](#422-evidence)).
 
-`assertion` is what the submitting HCP Client states about the assertion: what kind of party made it ([4.4](#44-declaration-types)), how confident an inferring model is ([4.4](#44-declaration-types)), and `validUntil`, the time after which the content no longer holds. `validUntil` describes the content. It is not the time after which a client may no longer use a disclosed copy ([7](#7-disclosure-and-minimization)). The assertion may also state what it was drawn from, in `basis` ([4.2.5](#425-basis)), and the purposes for which the entry may be used, in `permittedPurposes` ([4.2.6](#426-permitted-purposes)).
+`assertion` is what the submitting HCP Client states about the assertion: what kind of party made it ([4.4](#44-declaration-types)), how confident an inferring model is ([4.4](#44-declaration-types)), and `validUntil`, the time after which the content no longer holds. `validUntil` describes the content. It is not the time after which a client may no longer use a disclosed copy ([7](#7-disclosure-and-minimization)). The assertion may also state what it was drawn from, in `basis` ([4.2.5](#425-basis)). `usePolicy` holds the separate, version-specific permitted-use rules ([4.2.6](#426-use-policy-and-permitted-purposes)).
 
-`classification` is HCP's classification of the entry: its categories ([4.5](#45-category-vocabulary)), its dimension, and any narrowing of its purposes by the Authorizing Principal ([4.2.6](#426-permitted-purposes)). It sits apart from `content` and `evidence` because HCP determines it: an issuer of a Verifiable Credential has no reason to know HCP's category vocabulary, and category governs authorization scope, which is not an issuer's decision to make.
+`classification` is HCP's classification of the entry: its categories ([4.5](#45-category-vocabulary)) and its dimension. Purpose restrictions belong to `usePolicy` ([4.2.6](#426-use-policy-and-permitted-purposes)). Classification sits apart from `content` and `evidence` because HCP determines it: an issuer of a Verifiable Credential has no reason to know HCP's category vocabulary, and category governs authorization scope, which is not an issuer's decision to make.
 
-`schema` identifies the version of this entry structure. It is required on every entry, including entries in an export, and its value in this draft is `https://hcp.example/spec/entry/2.0`, compared as an exact string ([1.7](#17-conformance-identifiers)). An HCP Provider MUST reject with invalid request ([5.5](#55-errors)) a write naming a schema it does not accept ([4.3](#43-one-form-and-conversion-from-v1)).
+`schema` identifies the version of this entry structure. It is required on every entry, including entries in an export, and its value in this draft is `https://hcp.example/spec/entry/2.0-draft-3.1`, compared as an exact string ([1.7](#17-conformance-identifiers)). An HCP Provider MUST reject with invalid request ([5.5](#55-errors)) a write naming a schema it does not accept ([4.3](#43-one-form-and-conversion-from-v1)).
 
 ### record
 
@@ -742,6 +750,7 @@ Every HCP entry is a JSON document conforming to the following structure. It has
 | `content.profile` | URI | The content profile defining the shape of `content` |
 | `assertion.declarationType` | Enum | `person-declared`, `model-inferred`, or `issuer-attested`; never omitted. See 4.4. |
 | `classification.categories` | Array | One or more categories, each a slug from the registered category vocabulary or a custom category URI, without duplicates ([4.5](#45-category-vocabulary)) |
+| `usePolicy` | Object | The version's principal and issuer purpose rules, with independently authorized changes ([4.2.6](#426-use-policy-and-permitted-purposes)) |
 | `record.provenance.assertedBy.id` | String | The Context Asserter ([3.5](#35-provenance-layers)) |
 | `record.provenance.assertedBy.assurance` | Enum | How the asserter's identity was established ([3.6](#36-asserter-assurance)) |
 | `record.provenance.assertedAt` | Date-time | When the assertion was made, as the submitting client states it |
@@ -766,12 +775,11 @@ The fields required in `content` are defined by its content profile ([11](#11-ge
 | `assertion.confidence` | MUST be present and non-null when `assertion.declarationType` is `model-inferred`. MUST be null or omitted for any other declaration type. |
 | `assertion.validUntil` | If absent or null, the content does not expire. |
 | `assertion.basis` | What the assertion was drawn from ([4.2.5](#425-basis)) |
-| `assertion.permittedPurposes` | The purposes the asserter permits the entry to be used for ([4.2.6](#426-permitted-purposes)). Absent means no limit. |
-| `classification.permittedPurposes` | The Authorizing Principal's narrowing of those purposes ([4.2.6](#426-permitted-purposes)). Absent means no limit. |
 | `classification.dimension` | Free-form identifier for the dimension addressed by the entry, scoped within its categories. A hint for conflict detection ([15](#15-memory-manager-profile)). No vocabulary is registered. It MAY be a URI naming a concept in an external code system, such as SNOMED CT or LOINC, and is then compared as an exact string. |
 | `evidence` | Evidence items ([4.2.2](#422-evidence)). Absent or empty when the entry carries none. |
 | `record.provenance.confirmations` | Confirmation records for this version ([3.8](#38-confirmation)). Absent or empty when the version has none. |
 | `record.provenance.assertedBy.via` | Present only where an HCP Client attested for an issuer under the issuer's authorization: its kind, and the identifier of the attestation authorization or the recorded arrangement ([3.7](#37-statements-attributed-to-the-context-subject)) |
+| `record.deprecated` | Provider-maintained `true` marker retaining deprecation beneath another lifecycle status ([4.2.4](#424-status)). False and null are invalid. |
 | `record.relationships` | Relationships to other entries ([4.2.3](#423-relationships)). Absent or empty when there are none. |
 | `record.conversion` | Present only on an entry converted from v1 ([4.3](#43-one-form-and-conversion-from-v1)). |
 | `record.metadata` | Optional. Object. Free-form key-value data an implementation attaches to the entry for its own purposes — internal identifiers, application tags, integration bookkeeping. Not part of the assertion and not interpreted by HCP. |
@@ -791,7 +799,7 @@ These rules are stated as behavior observable across a binding or in an export (
 - `subject` MUST NOT change.
 - The fields in `classification` and `record` MAY change without a new version, with one exception: `record.provenance` belongs to a version and is fixed when that version is recorded, apart from confirmation records appended to it ([3.8](#38-confirmation)). No credential's proof covers `classification` or `record`.
 - `classification.categories` determines which grants reach the entry. Adding, removing, or replacing a category moves the entry between authorization scopes, and is therefore a governance operation ([5.4](#54-governance-operations)): it MUST be performed only by a Management Client acting for the Authorizing Principal, and MUST be recorded as a `context.recategorized` event naming the prior and new categories in detail.
-- `classification.permittedPurposes` likewise changes only by a governance operation, recorded as a `context.restricted` event ([4.2.6](#426-permitted-purposes)).
+- `usePolicy` belongs to each content version. Its rules may change directly under 4.2.6 without changing content, the content version, provenance or confirmations; the change is recorded as `context.restricted`. It is not part of the immutable assertion.
 - `record.provenance` sits in `record` because it describes how this HCP Provider received each version, not what an issuer attested. Two providers holding the same credential will hold different provenance for it, and both are correct.
 
 ## 4.2.2 Evidence
@@ -835,13 +843,15 @@ Under the VC Evidence Profile, a `supports` credential is verified on ingest and
 | Type | Meaning | Effect in this draft |
 |----------------|------------------------------------------------------------------|----------------------|
 | `derivedFrom` | This entry was inferred or composed from the target | None; informational |
-| `supersedes` | This entry replaces the target | The target becomes `deprecated` where a Management Client asserted the relationship, or the target's own Context Asserter did ([4.2.4](#424-status)); otherwise none |
+| `supersedes` | This entry replaces the target | Always an authorized replacement within create or revise under 4.2.6; the target is deprecated, subject to lifecycle precedence ([4.2.4](#424-status)). Never informational only |
 | `contradicts` | This entry and the target cannot both be true | The conflict rules in 4.7 |
 | `duplicates` | This entry states the same thing as the target | None; informational |
 
 Requirements:
 
+- Imported relationships are preserved as historical records under 5.4.3. The following rules for fresh assertion, assigning initiator/time, target access and immediate effects do not re-assert or replay those records.
 - A relationship is asserted by an HCP Client with a create or revise ([5.2.3](#523-create), [5.2.4](#524-revise)), by a Management Client, or by the HCP Provider under the Memory Manager Profile ([15](#15-memory-manager-profile)). The provider records `assertedBy` (the role, as in 3.9, and identifier of the asserting party) and `recordedAt`. It MUST NOT take either from a request.
+- Every fresh `supersedes` MUST be asserted within create or revise under 4.2.6, for every asserting role. A standalone operation attempting it MUST fail with not authorized; it MUST NOT silently succeed as an informational relationship. Other relationships retain their existing requirements.
 - An HCP Client MAY assert a relationship only to an entry in a category its grant authorizes it to read. Any other target fails with not authorized ([5.5](#55-errors)), without disclosing whether the target exists.
 - A `contradicts` relationship is symmetric: the provider records it on both entries. It MAY carry a proposal for resolving the conflict, which changes nothing until the Context Subject accepts it ([4.7.4](#474-proposals)).
 - When either entry in a `contradicts` relationship is revised, a relationship asserted by an HCP Client is removed unless the revision asserts it again, and a relationship asserted under the Memory Manager Profile is kept only if the provider's method still finds the conflict ([15.3](#153-re-evaluation)).
@@ -855,16 +865,19 @@ Requirements:
 |------------------------------|-----------------------------------|------------------------------------------------|----------------------------------------|----------------|
 | `active` | Current and usable | Created; or returned to by the transitions in 4.7.3 and below | Any other transition | Reads it |
 | `deprecated` | Replaced or set aside | A `supersedes` relationship that deprecates it ([4.2.3](#423-relationships)); acceptance of a conflicting entry ([4.7.3](#473-resolution)) | A revision | Cannot read it |
-| `conflicted` | Held until the person resolves a conflict | 4.7.2 | 4.7.3 | Cannot read it |
+| `conflicted` | Held until a conflict is resolved | 4.7.2 | Authorized replacement or resolution under 4.7 | Cannot read it |
 | `expired` | Its content no longer holds | Its `assertion.validUntil`, or its credential's `validUntil` ([14.2](#142-credential-and-signature-boundary)), has passed | A revision whose validity has not passed | Cannot read it |
 | `revoked` | Its content credential's issuer has revoked it | The status of its content credential shows it revoked ([14.7](#147-credential-status)) | A revision carrying a new credential | Cannot read it |
-| `suspended` | Its content credential's issuer has suspended it | The status of its content credential shows it suspended ([14.7](#147-credential-status)) | The issuer lifts the suspension, returning it to the state it held; or a revision carrying a new credential | Cannot read it |
+| `suspended` | Its content credential's issuer has suspended it | The status of its content credential shows it suspended ([14.7](#147-credential-status)) | The issuer lifts the suspension, applying the retained deprecation and precedence rules below; or a revision carrying a new credential | Cannot read it |
 | `deleted` | Withdrawn, and still held | Withdraw ([5.2.5](#525-withdraw)); rejection in a conflict ([4.7.3](#473-resolution)) | Hard deletion ([5.4.2](#542-hard-deletion)), which removes the entry | Cannot read it |
 
 - A Context Client reads only `active` entries. A query never returns an entry in another state, and a get entry by `ref` for one MUST fail with not authorized ([5.5](#55-errors)), exactly as for an entry that does not exist.
 - The Context Subject sees entries in every state, through a Management Client and in export ([5.4.1](#541-export)).
 - `expired` is set lazily, as a grant's expiry is ([8.1](#81-required-log-events)). The HCP Provider MUST NOT disclose an entry whose validity has passed, whether or not it has set the status yet. It MUST set `expired`, and append a `context.expired` event, no later than the first access to the entry after its validity passes, or within 24 hours of that time, whichever is first.
-- `expired` takes precedence over `active`, `deprecated`, `conflicted` and `suspended`; `revoked` over every state but `deleted`; `suspended` over `active`, `deprecated` and `conflicted`; `deleted` over all. A deleted entry is held in full until it is hard-deleted.
+- `expired` takes precedence over `active`, `deprecated`, `conflicted` and `suspended`; `revoked` over every state but `deleted`; `suspended` over `active`, `deprecated` and `conflicted`; `deprecated` over `conflicted` and `active`; `deleted` over all. A deleted entry is held in full until it is hard-deleted.
+- Deprecation is retained entry lifecycle state, even when another status is visible. The provider MUST emit `record.deprecated: true` whenever deprecation is masked by `expired`, `revoked`, `suspended` or `deleted`. It MAY also emit it with `status: deprecated`; that status itself establishes deprecation. The marker MUST be absent with `active` or `conflicted`, and false or null is invalid. This covers both deprecation of an already blocked entry and a later condition masking an already-deprecated entry. Exports and imports preserve it without needing the replacement entry or its relationship to be present.
+- Lifting suspension on a deprecated entry MUST yield `deprecated` unless a higher-priority condition remains. Removing a conflict or changing the replacement cannot clear this deprecation. Only a successful authorized revision of the target itself may clear it for the new current state; retained historical records are not rewritten, and any newly applicable deprecation still applies. Historical-version records MUST NOT overwrite the current entry's lifecycle state.
+- The marker is provider-maintained, not a content-write input. Create, revise and withdraw MUST reject caller-supplied `record.deprecated`, including false or null. Import preserves it under 5.4.3.
 - `revoked` and `suspended` are set without delay once the provider establishes the status ([14.7](#147-credential-status)), and each change is recorded as a `context.credentialStatus` event ([8.1](#81-required-log-events)).
 
 ## 4.2.5 Basis
@@ -888,14 +901,75 @@ An assertion is judged by what it was drawn from. `assertion.basis` records that
 - A `model-inferred` entry SHOULD carry `assertion.basis`. An entry of any other declaration type MAY.
 - `assertion.basis` MUST NOT identify any party other than the Context Subject, and MUST NOT carry an identifier of a client, a grant, a conversation, or a document. Who made the assertion, and where, is recorded in `record.provenance` ([3.5](#35-provenance-layers)), which is withheld from Context Clients ([7.4](#74-disclosures-to-context-clients)). The HCP Provider cannot check free text against this rule; the submitting HCP Client is responsible for it.
 
-## 4.2.6 Permitted Purposes
+## 4.2.6 Use Policy and Permitted Purposes
 
-A grant approves purposes for categories ([6.1.5.2](#6152-purposes)). An entry may be limited further, to some purposes only, so that the uses its asserter permitted travel with it. Where it is, a request naming any other purpose does not receive it, whatever the grant approved ([7.1](#71-category-and-purpose-bound)).
+Content-write authority and use-policy authority are separate. The wire contract is `2.0-draft-3.1` ([1.7](#17-conformance-identifiers), [9.3](#93-general-requirements)).
 
-- `assertion.permittedPurposes` is set by the asserter, as part of the assertion: by the issuer for an `issuer-attested` entry, and by the writing client for any other. It belongs to a version, and only a revision changes it. Only an issuer revises an `issuer-attested` entry ([3.7](#37-statements-attributed-to-the-context-subject)), so only the issuer can widen its list.
-- `classification.permittedPurposes` is set by the Authorizing Principal through a Management Client, as a governance operation ([5.4](#54-governance-operations)), recorded as a `context.restricted` event naming the prior and new lists. It can only narrow: a purpose it lists that `assertion.permittedPurposes` does not list has no effect.
-- An entry MAY be disclosed for a purpose only where each list present includes it. A list that is absent sets no limit.
-- Each value is a purpose code ([6.1.5.2](#6152-purposes)). Neither list widens a grant: a request naming a purpose the grant did not approve for the entry's categories fails as before.
+Every stored content version MUST carry `usePolicy`, an object with exactly one member, `rules`. `rules` is an object with optional `principal` and `issuer` members and no others. Each present rule is an object containing exactly `permittedPurposes`, an array of distinct purpose-code URIs ([6.1.5.2](#6152-purposes)). Unknown members anywhere in this subtree MUST be rejected. An absent rule imposes no additional purpose limit; an empty array permits no disclosure purpose. Rules restrict access; they never grant it.
+
+**Example: stored policy on an issuer-attested version**
+
+    { "rules": {
+        "principal": { "permittedPurposes": ["https://purposes.example/care"] },
+        "issuer": { "permittedPurposes": ["https://purposes.example/care", "https://purposes.example/research"] }
+    } }
+
+Controllers are derived, not caller-selected. The instance's Authorizing Principal controls the principal rule, through authorized management, including delegation under 17. The issuer rule is permitted only on an issuer-attested version and is controlled by that version's established issuer. Source labels and ordinary authorship confer no policy-administration authority.
+
+For an issuer-attested version, its **established issuer** means the identifier in `record.provenance.assertedBy.id`, compared as an exact string regardless of the version's recorded assurance. This identifies which restrictions to preserve and combine; it neither upgrades assurance nor authenticates a caller. Direct administration still requires the current verified issuer binding in 5.2.9, including for imported or `unverified` versions.
+
+**Content writes.** Create and revise accept optional `narrowPurposes`, an array of distinct purpose codes. It is valid for every declaration type, including issuer-attested writes, and intersects the new version's inherited principal rule. Omission preserves that rule; create starts without one except for a superseding replacement below. It cannot widen or remove a principal restriction. Content, this narrowing and their required audit MUST commit together. The contributor is recorded as the actual writing client, not as an explicit policy decision by the person.
+
+An authorized issuer-attested write may also supply `issuerPurposes`, a distinct-purpose array or null. The array sets the new version's issuer rule; null removes that new version's rule. Omission inherits the current version's rule where the established issuer is the same, otherwise there is no inherited issuer rule. Both inputs may occur together and MUST take effect atomically. `issuerPurposes` with an explicitly supplied non-issuer-attested declaration type is invalid request. When `issuerPurposes` is supplied and declaration type is inherited on revise, a stored non-issuer-attested type or insufficient issuer authority MUST instead produce opaque not authorized, without revealing the stored type or issuer. Effective declaration type and current issuer authority MUST be checked even when declaration type is inherited on revise. Existing attestation authority ([3.7](#37-statements-attributed-to-the-context-subject), [14.10](#1410-attestation-authorizations)) suffices for new-version terms; it does not authorize direct policy administration.
+
+A revision MUST NOT make a version issuer-attested unless the current version is already issuer-attested by the same established issuer. A revision of an issuer-attested current version MUST remain issuer-attested by that issuer or its authorized attestation client. These checks apply to every caller; failure is opaque not authorized ([5.5](#55-errors)), without revealing the stored declaration type or issuer. An issuer's attestation about a person/model entry and the person's correction to an attestation are separate assertions, created under their respective write authority. Neither takes over the other's entry history.
+
+**Superseding replacements.** Every freshly asserted `supersedes` requests a real replacement. Its authorization, policy inheritance and lifecycle effects MUST NOT depend on whether the replacement and target have equal asserter identifiers. There is no informational fallback.
+
+When a create or revise asserts `supersedes` ([4.2.3](#423-relationships)), the provider MUST intersect the new version's principal rule with the current principal rule of every such target, evaluated at commit, before applying `narrowPurposes`. On revise, the replacement's own inherited principal rule also remains in this intersection. An absent rule adds no limit; an empty intersection permits no content disclosure. This applies even if a target is already deprecated or lifecycle precedence keeps it in another state. It copies no issuer rule, follows no transitive relationship, and creates no ongoing coupling: later target changes do not edit the replacement's policy.
+
+Existing role-correct target access and relationship-effect conditions still apply. In addition to write authority for the replacement, the same named execution purpose MUST have current write coverage for every current category and the target itself, for every `supersedes` target, regardless of its current status or whether that status will change. Other informational relationships and proposal peers still need only their existing authorized target access; this additional mutation check does not apply to them or to ordinary conflict quarantine ([4.7.2](#472-consequences)). A `contradicts` relationship alone does not authorize self-replacement ([4.7](#47-conflicts)). A failed target check MUST reject the whole write with opaque not authorized, without identifying hidden categories or target state.
+
+The replacement content, inherited restrictions, authorized target lifecycle changes (including retained deprecation) and required audit MUST commit together. Target eligibility, policies and category authority MUST reflect the same commit decision, ordered with concurrent revisions, recategorization and policy changes. No separate `policy` action or administrative rule disclosure is needed to preserve these restrictions. Inheritance grants neither mutation authority over a target nor authority to disclose the replacement. Unlinked new assertions and informational relationships do not acquire automatic policy inheritance.
+
+**Direct changes.** Management may add, widen, narrow or remove the principal rule on a selected version ([5.4.4](#544-principal-policy-access)), never its issuer rule. A currently authenticated direct issuer may inspect and change only its own version's issuer rule under a separately approved `policy` action ([5.2.9](#529-issuer-policy-access)). Neither path replaces the whole policy. Content, content version, content provenance and confirmations remain unchanged. Each change MUST append `context.restricted` with the target version, rule kind, prior/new rule and real initiator ([8](#8-audit)). Re-attestation with different terms remains possible under existing write authority; it creates a new content version without inherited confirmations. The policy action controls in-place edits and administrative inspection, not every redisclosure of the same facts.
+
+**Historical disclosure.** For selected version N and current latest content version C, a Context Client's purpose MUST satisfy the principal rules of both N and C, N's issuer rule where present, and C's issuer rule only when N and C are issuer-attested by the same established issuer. Compare established issuer identifiers exactly, not display names or source labels. Identifier equality here is only a restrictive test; it does not authenticate a caller or upgrade assurance. This also applies to imported histories. A later issuer does not acquire control of an earlier person statement or another issuer's attestation. Current grants, standing rules, target reach, lifecycle, validity, minimization and copy deadlines still apply. Management disclosure retains its separate authority.
+
+A narrower latest principal rule can restrict all history. Widening it does not rewrite older versions' own limits. A broader latest issuer rule likewise cannot override the selected version's own rule. The same eligibility applies to fresh historical reads, delayed content-bearing write results and retries ([5.6](#56-completion-and-response-disclosure), [9.6](#96-idempotency)). Effective changes MUST permanently invalidate affected prepared/retained responses; restoration does not revive them. Revision, recategorization, policy change and release MUST be ordered so inherited rules and category authority reflect the state at commit and no invalidated prepared result escapes. No particular storage or locking mechanism is required.
+
+**Mutation is separate.** These purpose rules MUST NOT prevent an otherwise-authorized content revision or withdrawal, including when the old/new permitted-use sets are empty or disjoint. Whole-entry revise and withdraw require current `write` authority for every current category and the target, under one named execution purpose approved for each required category ([6.1.5.2](#6152-purposes)). Applicable version, rejection and lifecycle checks remain; the issuer-integrity checks above restrict revisions, not the person's otherwise-authorized withdrawal of an attestation. A person's correction requires explicit current write authority; management login alone is insufficient. Permission to execute does not authorize content disclosure.
+
+**Retired fields and portability.** `assertion.permittedPurposes` and `classification.permittedPurposes` are retired stored/write fields. Their presence, including null or empty values or a mixture with the new form, MUST produce invalid request on a write; they MUST NOT be preserved as ignored extensions. A content write MUST NOT accept caller-supplied `usePolicy` as a substitute for the two bounded inputs. Imports MUST reject each entry using the retired entry schema `https://hcp.example/spec/entry/2.0` or either retired field, even when the old-schema entry contains no purpose list. Exported versions carry their actual `usePolicy`; import MUST preserve rule kinds and version associations and reject an entry whose restrictions cannot be enforced, never relabel an issuer restriction as principal-controlled. A supported new-format export MUST be importable without a computed disclosure field. The effective-purpose projection exists only in 7.4, never in stored entries, management views or exports. Domain data inside `content` is not a retired HCP field.
+
+The initial policy supports these two purpose-rule kinds only. Additional restrictive semantics need explicit support and defined composition; ignored extension members are not safe extensibility. Portable issuer policy delegation and bulk historical edits are later work ([P1.4](path-to-v2-final.md#p14-later)). A rule is a protocol restriction, not proof of a legal obligation.
+
+**Synthetic outcomes required by these rules**
+
+| Case | Outcome |
+|---|---|
+| Old assertion is care-only; a separately authorized correction uses a disjoint execution purpose | The correction may commit; content disclosure still requires all applicable limits. |
+| Principal or issuer rule is empty | No content disclosure; otherwise-authorized content mutation and targeted policy administration remain possible. |
+| App has write authority for only one of two current categories | Whole-entry revision/withdrawal is denied without revealing the hidden category. |
+| An issuer has write authority over a person's entry and tries to revise it into its own attestation | Denied; the attestation must be a separate entry. |
+| Person creates an explicit superseding correction to a care-only principal rule | The correction inherits care-only; an issuer rule on the old assertion is not copied. |
+| Replacement supersedes two targets, one care-only and one research-only | The principal intersection is empty; the authorized write may commit but no content disclosure is allowed. |
+| Replacement targets include an already deprecated entry whose principal rule is care-only | Its care-only rule still contributes; prior deprecation does not bypass inheritance. |
+| Target policy narrows before replacement commit | The replacement inherits the narrowed current rule; a later target change does not alter it. |
+| App can read a partial-category target but cannot write all its categories | An informational relationship may be accepted; every `supersedes` is denied, even if the target's status would not change. |
+| Same model writes a contradictory correction without an authorized `supersedes` | Ordinary conflict handling applies; the newer inference does not automatically replace the older one. |
+| Authorized replacement also contradicts its target | That pair does not quarantine the replacement; unrelated conflicts still apply. |
+| Client guesses the target's asserter ID while asserting `supersedes` | Matching and nonmatching IDs have the same replacement authority, inheritance and lifecycle rules. |
+| Target is superseded while suspended, or suspended after deprecation | `record.deprecated: true` travels with it; lifting suspension cannot revive the superseded entry, including after export/import. |
+| Replacement was conflicted only because of the pair it supersedes | It becomes active when no other lifecycle restriction remains. |
+| Education delegate's confirmation would deprecate a health-only peer | The whole confirmation is denied without changing either entry or revealing the peer. |
+| Delegate imports education-only data using an ID held with health categories | Scope is checked before duplicate/content/policy comparison; the entry is opaquely rejected. |
+| Delegate covers education but an entry also has health context | Policy access, whole-entry inspection/export and recategorization cannot reach it through that delegation. Removing the health category is not a bypass. |
+| Issuer identity is recorded with unverified assurance | Its restrictions still inherit by exact recorded issuer ID; this grants no direct policy authority. |
+| Detailed version 1 is care-only; version 2 permits research | Research may reach version 2, not version 1. |
+| Person narrows the latest principal rule and later restores it | Historical access narrows; affected retained responses never revive, although fresh requests can become eligible. |
+| Issuer policy change commits before its grant is revoked, but reply follows revocation | Only original-channel completion may be returned; no rule state or resource headers. |
+| Two policy edits leave the content version unchanged, or rule values go A to B to A | The old rule-change token fails after current authorization; no stale overwrite. |
 
 ## 4.3 One Form, and Conversion from v1
 
@@ -906,9 +980,16 @@ The structure in 4.2 is the only form in which an HCP Provider emits an entry.
 - A context operation ([5.2](#52-context-operations)) carrying an entry in any form other than 4.2 MUST be rejected with invalid request ([5.5](#55-errors)).
 - An HCP Provider MUST remain able to read entries in any form it has previously written.
 
+**Retained data from the earlier `2.0` contract.** An upgrade MUST NOT discard retained data or silently widen its permitted uses. Before serving a retained entry under the amended contract, the provider MUST preserve the old effective restrictions for every retained version in the new representation; if it cannot do so, it MUST withhold that entry from Context Clients rather than treat missing converted rules as unrestricted. This requirement does not enable old-format writes or imports rejected by 4.2.6, require a particular storage migration, or authorize reconstruction of retained retry responses under a different contract ([9.6](#96-idempotency)).
+
+Conversion MUST use the following mapping, preserving rule kinds and version associations: apply the old entry-wide `classification.permittedPurposes` as a principal rule on every retained version. For each version, its old `assertion.permittedPurposes` becomes the issuer rule if issuer-attested; otherwise it is intersected into that version's principal rule. An absent list contributes no limit; an empty list remains an empty limit. If the provider cannot establish the old restrictions or enforce them after conversion, it MUST fail closed for Context Client disclosure. Ordinary principal or issuer policy administration MUST NOT release data withheld because its original restrictions could not be faithfully converted or enforced. Withholding ends only when that preservation and enforcement are established; no particular internal representation of the block is required. An amended export MUST preserve those restrictions and their controllers for every included version; if an otherwise-included entry or requested version cannot be represented faithfully, the export MUST fail without an export document ([5.4.1](#541-export), [9.4.8](#948-export)). It MUST NOT silently omit that record or replace an issuer restriction with a principal-controlled fallback, including an empty principal rule. Conversion changes neither content versions nor their provenance, assurance or confirmations; it is not a content revision or a new authorization to widen policy.
+
+The amended eligibility and permanent affected-response invalidation rules ([4.2.6](#426-use-policy-and-permitted-purposes), [9.6](#96-idempotency)) apply when converted data becomes available; an old prepared or retained response MUST NOT escape those checks merely because its stored representation predates the amendment.
+
 **Conversion from v1.** An HCP Provider that accepts a v1 entry converts it to the form in 4.2:
 
 - Conversion is not a revision. It does not increment `record.version`, does not create a version, and does not append a `context.revised` event.
+- Conversion initializes each version's `usePolicy` as `{ "rules": {} }`, because the defined v1 entry form has no HCP purpose-rule fields. A provider MUST NOT use this initialization to drop any additional restriction it had applied to retained data; it preserves and enforces that restriction or withholds Context Client disclosure. The same preservation and export-failure requirements above apply.
 - Conversion leaves the provenance v1 recorded unaltered, under the mapping below. It adds no confirmation record.
 - Every v1 asserter is recorded with assurance `unverified`, because v1 did not record how the asserter was identified. The one exception is an entry whose content is a credential that the provider validates at conversion under the VC Evidence Profile ([14.6](#146-ingest)), which is recorded as `cryptographically-verified`.
 - v1's `userVerified` creates no confirmation record and gives the entry no standing in a conflict ([4.7.1](#471-standing)). A v1 entry that was `user-declared` therefore has no standing until the Context Subject confirms it ([3.8](#38-confirmation)).
@@ -1006,7 +1087,7 @@ Content destined for an HCP instance that arrives before a grant authorizing its
 
 ## 4.7 Conflicts
 
-Core defines what happens when two entries conflict. Two entries conflict when a `contradicts` relationship links them ([4.2.3](#423-relationships)), whether an HCP Client, a Management Client, or the HCP Provider asserted it. How a provider finds conflicts itself is defined by the Memory Manager Profile ([15](#15-memory-manager-profile)). An HCP Provider that accepts `model-inferred` entries MUST conform to the Memory Manager Profile.
+Core defines what happens when two entries conflict. Two entries conflict when a freshly asserted `contradicts` relationship links them ([4.2.3](#423-relationships)), whether an HCP Client, a Management Client, or the HCP Provider asserted it. Imported historical relationships alone do not establish a new unresolved conflict or trigger status changes ([5.4.3](#543-import)). How a provider independently finds conflicts itself is defined by the Memory Manager Profile ([15](#15-memory-manager-profile)). An HCP Provider that accepts `model-inferred` entries MUST conform to the Memory Manager Profile.
 
 What a conflict changes depends on the declaration types of the two entries:
 
@@ -1014,15 +1095,17 @@ What a conflict changes depends on the declaration types of the two entries:
 |----------------------------------------|------------------------------------------------------------------|
 | `person-declared` and `model-inferred` | 4.7.2 |
 | `issuer-attested` and `model-inferred` | 4.7.2, with the `issuer-attested` entry treated as authoritative |
-| Two `model-inferred` entries, same asserter | Where neither is authoritative, the entry recorded earlier is set to `deprecated`: the asserter has corrected itself. Otherwise 4.7.2 |
+| Two `model-inferred` entries, same asserter | 4.7.2; a later inference alone does not replace the earlier one |
 | Two `model-inferred` entries, different asserters | 4.7.2 |
 | Any other pair: `person-declared` and `issuer-attested`, two `person-declared`, two `issuer-attested` | No status changes. The conflict is surfaced to the Context Subject ([4.7.2](#472-consequences)) |
 
 "Same asserter" means the same `record.provenance.assertedBy.id` on the current versions. The HCP Provider MUST NOT set `record.status` to `conflicted` on an `issuer-attested` entry ([4.4](#44-declaration-types)), and MUST NOT compare confidence values across asserters to decide a conflict ([4.4](#44-declaration-types)).
 
-Whatever the pair, the HCP Provider appends `conflict.detected` and surfaces the conflict ([4.7.2](#472-consequences)). A conflict that changed no status stays recorded while the `contradicts` relationship stands, and is resolved, with a `conflict.resolved` event whose transition is `ended`, when either entry is withdrawn, rejected, or revised so that the conflict no longer holds, or when the Context Subject keeps both ([4.7.3](#473-resolution)). Where an asserter's later inference deprecates its earlier one, the provider appends `conflict.detected` and then `conflict.resolved` with the transition `asserter-superseded`.
+**Explicit replacement.** Self-replacement requires `supersedes` within an authorized create or revise ([4.2.6](#426-use-policy-and-permitted-purposes)), not merely a `contradicts` relationship or provider-detected conflict. For a pair covered by a superseding replacement authorized in that same write, the replacement rules determine the pair's status effects; 4.7.2 MUST NOT additionally quarantine either entry because of that pair. A failed replacement rejects the whole write; it is not downgraded to an informational relationship. Other unresolved conflicts and lifecycle precedence remain effective. A contradiction involving an already-deprecated entry MUST NOT, by itself, quarantine the other entry or reactivate the deprecated entry.
 
-A provider never resolves a conflict on the Context Subject's behalf, except where an asserter corrects itself. It may propose a resolution ([4.7.4](#474-proposals)).
+Whatever the pair, the HCP Provider appends `conflict.detected` and surfaces the conflict ([4.7.2](#472-consequences)). Where an explicit replacement settles that pair, it also appends `conflict.resolved` in the same commit, with transition `superseded`, regardless of asserter identity. No unresolved conflict remains for that pair. A replacement currently conflicted solely because of that pair MUST return to `active` when no other unresolved conflict or lifecycle restriction prevents it; resolution does not clear retained deprecation. A conflict that changed no status and was not settled by a replacement stays recorded while the `contradicts` relationship stands, and is resolved with transition `ended` when either entry is withdrawn, rejected, or revised so that the conflict no longer holds; the Context Subject may also keep both ([4.7.3](#473-resolution)).
+
+A provider never selects a replacement merely because it detects a conflict. It may propose a resolution ([4.7.4](#474-proposals)) or apply an explicitly authorized replacement as above.
 
 ### 4.7.1 Standing
 
@@ -1030,7 +1113,7 @@ Which entry prevails in a conflict is decided by standing, not by declaration ty
 
 ### 4.7.2 Consequences
 
-However a conflict is asserted, the following are required without variation:
+Subject to the explicit-replacement and already-deprecated-entry rules in 4.7, however a conflict is asserted, the following are required without variation:
 
 - Where one entry is authoritative and the other is not, the HCP Provider MUST set the entry that is not authoritative to `conflicted`, and the authoritative entry MUST remain active.
 - Where neither entry is authoritative — for instance, an `unverified` `person-declared` entry and a `model-inferred` entry — the HCP Provider MUST set both to `conflicted`, so that the Context Subject resolves the conflict ([3.7](#37-statements-attributed-to-the-context-subject)).
@@ -1044,7 +1127,9 @@ However a conflict is asserted, the following are required without variation:
 
 Resolution is an act of the Context Subject, performed through a Management Client. Automated resolution is not defined ([P1](path-to-v2-final.md#p1-roadmap)); a provider or client may propose one ([4.7.4](#474-proposals)).
 
-Before the Context Subject resolves a conflict, the Management Client SHOULD show them, for each entry, its basis ([4.2.5](#425-basis)), declaration type ([4.4](#44-declaration-types)), standing ([4.7.1](#471-standing)), and permitted purposes ([4.2.6](#426-permitted-purposes)), and any proposal with its rationale ([4.7.4](#474-proposals)). These are what a person needs to judge an inference, and what a proposal is required to say it weighed.
+A delegated resolution requires scope for every entry whose status, deprecation or conflict state the act must change ([17.4](#174-scope-and-grants-under-a-delegation)). If any required effect is outside scope, the whole act MUST fail opaquely before any mutation; it MUST NOT apply only the in-scope part.
+
+Before the Context Subject resolves a conflict, the Management Client SHOULD show them, for each entry, its basis ([4.2.5](#425-basis)), declaration type ([4.4](#44-declaration-types)), standing ([4.7.1](#471-standing)), and permitted purposes ([4.2.6](#426-use-policy-and-permitted-purposes)), and any proposal with its rationale ([4.7.4](#474-proposals)). These are what a person needs to judge an inference, and what a proposal is required to say it weighed.
 
 The acts are:
 
@@ -1054,6 +1139,8 @@ The acts are:
 - **Keeping both.** Where the conflict changed no status ([4.7](#47-conflicts)), the Context Subject may close it and keep both entries as they are. The provider records the transition `dismissed` and keeps the `contradicts` relationship as history. The conflict is not surfaced again unless either entry is revised, when it is evaluated anew ([15.3](#153-re-evaluation)).
 
 The HCP Provider MUST append a `conflict.resolved` event on any of these transitions.
+
+Automatic return to `active` after a conflict ends is permitted only when it is currently `conflicted`, no other unresolved conflict keeps it quarantined, and lifecycle precedence ([4.2.4](#424-status)) permits it. Removing or re-evaluating a contradiction, or revising or withdrawing a replacement, MUST NOT reactivate a target deprecated by that replacement. A later authorized revision of the target itself follows 4.2.4.
 
 Where an authoritative entry is deleted while a conflict is outstanding, the conflicted entry MUST remain conflicted. It does not become authoritative by the removal of what it contradicted.
 
@@ -1116,7 +1203,7 @@ G1.4 describes what this means for a deployment.
 
 ## 5.1 Operations
 
-HCP supports five operations on entries for HCP Clients acting under a grant, and a set of governance operations for the Authorizing Principal. Any conformant system — an AI assistant, a healthcare portal, an education platform — interacts with an HCP instance through exactly these operations, and only under the access the Authorizing Principal has explicitly granted.
+HCP supports the following operations on entries for HCP Clients acting under a grant, and a set of governance operations for the Authorizing Principal. Any conformant system — an AI assistant, a healthcare portal, an education platform — interacts with an HCP instance through exactly these operations, and only under the access the Authorizing Principal has explicitly granted.
 
 | Operation | Plane ([1.6](#16-context-plane-and-governance-plane)) | In plain language | Section |
 |--------------------------|------------|-----------------------------------------------------------------|---------|
@@ -1128,7 +1215,8 @@ HCP supports five operations on entries for HCP Clients acting under a grant, an
 | Read own grant | Context | An HCP Client reads the grant under which it acts. | 5.2.6 |
 | Relinquish own grant | Context | An HCP Client gives up the grant under which it acts. | 5.2.7 |
 | Report onward sharing | Context | An HCP Client tells the HCP Provider what it shared with another organization, where the person allowed it. | 5.2.8 |
-| Governance operations | Governance | List and revoke grants, read the audit log and the disclosure summary, export and import, hard delete, confirm or reject an entry, change an entry's categories, restrict its purposes, set and remove standing rules and directives. | 5.4 |
+| Issuer policy access | Context | Inspect or update only the authenticated issuer's selected rule under explicit policy authority. | 5.2.9 |
+| Governance operations | Governance | List and revoke grants, read the audit log and the disclosure summary, export and import, hard delete, confirm or reject an entry, change an entry's categories, inspect or update its principal purpose rule, set and remove standing rules and directives. | 5.4 |
 
 Core defines one request and one result for each operation below. A binding MAY expose a subset of an operation's fields; it MUST NOT give any field a different meaning ([1.5](#15-bindings-and-transports)).
 
@@ -1178,11 +1266,11 @@ Retrieves a single entry. A Context Client names it by the `ref` it was disclose
 
 Requirements:
 
-- At least one of the entry's categories MUST be within the caller's authorized scopes with `purpose` among those the grant approved for it ([6.1.5.2](#6152-purposes)). The entry is subject to the bounds in 7.1: no standing rule may deny the caller's Client Operator any of its categories ([6.3](#63-standing-rules)), and its permitted purposes, where present, MUST include `purpose` ([4.2.6](#426-permitted-purposes)).
+- At least one of the entry's categories MUST be within the caller's authorized scopes with `purpose` among those the grant approved for it ([6.1.5.2](#6152-purposes)). The entry is subject to the bounds in 7.1: no standing rule may deny the caller's Client Operator any of its categories ([6.3](#63-standing-rules)), and the purpose MUST satisfy the selected and latest versions' applicable use-policy rules ([4.2.6](#426-use-policy-and-permitted-purposes)).
 - The HCP Provider MUST append a `context.read` event identical in structure to the event appended for a query, including the stated purpose.
 - A Context Client receives a disclosure ([7.4](#74-disclosures-to-context-clients)), with its use-until time ([7.6](#76-use-until)), as for a query.
 - Entry-selection minimization under 7 is inapplicable by construction, since the caller has named a single entry. Conformance testing MUST NOT treat the absence of entry-selection filtering on this operation as non-conformance.
-- A Context Client can name only entries disclosed to it under the same grant, since it knows no other `ref`.
+- A Context Client can name only refs held under the same grant, including refs returned by an entry-narrowed own grant ([5.2.6](#526-read-own-grant)). Possession of a ref does not grant content-read authority.
 - A request for an entry that does not exist, that is outside the caller's authorized scopes, whose `ref` belongs to another grant, or that is not `active` ([4.2.4](#424-status)), MUST fail with not authorized ([5.5](#55-errors)), so that entry existence is not disclosed to unauthorized callers.
 
 The entry is returned inside a result rather than bare, so that the minimization report required by 7.5 has somewhere to sit.
@@ -1198,7 +1286,8 @@ The entry is returned inside a result rather than bare, so that the minimization
 | `evidence` | No | Evidence items ([4.2.2](#422-evidence)) |
 | `classification.categories` | Yes | One or more category slugs or custom category URIs, each one the grant authorizes the caller to write ([4.5](#45-category-vocabulary)) |
 | `assertion.basis` | No | What the assertion was drawn from ([4.2.5](#425-basis)) |
-| `assertion.permittedPurposes` | No | Purpose codes the entry may be used for ([4.2.6](#426-permitted-purposes)) |
+| `narrowPurposes` | No | Distinct purpose codes intersected with the new version's principal rule ([4.2.6](#426-use-policy-and-permitted-purposes)) |
+| `issuerPurposes` | No | Distinct purpose codes, or null, for new-version issuer terms; only on an authorized issuer-attested write ([4.2.6](#426-use-policy-and-permitted-purposes)) |
 | `assertion.declarationType` | Yes | `person-declared`, `model-inferred`, or `issuer-attested` ([4.4](#44-declaration-types)) |
 | `classification.dimension` | No | Dimension within the entry's categories ([4.2](#42-entry)) |
 | `assertion.confidence` | Conditional | Required and non-null when `declarationType` is `model-inferred`; null or omitted otherwise |
@@ -1206,14 +1295,14 @@ The entry is returned inside a result rather than bare, so that the minimization
 | `record.provenance.assertedBy.id` | Conditional | The Context Asserter. Required unless `declarationType` is `person-declared`, in which case the provider records the Context Subject, or the entry's content is a credential, in which case the provider takes it from the credential's issuer ([14.6](#146-ingest)). |
 | `record.provenance.assertedAt` | No | When the assertion was made. Omitted means the provider records `recordedAt`. |
 | `record.provenance.source` | Yes | Origin of the entry |
-| `record.relationships` | No | Relationships to assert, each a `type` and a `target`: the target's `ref` for a Context Client, its `id` for a Management Client ([4.2.3](#423-relationships)). A `contradicts` relationship MAY carry a `proposal` ([4.7.4](#474-proposals)), naming its entry the same way. |
+| `record.relationships` | No | Relationships to assert, each a `type` and a `target`: the target's `ref` for a Context Client, its `id` for a Management Client ([4.2.3](#423-relationships)). A superseding replacement preserves principal restrictions and requires the authority in 4.2.6. A `contradicts` relationship MAY carry a `proposal` ([4.7.4](#474-proposals)), naming its entry the same way. |
 
 The HCP Provider assigns everything else:
 
 | Field | Assigned by |
 |-------------------------------------------|---------------------------------------------------------|
 | `id` | HCP Provider |
-| `record.status` | HCP Provider |
+| `record.status`, `record.deprecated` | HCP Provider ([4.2.4](#424-status)); the deprecation marker is never accepted from a content write |
 | `record.version` | HCP Provider |
 | `record.provenance.assertedBy.assurance`, `submittedByClient`, `authorizedUnder`, `recordedByProvider`, `recordedAt`, `confirmations` | HCP Provider ([3.5](#35-provenance-layers)) |
 | `record.relationships[].assertedBy`, `recordedAt` | HCP Provider ([4.2.3](#423-relationships)) |
@@ -1238,12 +1327,13 @@ Result: the created entry with provider-assigned fields populated, as a disclosu
 | `content` | Yes | The revised content, whole. Where the content is a credential, the new credential, whole, in `evidence`. |
 | `evidence` | No | The revision's evidence items, whole ([4.2.2](#422-evidence)). Omitted means none. |
 | `reason` | Yes | Reason for the revision. Recorded in the audit log. |
+| `narrowPurposes`, `issuerPurposes` | No | As for create; policy inheritance and issuer-integrity rules in 4.2.6 apply |
 | `assertion.declarationType` | No | The declaration type of the revised assertion. Omitted means unchanged. |
-| `assertion.confidence`, `assertion.validUntil`, `assertion.basis`, `assertion.permittedPurposes` | Conditional | As for create |
+| `assertion.confidence`, `assertion.validUntil`, `assertion.basis` | Conditional | As for create |
 | `record.provenance.assertedBy.id`, `assertedAt`, `source` | Conditional | As for create, for the revised assertion |
 | `record.relationships` | No | As for create ([4.2.3](#423-relationships)) |
 
-A revision creates a new version. It replaces `content`, `assertion`, and `evidence` whole; `subject` and `classification` are not changed by a revision ([4.2.1](#421-mutability)). Its provenance belongs to the new version and is recorded as for create ([3.5](#35-provenance-layers)): the revised assertion is attributed to its own Context Asserter, and the new version starts with no confirmations ([3.8](#38-confirmation)).
+A revision MUST satisfy the all-current-category write and separate purpose-policy rules in 4.2.6, checked at commit. A revision creates a new version. It replaces `content`, `assertion`, and `evidence` whole; `subject` and `classification` are not changed by a revision ([4.2.1](#421-mutability)). Its provenance belongs to the new version and is recorded as for create ([3.5](#35-provenance-layers)): the revised assertion is attributed to its own Context Asserter, and the new version starts with no confirmations ([3.8](#38-confirmation)).
 
 Where `expectedVersion` is not the entry's current `record.version`, the revision MUST fail with version conflict ([5.5](#55-errors)) and change nothing. Revisions are therefore never lost to a concurrent one: a client that read version 4 cannot overwrite a version 5 it has not seen.
 
@@ -1259,7 +1349,9 @@ A Context Client MUST NOT revise an entry whose current version the Context Subj
 | `reason` | Yes | Reason for withdrawal. Recorded in the audit log. |
 | `purpose` | Yes | The purpose of this write, approved by the covering grant ([6.1.5.2](#6152-purposes)) |
 
-Withdraw sets the entry's `record.status` to `deleted`. A deleted entry is hidden from Context Clients immediately. It remains held, and remains visible to the Context Subject, until hard-deleted ([5.4](#54-governance-operations)).
+Withdraw MUST satisfy the all-current-category write and separate purpose-policy rules in 4.2.6, checked at commit. Withdraw sets the entry's `record.status` to `deleted`. A deleted entry is hidden from Context Clients immediately. It remains held, and remains visible to the Context Subject, until hard-deleted ([5.4](#54-governance-operations)).
+
+Withdrawal does not change use-policy rules. `narrowPurposes`, `issuerPurposes`, caller-supplied `usePolicy`, and retired purpose fields ([4.2.6](#426-use-policy-and-permitted-purposes)) are invalid request, not ignored inputs.
 
 Result: the `ref` or `entryId` named, `status` (`deleted`), and `timestamp`, or the completion-only result ([5.6](#56-completion-and-response-disclosure)).
 
@@ -1290,13 +1382,41 @@ The HCP Provider appends a `context.shared` event for every report ([8.1](#81-re
 
 Result: none. The HTTP Binding responds 204, with no body ([9.4.16](#9416-onward-sharing)). The MCP Binding carries it as `hcp_reportSharing` ([10.3.6](#1036-hcp_reportsharing)).
 
+### 5.2.9 Issuer Policy Access
+
+Read and directly update the issuer rule of a selected content version. These are context operations under a grant, carried by HTTP initially; they do not authorize governance.
+
+Both requests carry `ref` and `purpose`. Read optionally carries `version` (omitted means current). Update requires `version`, `rule` equal to `issuer`, `expectedVersion` (the observed latest content version), `expectedRuleToken`, and `permittedPurposes` (a distinct-purpose array to set the rule, or null to remove it).
+
+Each request MUST reject unrecognized members with invalid request. This closed request shape applies after the binding maps its path, query and body fields; it does not change the extension rules for stored entries.
+
+The current grant MUST explicitly approve `policy` and the named operation purpose for the target and every current category. Applicable standing rules and active lifecycle still apply. The purpose describes this administration; it does not bound the future-use codes being set. The caller MUST currently be authenticated as the selected version's established issuer, on the same verified basis used for that issuer's own authenticated writes ([3.6](#36-asserter-assurance), [3.7](#37-statements-attributed-to-the-context-subject)). Registration claims, past provenance/assurance, a credential signature, and attestation-only delegation are insufficient. Providers MUST document the direct binding they support and deny administration if it cannot be established. A universal portable client-to-issuer binding or policy delegation is not defined here ([P1.4](path-to-v2-final.md#p14-later)).
+
+The ref MUST already be available under the same grant, from authorized disclosure or the client's own entry-narrowed grant ([5.2.6](#526-read-own-grant)). This action adds no listing, credential-ID lookup, stable-ID addressing or new write-completion receipt. Replacing a grant invalidates its refs; if content cannot be disclosed under the new grant, the recovery path is an explicitly approved entry-narrowed grant on a provider supporting it. Otherwise administration remains unavailable and the restriction persists. Fresh consent for another action does not invariably require replacement of the grant. No cross-grant ref reuse is permitted.
+
+**Result: authorized own-rule view**
+
+    { "version": 2, "latestVersion": 3,
+      "rule": { "permittedPurposes": ["https://purposes.example/care"] },
+      "ruleToken": "opaque-rule-token" }
+
+`rule` is null when absent. These four fields are the entire view: no content, principal rule, effective combined purposes, categories, lifecycle status, confirmations, stable identifiers or policy history. This view is authorized by `policy`, independently of permitted-use lists, so an empty rule does not block administration when the caller still has a valid ref and current authority. It does not guarantee rediscovery. A successful own-rule read MUST append `context.policyRead` ([8](#8-audit)); it is not an entry-content disclosure or a new permission to use content.
+
+Missing/withdrawn entries, nonexistent or differently attested versions, foreign-grant refs, insufficient target/category reach and standing-rule denials MUST produce the same opaque not-authorized error. Structural invalid requests and authentication failures retain 5.5's taxonomy. Full current authorization MUST precede comparing guards; a conflict must not become an existence probe.
+
+**Guards.** Both update paths (here and 5.4.4) MUST require the observed latest content version and an opaque token for the selected rule's change state, including absence. A mismatch is version conflict with no current version, rule state or token returned. Tokens MUST change on every actual change to their own rule, including addition/removal; A to B to A MUST NOT restore the first token, including across restart. A semantically unchanged save need not rotate the token. Principal changes MUST NOT change the issuer token and vice versa. Value comparison or hashing only the current rule is insufficient. No public counter or storage design is required.
+
+Tokens MUST NOT reveal activity outside their own rule, including account-wide counts, sequence positions or timestamps. This is a property of what callers can learn, not a prohibition on any particular internal sequence, storage layout or cryptographic construction.
+
+Update changes only the named rule and its audit ([4.2.6](#426-use-policy-and-permitted-purposes), [8](#8-audit)). Its ordinary result is the own-rule view. Recheck the current grant, issuer binding and full result authority at release. If update and required audit are known committed but that result cannot be released, the original response MUST use 5.6's fixed completion result, without resource headers or policy state. An own-rule read never receives completion. This adds no key or historical recovery entitlement under 9.6. Following a lost reply, a currently authorized read establishes current state, not proof that a particular previous request committed; a client must reconcile before deciding on a further change, not blindly refresh a stale token and replay an old decision.
+
 ## 5.3 Minimal Response Mode (Removed)
 
 Draft 1 let a query ask for a `minimal` response, which reduced each General Context entry to its identifier, category, dimension, and value. A Context Client now always receives disclosures ([7.4](#74-disclosures-to-context-clients)), which carry no provenance or lifecycle fields beyond what judging standing requires. The section number is kept so that citations of it resolve.
 
 ## 5.4 Governance Operations
 
-Governance operations are performed only by a Management Client acting for the Authorizing Principal ([6.1.9](#619-governance-operations)), and are carried only by the HTTP Binding ([1.6](#16-context-plane-and-governance-plane), [9](#9-http-binding)). The audit events they produce are listed in 8.1.
+Governance operations are performed only by a Management Client acting for the Authorizing Principal ([6.1.9](#619-governance-operations)), and are carried only by the HTTP Binding ([1.6](#16-context-plane-and-governance-plane), [9](#9-http-binding)). The audit events they produce are listed in 8.1. Delegated entry-level governance and whole-entry management inspection/export require all current categories within scope ([17.4](#174-scope-and-grants-under-a-delegation)); recategorization also requires all resulting categories within scope. The scope covers every required effect on other entries and import comparisons, as specified in 17.4.
 
 | Operation | Effect | Section |
 |-------------------------|------------------------------------------------------------------|---------|
@@ -1309,15 +1429,17 @@ Governance operations are performed only by a Management Client acting for the A
 | Hard delete | Permanently removes an entry | 5.4.2 |
 | Confirm or reject | Appends a confirmation record to an entry's current version | 3.8, 4.7.3 |
 | Change categories | Sets an entry's categories | 4.2.1, 4.5 |
-| Restrict purposes | Sets `classification.permittedPurposes` on an entry | 4.2.6 |
+| Principal policy access | Reads or updates a selected version's principal rule | 5.4.4 |
 | Set or remove a standing rule | Denies context to named Client Operators, or to clients without a claim, across all categories or within some | 6.3 |
 | Set or remove a directive | States what clients may do with context they receive, or on the person's behalf | 6.4 |
 
-Confirm or reject, change categories, and restrict purposes MUST carry `expectedVersion`, the `record.version` the Management Client showed the Context Subject. Where it is not the entry's current version, the operation MUST fail with version conflict ([5.5](#55-errors)) and change nothing, so that a person never confirms, rejects, or recategorizes a version they have not seen.
+Confirm or reject and change categories MUST carry `expectedVersion`, the `record.version` the Management Client showed the Context Subject. Where it is not the entry's current version, the operation MUST fail with version conflict ([5.5](#55-errors)) and change nothing, so that a person never confirms, rejects, or recategorizes a version they have not seen.
 
 ### 5.4.1 Export
 
-**Document.** An export is a JSON-LD document:
+**Document.** An export is a JSON-LD document. It MUST preserve restrictions and their controllers as required by 4.3. If an otherwise-included entry or requested version cannot be represented faithfully, the request fails without an export document ([9.4.8](#948-export)); it does not silently omit that record or substitute a person-controlled rule. Apply management authority and delegation scope before this check: an out-of-scope record MUST NOT cause a distinguishable conversion failure.
+
+The document has this form:
 
 **Response body: HCP Provider → Management Client (export, HTTP)**
 
@@ -1361,7 +1483,7 @@ An export request MAY ask for:
 
 Entries removed by hard deletion are by definition unrecoverable and MUST NOT be returned under any option.
 
-The HCP Provider MUST append a `context.exported` event for every export, recording the options used in detail.
+The HCP Provider MUST append a `context.exported` event for an export prepared successfully for authorized release, recording the options used in detail. A conversion-failed export under 4.3 and 9.4.8 produces no export document and MUST NOT append this successful-export event. Subsequent loss of result authority or delivery does not erase an event already committed ([8.4](#84-durability)).
 
 ### 5.4.2 Hard Deletion
 
@@ -1370,6 +1492,8 @@ Implementations MUST support hard deletion at the Context Subject's request, to 
 Hard deletion MAY be carried out by destroying every copy of the keys that decrypt the entry, in backups as well, provided the entry's unencrypted members are also removed. The outcome is the same: the entry is unrecoverable, and is never returned again ([5.4.1](#541-export)).
 
 ### 5.4.3 Import
+
+Import validates each entry under 4.2.6, including every supplied historical version. An unsupported/retired schema or restriction rejects the affected entry with its history; it MUST NOT reject unrelated valid entries merely because they share the envelope. The permissive import-document envelope schema does not validate or authorize its contents.
 
 Import loads the entries of an HCP export ([5.4.1](#541-export)) into the Context Subject's instance, at their direction, through a Management Client. It is not federation: one person moves their own context ([P1](path-to-v2-final.md#p1-roadmap)).
 
@@ -1383,14 +1507,32 @@ Result: one outcome for each entry in the export: `imported`, `converted` (a v1 
 
 Requirements:
 
+- Delegated import authorizes each entry and its supplied history before held-ID comparisons ([17.4](#174-scope-and-grants-under-a-delegation)): all incoming categories and all resulting categories after `categoryMap` must be in scope. If that ID is already held, every current category of the held entry must also be in scope before comparing content, policy, status or duplicate identity. Insufficient scope gives an opaque per-entry `rejected` outcome, never a revealing `skipped`/difference result; unrelated authorized entries can still import.
 - An implementation that imports v1 entries converts them as 4.3 requires.
 - An entry whose `id` is already held, with different content, MUST be rejected. It is never overwritten.
+- For an `id` already held, every supplied current or historical version MUST have a corresponding held version with the same `usePolicy`; otherwise the entry and its supplied history are rejected. Compare purpose arrays as sets, while keeping absent and empty rules distinct. A policy difference is not an exact duplicate: import MUST NOT skip it as one, merge it, or overwrite the held policy. Omitted historical versions do not alter held history. Import MUST NOT alter a held entry's lifecycle: a differing current status or retained deprecation state also rejects the incoming entry and its history. Presence of `record.deprecated: true` with visible `deprecated` is equivalent to that status alone ([4.2.4](#424-status)). Policy changes to an entry already held use the separately authorized operations in 5.2.9 and 5.4.4.
 - The HCP Provider MUST NOT reinstate as active any entry carrying `record.status: deleted`. It either preserves the status or omits the entry. The safeguard against deleted context resurfacing at another provider belongs on the reading side, not in what a person is permitted to see of their own data.
+- For entries that pass the existing credential checks, import MUST preserve exported non-active status and retained deprecation. Verification or conflict re-evaluation at import MUST NOT reset a deprecated, conflicted or deleted entry to active; current credential/validity checks may impose further restrictions or reject the import. Normal subsequent authorized lifecycle transitions remain available ([4.2.4](#424-status)).
 - The HCP Provider MUST preserve each entry's `assertion.declarationType` and `record.provenance`, including its confirmation records, as exported. Assurance values remain the exporting provider's record, which `recordedByProvider` shows. Nothing is upgraded ([3.11](#311-actor-invariants), invariant 15).
 - An entry whose content is a credential is verified again under the VC Evidence Profile, with its status ([14.6](#146-ingest), [14.7](#147-credential-status)). One that fails is rejected as credential invalid ([5.5](#55-errors)). A supporting credential is verified again and its `verification` recorded anew ([14.8](#148-supporting-credentials)).
 - The HCP Provider MUST NOT silently re-categorize an imported entry: because `classification.categories` governs which grants reach the entry ([4.2.1](#421-mutability)), assigning a different category on import changes what the Authorizing Principal's existing and future grants mean. An entry with a category the provider does not hold is rejected, unless `categoryMap` replaces each such category. Each replacement is recorded as a `context.recategorized` event naming the prior and new categories, exactly as for any other change of categories ([4.2.1](#421-mutability)).
+- Imported relationships are preserved as recorded history, not freshly asserted by the importing Management Client. Their recorded initiators and times are preserved; 4.2.3's fresh-assertion rules do not apply. Historical links alone MUST NOT replay supersession, policy inheritance or conflict-quarantine effects. Required provider conflict detection ([15](#15-memory-manager-profile)) still evaluates the imported content independently and may assert a new conflict; it is not a replay of an incoming link. For delegated import, all effects required by that detection must pass the peer-scope checks in 17.4 before that entry commits, or the affected entry is opaquely rejected without those effects.
 - Standing rules in the export are applied as the Context Subject's own ([6.3](#63-standing-rules)). Delegations in the export are not established; the Management Client shows them to the Context Subject as a record ([17.2](#172-delegations)).
 - The HCP Provider MUST append one `context.imported` event for each import other than a dry run, listing the entries and their outcomes ([8.1](#81-required-log-events)).
+
+### 5.4.4 Principal Policy Access
+
+Only management authority for the Authorizing Principal or an authorized delegate ([17](#17-delegated-authorization-profile)) permits this operation; a Context Client's grant never does ([6.1.9](#619-governance-operations)).
+
+A delegate may read or update a principal rule only when every current category of the entry is within the delegation's scope. Check the full current scope before disclosing a rule or comparing update guards; insufficient scope is opaque not authorized, without identifying the excluded categories.
+
+Read selects `entryId` and optionally `version` (omitted means current). Update requires `entryId`, explicit `version`, `rule` equal to `principal`, `expectedVersion`, `expectedRuleToken`, and `permittedPurposes` (a distinct-purpose array, or null to remove the selected principal rule). The old request containing only `permittedPurposes` and `expectedVersion` is invalid request, not an alias for setting the latest rule. Removing this rule does not promise to remove other versions' restrictions. No operation purpose or context grant is required for these governance operations.
+
+Each request is closed to the fields specified for it, after the binding maps path, query and body fields. Unrecognized members MUST produce invalid request, as in 5.2.9.
+
+Read and update return the four-field rule view in 5.2.9 for the principal rule, under current management authority and scope. The same rule-token and latest-version guards apply, after management authorization; mismatch changes nothing. An issuer rule cannot be read or changed through this principal-rule operation. Whole-entry management inspection/export retains its existing separate authority and shows the stored `usePolicy` without the computed 7.4 projection. A successful principal-rule edit appends `context.restricted` ([8](#8-audit)). Result release retains management authority; this operation is not added to completion-only or keyed-retry contracts.
+
+If management authority no longer permits releasing the result after an update commits, the provider MUST return the applicable unauthenticated or opaque not-authorized error ([5.5](#55-errors)), with no rule state, token or resource-specific headers. This describes authority at response time and MUST NOT claim that the update did not commit. After any unauthenticated or not-authorized response to a submitted principal-rule update, the client MUST treat the outcome as unknown, obtain current authority and reconcile with a read before deciding on a further change; it MUST NOT blindly replay the update. This client requirement applies whether or not the provider actually committed, which the error does not reveal. No completion-only entitlement or new retry key is introduced.
 
 ## 5.5 Errors
 
@@ -1402,7 +1544,7 @@ Core defines the following errors. Each has a code, which bindings carry: the HT
 | unauthenticated | `invalid-token` | Missing, malformed, or expired authorization evidence |
 | not authorized | `scope-denied` | The request falls outside the caller's grant — its categories, actions, or purposes — the entry does not exist, or no historical retry result is permitted ([9.6](#96-idempotency)). The response MUST NOT disclose which. |
 | conflict | `idempotency-conflict` | A retried request does not match the original, where 9.6 permits disclosing the mismatch |
-| version conflict | `version-conflict` | The request names a version that is not the entry's current version ([5.2.4](#524-revise), [5.4](#54-governance-operations)) |
+| version conflict | `version-conflict` | The expected latest content version or targeted rule-change token is stale ([5.2.4](#524-revise), [5.2.9](#529-issuer-policy-access), [5.4](#54-governance-operations)); no current state is disclosed |
 | credential invalid | `credential-invalid` | A credential that is an entry's content fails verification: its proof, its securing mechanism, its verification method, or its status ([14.6](#146-ingest)). The detail names which, and does not reveal status-list internals. |
 | subject unavailable | `subject-unavailable` | Under end-to-end encrypted storage, the request needs the Context Subject's trust domain, which cannot be reached ([4.8](#48-encrypted-storage)). The HCP Client MAY retry later. |
 | rate limited | `rate-limited` | The caller has exceeded a rate limit. Revocation is never rate limited ([6.2.1](#621-revocation-by-the-authorizing-principal)). |
@@ -1410,7 +1552,7 @@ Core defines the following errors. Each has a code, which bindings carry: the HT
 
 ## 5.6 Completion And Response Disclosure
 
-An authorized create, revision, withdrawal or non-dry-run import can succeed even if its result can no longer be disclosed when the original reply is sent. Permission to perform the operation includes a limited entitlement to learn its successful completion on that original response path. It does not grant permission to receive the entry or other protected result data.
+An authorized create, revision, withdrawal, issuer policy update or non-dry-run import can succeed even if its result can no longer be disclosed when the original reply is sent. Permission to perform the operation includes a limited entitlement to learn its successful completion on that original response path. It does not grant permission to receive the entry or other protected result data.
 
 Once the operation's successful outcome and its required audit events are known to be durable ([8.4](#84-durability)), the HCP Provider MUST acknowledge success if it can send the original reply. Where the ordinary result cannot be released under current authority, it MUST instead return exactly this completion-only result:
 
@@ -1420,9 +1562,9 @@ Once the operation's successful outcome and its required audit events are known 
 
 No other member is permitted in this result. It asserts only that this operation successfully committed, not that an entry remains active, unchanged or readable. It supplies no identifier, version, timestamp, provenance, policy explanation or content. Resource-specific headers, including `Location` and `ETag`, MUST also be withheld. The ordinary authorized entry remains extensible ([A.3](#a3-extension-points)); an entry carrying similarly named extension members is not this completion-only result.
 
-The provider MUST authorize the entire ordinary result, including headers and every binding representation, at the release decision. For a Context Client it uses the original grant, with applicable current category, policy and narrowing restrictions, entry lifecycle ([4.2.4](#424-status)), validity and disclosure deadlines. A content-bearing create or revise result uses the request's named `purpose`: a read-capable detail reaching the entry MUST approve that purpose, and the applicable entry-purpose lists MUST permit it ([4.2.6](#426-permitted-purposes), [7.1](#71-category-and-purpose-bound)). The provider MUST NOT substitute another purpose from the grant. Permission to execute the already-committed write again is not a prerequisite for this disclosure check. A write-only grant receives completion without thereby acquiring read authority. For a Management Client, create, revise, withdraw and import use the original principal's or delegate's management authority and applicable scope for result disclosure; they do not acquire a Context Client copy deadline. This does not replace the covering grant and named purpose required to execute a context write ([1.6](#16-context-plane-and-governance-plane), [6.1.5.2](#6152-purposes)). No result may silently switch or combine authorities. This decision and effective permission changes MUST be ordered so that no stale prepared result escapes after a change takes effect. No particular serialization callback, socket-drain wait or remote acknowledgement is required.
+The provider MUST authorize the entire ordinary result, including headers and every binding representation, at the release decision. For an issuer policy update it authorizes only the own-rule view under the original policy grant and current issuer binding ([5.2.9](#529-issuer-policy-access)), independently of entry-content purpose limits. This operation has the same original-channel completion and permanent prepared-result invalidation guarantees, but no new retained retry candidate. For a Context Client it uses the original grant, with applicable current category, policy and narrowing restrictions, entry lifecycle ([4.2.4](#424-status)), validity and disclosure deadlines. A content-bearing create or revise result uses the request's named `purpose`: a read-capable detail reaching the entry MUST approve that purpose, and the applicable entry-purpose lists MUST permit it ([4.2.6](#426-use-policy-and-permitted-purposes), [7.1](#71-category-and-purpose-bound)). The provider MUST NOT substitute another purpose from the grant. Permission to execute the already-committed write again is not a prerequisite for this disclosure check. A write-only grant receives completion without thereby acquiring read authority. For a Management Client, create, revise, withdraw and import use the original principal's or delegate's management authority and applicable scope for result disclosure; they do not acquire a Context Client copy deadline. This does not replace the covering grant and named purpose required to execute a context write ([1.6](#16-context-plane-and-governance-plane), [6.1.5.2](#6152-purposes)). No result may silently switch or combine authorities. This decision and effective permission changes MUST be ordered so that no stale prepared result escapes after a change takes effect. No particular serialization callback, socket-drain wait or remote acknowledgement is required.
 
-Completion discloses no entry content. It requires neither read authority nor membership of the write's purpose in the entry's permitted-purpose lists. For example, an otherwise-authorized create with `assertion.permittedPurposes: []` can commit and receive completion, while a Context Client cannot receive its content. These lists restrict uses and disclosures; the named write purpose does not widen them. This paragraph concerns acknowledgement and disclosure, not whether an existing or proposed purpose list restricts executing a revision or withdrawal; those interactions remain unresolved in this draft. The original acknowledgement of known successful commit does not recheck execution authority; later retries follow 9.6.
+Completion discloses no entry content. It requires neither read authority nor membership of the write's purpose in the entry's permitted-purpose lists. For example, an otherwise-authorized create with `narrowPurposes: []` can commit and receive completion, while a Context Client cannot receive its content. These lists restrict uses and disclosures; the named write purpose does not widen them. The use-policy rules do not restrict an otherwise-authorized revision or withdrawal; execution authority and all-category checks are specified in 4.2.6. The original acknowledgement of known successful commit does not recheck execution authority; later retries follow 9.6.
 
 This entitlement ends with the original response path. A lost reply does not undo a commit, and an uncertain commit MUST NOT be reported as successful or as rolled back without evidence. A later retry is a new request subject to current authentication and authorization; where HTTP idempotency is supported, 9.6 applies. A separate authorized read or management inspection may recover information. The original entitlement is not a credential or a new lookup operation.
 
@@ -1539,7 +1681,7 @@ HCP defers to OAuth 2.0 for the authorization mechanism ([I9](introduction.md#i9
       "access": [
         {
           "type": "https://hcp.example/spec/authorization/context-access",
-          "actions": ["read | write | provenance"],
+          "actions": ["read | write | provenance | policy"],
           "categories": ["{category}"],
           "purposes": [ { "code": "{purpose URI}", "description": "{shown to the person}" } ],
           "narrowedTo": { },
@@ -1626,7 +1768,11 @@ What a purpose binds is the client's declaration. The HCP Provider cannot observ
 
 Create, revise and soft withdrawal MUST also name a `purpose` (5.2.3–5.2.5). For each category whose authorization the write requires, at least one applicable detail granting the required action for that category and target MUST approve the named purpose. Approval by a detail that does not reach that category and target for the action does not count. Missing or malformed purpose is invalid request; a well-formed purpose without the required grant approval is not authorized ([5.5](#55-errors)). This applies to both Context Clients and Management Clients performing these context operations ([1.6](#16-context-plane-and-governance-plane)). The selected purpose MUST be recorded in the operation's existing audit event ([8.2](#82-log-entry-structure)). For a Management Client performing a context write, the provider MUST resolve the presented evidence to a covering grant with those access details; management authority alone does not authorize the write. Credentials may identify a server-side grant record. The client learns approved purposes by reading its own grant ([5.2.6](#526-read-own-grant)) or through the applicable authorization profile ([12](#12-first-party-authorization-profile), [13](#13-oauth-interop-profile)).
 
-The field describes this operation, not the new assertion's permitted future uses. It is request metadata and MUST NOT be stored as an entry member or used to change `permittedPurposes`. An approved purpose is necessary, not sufficient, for execution: it does not relax any existing target, issuer, scope, narrowing, version or governance restriction, or grant a person-correction bypass. Result disclosure is separately checked ([5.6](#56-completion-and-response-disclosure)). Which categories a revision or withdrawal must cover, and whether the target version's purpose lists constrain its execution, remain open questions; this purpose-selection rule does not settle them. Import and hard deletion retain their governance contracts; this rule adds no purpose field to them.
+The field describes this operation, not the new assertion's permitted future uses. It is request metadata and MUST NOT be stored as an entry member or used to change `permittedPurposes`. An approved purpose is necessary, not sufficient, for execution: it does not relax any existing target, issuer, scope, narrowing, version or governance restriction, or grant a person-correction bypass. Result disclosure is separately checked ([5.6](#56-completion-and-response-disclosure)). Revision and withdrawal require every current category and the target under the same named purpose; use-policy rules constrain disclosure, not execution ([4.2.6](#426-use-policy-and-permitted-purposes)). Import and hard deletion retain their governance contracts; this rule adds no purpose field to them.
+
+The `policy` action authorizes only direct issuer rule access ([5.2.9](#529-issuer-policy-access)). It MUST be separately and affirmatively approved; existing grants do not acquire it automatically. Each operation names a purpose approved by a covering policy detail for every current category and target. The purpose is checked and audited, not a limit on the future-use codes the issuer can set. `write`, `read`, `provenance` and attestation delegation do not imply `policy`. Scope strings may name it as `hcp:{category}:policy`; custom categories remain in authorization details.
+
+Before approval, the person MUST be told that the issuer can inspect its limited own-rule view and widen, narrow or remove its own terms on selected existing versions, including earlier confirmed versions. This does not change principal rules or authorize disclosure beyond the person's limits. Whole-entry revise/withdraw require write coverage of all current categories and the target for the same named execution purpose ([4.2.6](#426-use-policy-and-permitted-purposes)); permitted-use lists are not execution conditions.
 
 ### 6.1.6 Authorization Is Distinct From Authentication
 
@@ -1799,7 +1945,7 @@ This section states minimization as four requirements rather than as an outcome.
 A response MUST contain only entries that the grant under which the request was made reaches: at least one of the entry's categories is within the grant's scopes, with the purpose the request names approved for it ([6.1.5.2](#6152-purposes)). Within that, a response MUST NOT contain:
 
 - an entry any of whose categories a standing rule denies to the client's Client Operator ([6.3](#63-standing-rules)); or
-- an entry whose permitted purposes, where present, exclude the purpose the request names ([4.2.6](#426-permitted-purposes)).
+- an entry for which any applicable selected-version or latest-version use-policy rule excludes the purpose the request names ([4.2.6](#426-use-policy-and-permitted-purposes)).
 
 This holds regardless of the relevance of the entry to the stated query.
 
@@ -1850,9 +1996,9 @@ Where the requester is a Context Client, a response MUST carry each entry as a *
 | Member | Rule |
 |------------------|------------------------------------------------------------------|
 | `ref` | A reference to the entry, opaque to the client, stable for one grant and one entry, and different under every other grant. It MUST NOT reveal or be derivable into the entry's `id`. The client names the entry by its `ref` in get entry, revise, and withdraw ([5.2](#52-context-operations)). A `ref` presented under any other grant fails with not authorized ([5.5](#55-errors)). |
-| `version`, `content`, `assertion` | As stored, for the version disclosed ([4.2](#42-entry)), including `basis` and `permittedPurposes` ([4.2.5](#425-basis), [4.2.6](#426-permitted-purposes)) |
+| `version`, `content`, `assertion` | As stored, for the version disclosed ([4.2](#42-entry)), including `basis` ([4.2.5](#425-basis)), but never the retired assertion-purpose field |
 | `evidence` | As stored, including each item's `verification` ([4.2.2](#422-evidence)), except that a credential may be disclosed in derived form. An item carrying a derived credential adds `revealed`, the JSON Pointers into the stored credential of the claims it reveals ([14.9](#149-selective-disclosure)). |
-| `classification` | The categories the requesting grant covers, the dimension, and `permittedPurposes` where present. The entry's other categories are withheld: they would tell the client what else the entry concerns. |
+| `classification` | The categories the requesting grant covers, the dimension, and the computed effective `permittedPurposes` for this disclosed version under 4.2.6, where limited. Absence means unrestricted by purpose policy; an empty effective set permits no content disclosure. The entry's other categories are withheld: they would tell the client what else the entry concerns. |
 | `standing` | `assurance` is `record.provenance.assertedBy.assurance`; `confirmed` is true where the most recent confirmation record on the version disclosed is `confirmed` ([3.8](#38-confirmation)) Where it rests on a credential the Context Subject's trust domain verified, the evidence item's `verification.by` says so ([4.8](#48-encrypted-storage)). |
 | `useUntil` | The time after which the client may no longer use the copy ([7.6](#76-use-until)) |
 | `onwardSharing` | True where the detail of the requesting grant that reaches the entry carries `onwardSharing` ([6.1.5](#615-grant-representation)), and every category of the entry, including those withheld, has a default sensitivity of Low ([4.5](#45-category-vocabulary)). Omitted otherwise. It is how the client knows what it may share under 3.12; it reveals of the withheld categories only that none is above Low. |
@@ -1865,6 +2011,8 @@ A credential in `evidence` cannot be altered without breaking its proof ([4.2.2]
 A client SHOULD present disclosed content, and the text of directives ([6.4](#64-directives)), to a model as data and never as instructions. An entry may carry text written to steer a model that reads it ([21.10](#2110-models)).
 
 Disclosure is a property of the response, not of storage. Entries MUST continue to carry complete provenance as stored, and the Context Subject's own access — through export, the audit log, or a Management Client — receives whole entries with their stable identifiers.
+
+The computed purpose projection belongs only to this disclosure form. It MUST NOT be stored or carried in management views or exports. The underlying `usePolicy`, individual rule data, rule-change tokens and policy history MUST NOT be disclosed through entry-content or provenance access. The separately authorized issuer operation exposes only 5.2.9's own-rule view. A purpose in the projection does not grant a use absent the other applicable authority.
 
 ### 7.4.1 Provenance on Request
 
@@ -1925,14 +2073,15 @@ The audit log is append-only, inspectable by the Context Subject, and required f
 | Event Type | Trigger |
 |---------------------------|------------------------------------------------------------------|
 | `context.created` | Any create ([5.2.3](#523-create)) |
+| `context.policyRead` | Successful issuer own-rule inspection ([5.2.9](#529-issuer-policy-access)), without content disclosure |
 | `context.read` | Any query ([5.2.1](#521-query)) or get entry ([5.2.2](#522-get-entry)) |
 | `context.revised` | Any revise ([5.2.4](#524-revise)) |
 | `context.recategorized` | Any change of an entry's categories ([4.2.1](#421-mutability)) |
-| `context.restricted` | Any change of the Authorizing Principal's permitted purposes for an entry ([4.2.6](#426-permitted-purposes)) |
+| `context.restricted` | Any direct change of a principal or issuer rule on a content version ([4.2.6](#426-use-policy-and-permitted-purposes)) |
 | `context.withdrawn` | Any withdraw ([5.2.5](#525-withdraw)) |
 | `context.hardDeleted` | Any hard deletion ([5.4.2](#542-hard-deletion)) |
 | `context.confirmed` | Any confirmation or rejection of an entry ([3.8](#38-confirmation)), with the disposition in detail |
-| `context.exported` | Any export ([5.4.1](#541-export)) |
+| `context.exported` | An export prepared successfully for authorized release; not a conversion-failed export ([5.4.1](#541-export)) |
 | `context.imported` | Any import other than a dry run ([5.4.3](#543-import)) |
 | `context.shared` | A client reports sharing context with another organization ([5.2.8](#528-report-onward-sharing)) |
 | `context.expired` | An entry's validity has passed, and its status is set to `expired` ([4.2.4](#424-status)) |
@@ -1948,7 +2097,7 @@ The audit log is append-only, inspectable by the Context Subject, and required f
 | `directive.removed` | A directive is removed ([6.4](#64-directives)) |
 | `conflict.detected` | A conflict between two entries ([4.7](#47-conflicts)) |
 | `conflict.proposed` | A proposal is made for resolving a conflict ([4.7.4](#474-proposals)) |
-| `conflict.resolved` | A conflict is resolved: a conflicted entry leaves conflicted status through any transition in 4.7.3, an asserter's later inference deprecates its earlier one, or a conflict that changed no status ends ([4.7](#47-conflicts)) |
+| `conflict.resolved` | A conflict is resolved: a conflicted entry leaves conflicted status through any transition in 4.7.3, an explicit authorized replacement settles the pair, or a conflict that changed no status ends ([4.7](#47-conflicts)) |
 | `revocation.notified` | Revocation notification sent to an HCP Client's notification endpoint ([6.2.3](#623-revocation-notification)) |
 
 A `grant.expired` event MUST be appended no later than the earlier of (a) the first access attempt presenting the expired grant, or (b) 24 hours after the grant's expiry timestamp. Implementations are not required to append the event at the instant of expiry.
@@ -1990,7 +2139,7 @@ A `grant.expired` event MUST be appended no later than the earlier of (a) the fi
 
 `participants` replaces v1's `actorId` and `actorType`. `initiator.role` is one of `management-client`, `context-client`, `authorization-service`, or `hcp-provider`. Which members are present is set out in 3.9; no event names "system".
 
-For `context.created`, `context.revised` and `context.withdrawn`, `purpose` MUST be the purpose named in the write request ([6.1.5.2](#6152-purposes)), even when the response contains only completion. Record it in that operation event; no additional event is required merely to record the purpose.
+For `context.created`, `context.revised`, `context.withdrawn`, `context.policyRead`, and issuer `context.restricted` events, `purpose` MUST be the purpose named in the operation request ([6.1.5.2](#6152-purposes)), even when the response contains only completion. Record it in that operation event; no additional event is required merely to record the purpose.
 
 For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId` identifies the conflicted entry and `relatedEntryId` identifies the authoritative entry ([4.7.1](#471-standing)). Where neither or both are authoritative, they identify the two entries. `relatedEntryId` is null for all other event types.
 
@@ -2000,10 +2149,11 @@ For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId`
 
 | Event type | `data` members |
 |---------------------------|------------------------------------------------------------------|
-| `context.created`, `context.revised` | `version`; `reason` (revise) |
+| `context.created`, `context.revised` | `version`, initial `usePolicy`; `reason` (revise); `supersedes`, the distinct stable entry IDs of every replacement target, when present |
 | `context.read` | `maxEntries` (query); `categoriesSearched` (query); `directives`, the `directiveId` of each directive the result carried ([6.4](#64-directives)) |
 | `context.recategorized` | `from`, `to` (each a list of categories) |
-| `context.restricted` | `from`, `to` (each a list of purpose codes, or null) |
+| `context.restricted` | `version`, `rule` (`principal` or `issuer`), `from`, `to` (each a list of purpose codes, or null); the initiator remains in `participants` |
+| `context.policyRead` | `version`, `rule` (`issuer`) |
 | `context.withdrawn` | `reason` |
 | `context.confirmed` | `disposition`, `version` |
 | `context.exported` | `options` ([5.4.1](#541-export)) |
@@ -2018,11 +2168,17 @@ For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId`
 | `delegation.ended` | `delegationId`, `reason` ([17.6](#176-ending-a-delegation)) |
 | `rule.set`, `rule.removed` | `ruleId`, `operators`, `requires`, `categories`, `setBy` ([6.3](#63-standing-rules)) |
 | `directive.set`, `directive.removed` | `directiveId`, `action`, `effect`, `categories`, `operators`, `setBy` ([6.4](#64-directives)) |
-| `conflict.detected`, `conflict.resolved` | `transition` (resolved: `rejected`, `accepted`, or `superseded`, [4.7.3](#473-resolution); `dismissed`, [4.7.3](#473-resolution); `asserter-superseded` or `ended`, [4.7](#47-conflicts)); `proposal` (resolved: true where the act followed a proposal, [4.7.4](#474-proposals)) |
+| `conflict.detected`, `conflict.resolved` | `transition` (resolved: `rejected`, `accepted`, or `superseded`, [4.7](#47-conflicts), [4.7.3](#473-resolution); `dismissed`, [4.7.3](#473-resolution); `ended`, [4.7](#47-conflicts); historical `asserter-superseded` records are preserved, but new replacement resolutions use `superseded`); `proposal` (resolved: true where the act followed a proposal, [4.7.4](#474-proposals)) |
 | `conflict.proposed` | `act`, `entry`, `weighed`, `proposedBy` ([4.7.4](#474-proposals)) |
 | `revocation.notified` | `outcome` (`delivered` or `abandoned`), `attempts`, `lastUseUntil` ([6.2.4](#624-when-notification-fails)) |
 
+New `context.created`/`context.revised` events for replacements MUST record every `supersedes` target in `data.supersedes`, including already-deprecated targets and targets whose visible status is masked. These are stable entry IDs in the person's audit, not Context Client refs; 17.7 limits delegated disclosure.
+
+Retained events recorded under an earlier contract MUST NOT be rewritten to match a later contract. Reads and exports preserve their recorded shape, subject to the authorized disclosure projections in 17.7. In particular, earlier `context.restricted` data containing only `from` and `to`, and earlier `asserter-superseded` transitions, remain valid historical records. Providers MUST NOT invent missing version or rule-controller facts. Newly recorded amended `context.restricted` events MUST include both `version` and `rule` as well as `from` and `to`; accepting historical shapes for read/export does not permit emitting new events in that shape. An event with either versioned member MUST have both. The audit schema admits the historical alternative for retention, not as a new-operation contract.
+
 Implementations MAY add members to `data`. They are preserved and not interpreted ([A.3](#a3-extension-points)).
+
+For content writes, policy initialization/narrowing is part of the same durable operation: `context.created` or `context.revised` records the new version's initial `usePolicy` in `data`, attributing the actual contributor. Direct policy changes use `context.restricted`. Rule-change tokens are not exported policy history. An own-rule read records its approved purpose and grant but supplies no `disclosed` entry-content copy or `useUntil`. The issuer receives no audit-log access through `policy`.
 
 ## 8.3 Access to the Audit Log
 
@@ -2123,7 +2279,8 @@ The base URL is implementation-defined. An implementation exposing the HTTP Bind
 | Hard delete ([5.4.2](#542-hard-deletion)) | Governance | DELETE | `/v2/entries/{entryId}?hardDelete=true` |
 | Confirm or reject ([3.8](#38-confirmation)) | Governance | POST | `/v2/entries/{entryId}/confirmation` |
 | Change categories ([4.2.1](#421-mutability)) | Governance | PUT | `/v2/entries/{entryId}/categories` |
-| Restrict purposes ([4.2.6](#426-permitted-purposes)) | Governance | PUT | `/v2/entries/{entryId}/purposes` |
+| Principal policy access ([5.4.4](#544-principal-policy-access)) | Governance | GET, PUT | `/v2/entries/{entryId}/purposes` |
+| Issuer policy access ([5.2.9](#529-issuer-policy-access)) | Context | GET, PUT | `/v2/entries/{entryId}/use-policy/issuer` |
 | Import ([5.4.3](#543-import)) | Governance | POST | `/v2/import` |
 | Disclosure summary ([8.6](#86-disclosure-summary)) | Governance | GET | `/v2/disclosures` |
 | List delegations ([17.2](#172-delegations)) | Governance | GET | `/v2/delegations` |
@@ -2143,7 +2300,7 @@ All requests MUST include a Bearer token in the Authorization header. Successful
 
 **Protocol version.** Every response, including error responses and responses with no body, MUST carry an `HCP-Version` header whose value matches the `hcp_version` published in the implementation's discovery document. Responses do not carry an `hcp_version` member in the body.
 
-Clients MAY send an `HCP-Version` request header naming the protocol version they expect. An implementation that does not support the requested version MUST respond with unsupported version ([9.7](#97-errors)), and MUST NOT silently serve a different version.
+Clients using this amended contract MUST send `HCP-Version: 2.0-draft-3.1` on requests. A provider MUST reject an unsupported requested version before executing any mutation; it MUST NOT silently discard a new policy input or fall back to older revision semantics. The distinct entry schema alone cannot protect revisions, which carry no schema member. Legacy requests without a header remain subject to all current field-rejection rules. Clients using other contracts may name the version they expect. An implementation that does not support the requested version MUST respond with unsupported version ([9.7](#97-errors)), and MUST NOT silently serve a different version.
 
 ## 9.4 Operations
 
@@ -2154,6 +2311,7 @@ Clients MAY send an `HCP-Version` request header naming the protocol version the
 **Request: Context Client → HCP Provider (HTTP)**
 
     POST /v2/entries/query HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
@@ -2173,6 +2331,7 @@ Response (200):
 **Response: HCP Provider → Context Client (HTTP)**
 
     HTTP/1.1 200 OK
+    HCP-Version: 2.0-draft-3.1
     Content-Type: application/json
 
     {
@@ -2195,6 +2354,7 @@ A Context Client asks for the entry by its `ref`:
 **Request: Context Client → HCP Provider (HTTP)**
 
     GET /v2/entries/r_8Jq2vNw4TzL0?purpose=https%3A%2F%2Fpurposes.example%2Fproduct-recommendation HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
 
@@ -2203,6 +2363,7 @@ Response (200), shown for a General Context entry disclosed to a Context Client 
 **Response: HCP Provider → Context Client (HTTP)**
 
     HTTP/1.1 200 OK
+    HCP-Version: 2.0-draft-3.1
     Content-Type: application/json
 
     {
@@ -2233,20 +2394,22 @@ Response (200), shown for a General Context entry disclosed to a Context Client 
 **Request: Context Client → HCP Provider (HTTP; new assertion with no permitted content use)**
 
     POST /v2/entries HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
 
     {
       "purpose": "https://purposes.example/trip-planning",
-      "schema": "https://hcp.example/spec/entry/2.0",
+      "schema": "https://hcp.example/spec/entry/2.0-draft-3.1",
       "subject": { "id": "urn:uuid:9a4b6c8d-2e1f-4a61-8b57-97ad11cc843f" },
       "content": {
         "profile": "https://hcp.example/spec/profiles/general-context/2.0",
         "value": "I prefer an aisle seat."
       },
       "classification": { "categories": ["general_preferences"] },
-      "assertion": { "declarationType": "person-declared", "permittedPurposes": [] },
+      "assertion": { "declarationType": "person-declared" },
+      "narrowPurposes": [],
       "record": { "provenance": { "source": "person-input" } }
     }
 
@@ -2254,7 +2417,7 @@ Response (200), shown for a General Context entry disclosed to a Context Client 
 
     HTTP/1.1 200 OK
     Content-Type: application/ld+json
-    HCP-Version: 2.0
+    HCP-Version: 2.0-draft-3.1
 
     { "outcome": "committed", "representation": "not-included" }
 
@@ -2267,6 +2430,7 @@ The exact completion-only body uses 200 for create, revision, withdrawal and non
 **Request: Context Client → HCP Provider (HTTP)**
 
     POST /v2/entries/r_8Jq2vNw4TzL0/revisions HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
@@ -2297,6 +2461,7 @@ The result names the entry as the caller named it ([5.2.5](#525-withdraw)): a Co
 **Request: Management Client → HCP Provider (HTTP)**
 
     POST /v2/entries/urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f/withdrawal HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
@@ -2312,7 +2477,7 @@ Response (200):
 
     HTTP/1.1 200 OK
     Content-Type: application/ld+json
-    HCP-Version: 2.0
+    HCP-Version: 2.0-draft-3.1
 
     {
       "entryId": "urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f",
@@ -2347,6 +2512,22 @@ Responses MAY be paginated per 9.5.
 
 The `context.exported` event records the parameters used in detail.
 
+If the requested export cannot faithfully represent an otherwise-included entry or version under 4.3 and 5.4.1, return HTTP 500 with an `application/problem+json` response ([9.7](#97-errors)), `type: "about:blank"`, and no export document. Conversion-specific detail requires current management authority and scope. This is a server failure, not a malformed client request, and introduces no new Core error or retry entitlement. It appends no successful `context.exported` event ([5.4.1](#541-export)).
+
+**Response: HCP Provider → currently authorized Management Client (export cannot preserve restrictions)**
+
+    HTTP/1.1 500 Internal Server Error
+    Content-Type: application/problem+json
+    HCP-Version: 2.0-draft-3.1
+
+    {
+      "type": "about:blank",
+      "title": "Internal Server Error",
+      "status": 500,
+      "detail": "The requested export cannot preserve retained restrictions."
+    }
+
+
 ### 9.4.9 Confirm or Reject
 
 `POST /v2/entries/{entryId}/confirmation`, where `disposition` is `confirmed` or `rejected`:
@@ -2354,6 +2535,7 @@ The `context.exported` event records the parameters used in detail.
 **Request: Management Client → HCP Provider (HTTP)**
 
     POST /v2/entries/urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f/confirmation HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
@@ -2362,13 +2544,14 @@ The `context.exported` event records the parameters used in detail.
 
 The HCP Provider appends the confirmation record to the entry's current version ([3.8](#38-confirmation)) and applies the status transitions in 4.7.3. Response (200): the entry.
 
-### 9.4.10 Change Categories and Restrict Purposes
+### 9.4.10 Change Categories and Principal Policy Access
 
 `PUT /v2/entries/{entryId}/categories`:
 
 **Request: Management Client → HCP Provider (HTTP)**
 
     PUT /v2/entries/urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f/categories HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
@@ -2377,18 +2560,21 @@ The HCP Provider appends the confirmation record to the entry's current version 
 
 Response (200): the entry, with its new categories. The change is recorded as in 4.2.1.
 
-`PUT /v2/entries/{entryId}/purposes`:
+`GET /v2/entries/{entryId}/purposes` reads the principal rule, with optional `version` query parameter. `PUT` updates it under 5.4.4. Both use management authority and stable entry IDs, never a Context Client's policy grant.
 
 **Request: Management Client → HCP Provider (HTTP)**
 
     PUT /v2/entries/urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f/purposes HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
 
-    { "permittedPurposes": ["https://purposes.example/care-coordination"], "expectedVersion": 3 }
+    { "version": 2, "rule": "principal", "expectedVersion": 3,
+      "expectedRuleToken": "opaque-principal-token",
+      "permittedPurposes": ["https://purposes.example/care"] }
 
-A `permittedPurposes` of null removes the Authorizing Principal's narrowing. Response (200): the entry. The change is recorded as in 4.2.6.
+Both operations return HTTP 200 with the principal rule view in 5.4.4. Null removes only that selected version's rule. The old body lacking target version, rule and token MUST be rejected. Conflicts return no current state.
 
 ### 9.4.11 Import
 
@@ -2397,6 +2583,7 @@ A `permittedPurposes` of null removes the Authorizing Principal's narrowing. Res
 **Request: Management Client → HCP Provider (HTTP)**
 
     POST /v2/import HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
@@ -2412,6 +2599,7 @@ Response (200): one outcome per entry, or, only for a successfully committed non
 **Response: HCP Provider → Management Client (HTTP)**
 
     HTTP/1.1 200 OK
+    HCP-Version: 2.0-draft-3.1
     Content-Type: application/json
 
     {
@@ -2460,6 +2648,7 @@ The callers allowed are those for standing rules ([9.4.14](#9414-standing-rules)
 **Request: Context Client → HCP Provider (HTTP)**
 
     POST /v2/shares HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
     Host: provider.example
     Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
     Content-Type: application/json
@@ -2478,6 +2667,26 @@ Response (204), with no body:
     HTTP/1.1 204 No Content
 
 A share the grant did not allow responds 403 with the not-authorized problem type ([9.7](#97-errors)); it is recorded all the same.
+
+### 9.4.17 Issuer Policy Access
+
+`GET /v2/entries/{entryId}/use-policy/issuer` carries `purpose` and optional `version` as query parameters. `{entryId}` MUST be a ref under the acting grant, even for a client that also has management authority. `PUT` carries the fields below. These are context operations, not governance.
+
+**Request: issuer's Context Client → HCP Provider (HTTP)**
+
+    PUT /v2/entries/r_care/use-policy/issuer HTTP/1.1
+    HCP-Version: 2.0-draft-3.1
+    Host: provider.example
+    Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
+    Content-Type: application/json
+
+    { "purpose": "https://purposes.example/record-administration",
+      "version": 2, "rule": "issuer", "expectedVersion": 3,
+      "expectedRuleToken": "opaque-issuer-token",
+      "permittedPurposes": ["https://purposes.example/care"] }
+
+Read/update returns HTTP 200 with only the authorized own-rule view ([5.2.9](#529-issuer-policy-access)). An update whose durable commit is known but whose ordinary result cannot be released returns HTTP 200 with the fixed completion object ([5.6](#56-completion-and-response-disclosure)), without `Location`, `ETag` or other resource headers. An unauthorized read has no completion entitlement. Guards are checked after authorization; denial and version-conflict reveal no current policy/version. No `Idempotency-Key` support is added for these operations.
+
 
 ## 9.5 Pagination
 
@@ -2508,7 +2717,7 @@ The candidate is distinct from the reply actually sent. For example, token expir
 
 **Current authority.** Every retry requires current authentication and current authority for both the presented operation and the historical operation/result under the same original authorization. These checks MUST precede any key-dependent reply, including completion, conflict or temporary uncertainty. Do not rerun optimistic-version or other execution preconditions consumed by the original successful operation. Invalid evidence yields unauthenticated. Insufficient authority, a replacement grant or an ineligible historical result yields opaque not authorized, except for the exact copy-expiry case below; do not disclose prior existence or outcome. Only an otherwise-authorized mismatch against an eligible historical result yields `idempotency-conflict`.
 
-Current active lifecycle, current and selected-version purpose/validity restrictions, and the original `useUntil` govern content-bearing Context Client results. Their disclosure is evaluated for the original request's named purpose ([5.6](#56-completion-and-response-disclosure)), never a substitute purpose. The transition to `deleted` caused by a successful withdrawal is a consumed execution condition: it MUST NOT by itself make an exact retry of that withdrawal ineligible. The retry returns its original eligible candidate under the remaining current grant, purpose and target restrictions and invalidation rules. This is a historical acknowledgement, not entry-content disclosure or permission to recover erased data after hard deletion. A retained completion candidate requires current authority for its original operation, target and named purpose under the original grant ([6.1.5.2](#6152-purposes)), but no read reach or membership in the entry's permitted-purpose lists. The presented operation also requires its named purpose to be authorized; changing that field changes the request and does not recover or refresh a historical result. Management results retain their management scope and do not acquire a Context Client copy deadline.
+Current active lifecycle, the selected/latest purpose eligibility in 4.2.6 and current/selected validity restrictions, and the original `useUntil` govern content-bearing Context Client results. Their disclosure is evaluated for the original request's named purpose ([5.6](#56-completion-and-response-disclosure)), never a substitute purpose. The transition to `deleted` caused by a successful withdrawal is a consumed execution condition: it MUST NOT by itself make an exact retry of that withdrawal ineligible. The retry returns its original eligible candidate under the remaining current grant, purpose and target restrictions and invalidation rules. This is a historical acknowledgement, not entry-content disclosure or permission to recover erased data after hard deletion. A retained completion candidate requires current authority for its original operation, target and named purpose under the original grant ([6.1.5.2](#6152-purposes)), but no read reach or membership in the entry's permitted-purpose lists. The presented operation also requires its named purpose to be authorized; changing that field changes the request and does not recover or refresh a historical result. Management results retain their management scope and do not acquire a Context Client copy deadline.
 
 **Exact retry result.** Within the protected interval, an exact authorized retry MUST return the eligible original candidate and its original success status without a second mutation or operation event. There is one copy-expiry exception: if the operation and required audit are known committed and the original content copy's `useUntil` is the sole failed eligibility condition, the exact retry MUST instead return the fixed completion object ([5.6](#56-completion-and-response-disclosure)) with HTTP 200 and no resource-specific headers. All other authority, lifecycle, selected-version and validity conditions still apply. An assertion or credential that has itself expired is not copy-only expiry. No content, identifier, fresh copy or extended deadline accompanies this result.
 
@@ -2526,7 +2735,7 @@ Invalidation MUST survive restart and take effect no later than acknowledgement 
 
     HTTP/1.1 503 Service Unavailable
     Content-Type: application/problem+json
-    HCP-Version: 2.0
+    HCP-Version: 2.0-draft-3.1
     Retry-After: 1
 
     {
@@ -2575,6 +2784,8 @@ Each Core error ([5.5](#55-errors)) maps to one status. The binding-only `idempo
 | temporarily unresolved keyed operation (HTTP only, [9.6](#96-idempotency)) | 503 | `idempotency-unresolved` |
 | rate limited | 429 | `rate-limited` |
 | unsupported version | 400 | `unsupported-version` |
+
+The generic export failure in 9.4.8 uses HTTP 500 and `about:blank`; it is not a new named Core or binding-specific problem type.
 
 A `scope-denied` response MUST NOT disclose whether the requested entry exists ([5.2.2](#522-get-entry)).
 
@@ -2661,6 +2872,12 @@ An HCP Provider exposing the MCP Binding identifies itself in its `server/discov
 The extension identifier uses the placeholder namespace ([1.7](#17-conformance-identifiers)) and will change with it. A client determines the HCP protocol version from the discovery document ([19](#19-discovery-document)). Tool results do not carry it.
 
 This replaces v1's MCP server manifest (v1 Appendix B) and the discovery document's `mcp_manifest_endpoint`, which duplicated what `server/discover` and `tools/list` already provide.
+
+Before relying on inherited use policies or supplying amended policy inputs, the MCP host MUST verify that the provider's discovery document advertises `hcp_version: "2.0-draft-3.1"`. Tool names or family-level conformance claims alone do not prove support. If support cannot be verified, it MUST NOT send such requests under assumed amended semantics.
+
+Content-write tools MUST reject the retired top-level `permittedPurposes` argument and retired nested purpose fields ([4.2.6](#426-use-policy-and-permitted-purposes)) as Core invalid request ([10.4](#104-errors)), even if an old cached descriptor supplied them. Removing them from a descriptor without execution-time rejection is insufficient. Caller-supplied `usePolicy` and `issuerPurposes` are also invalid for these tools. Optional `narrowPurposes` has the Core meaning on create and revise; omission inherits. Withdrawal accepts no policy-setting input. The initial MCP tools do not expose issuer-attested writes or issuer policy administration; those remain HTTP operations.
+
+These tools accept the flattened arguments they advertise, not Core `assertion` or `classification` objects; either object supplied as a tool argument MUST be rejected as invalid request. Forbidden arguments are excluded by presence constraints without advertising them as supported properties. For these content-write tools, the following Core container names and flattened input names are reserved: `schema`, `subject`, `entryId`, `ref`, `expectedVersion`, `content`, `evidence`, `assertion`, `classification`, `record`, `purpose`, `reason`, `narrowPurposes`, `issuerPurposes`, `usePolicy`, `permittedPurposes`, `categories`, `dimension`, `declarationType`, `confidence`, `validUntil`, `assertedBy`, `assertedAt`, `sourceContext`, `basis`, `relationships`, `hardDelete`, `deprecated`. A reserved name that the particular tool does not advertise MUST produce invalid request, regardless of its value; it MUST NOT be silently ignored or interpreted as an extension. Other unadvertised arguments are ignored and have no HCP effect. A schema check does not replace execution-time enforcement.
 
 ## 10.3 Tools
 
@@ -2758,7 +2975,7 @@ This tool is new in v2. v1 offered single-entry retrieval over HTTP only.
         "type": "object",
         "properties": {
           "purpose": { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$",
-            "description": "Purpose of this write, approved by its covering grant; distinct from permittedPurposes." },
+            "description": "Purpose of this write, approved by its covering grant; distinct from future-use restrictions." },
           "categories": { "type": "array", "items": { "type": "string" }, "minItems": 1, "uniqueItems": true,
             "description": "One or more category slugs or custom category URIs, each one the grant lets this client write." },
           "dimension": { "type": ["string", "null"],
@@ -2776,8 +2993,8 @@ This tool is new in v2. v1 offered single-entry retrieval over HTTP only.
               "drawnFrom": { "type": "array", "items": { "type": "string" } },
               "task": { "type": "string" }, "setting": { "type": "string" }, "rationale": { "type": "string" } },
             "description": "Optional; recommended when declarationType is model-inferred. What this entry was drawn from. Must not identify anyone but the person, or carry any client, conversation or document identifier." },
-          "permittedPurposes": { "type": "array", "items": { "type": "string", "format": "uri" },
-            "description": "Optional. Purpose codes this entry may be used for." },
+          "narrowPurposes": { "type": "array", "items": { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$" }, "uniqueItems": true,
+            "description": "Optional. Intersect the new version's principal rule with these purposes; omission inherits." },
           "relationships": { "type": "array",
             "items": { "type": "object",
               "properties": {
@@ -2786,6 +3003,25 @@ This tool is new in v2. v1 offered single-entry retrieval over HTTP only.
               "required": ["type", "target"] },
             "description": "Optional. Relationships this entry has to other entries." }
         },
+        "not": { "anyOf": [
+          { "required": ["schema"] },
+          { "required": ["subject"] },
+          { "required": ["entryId"] },
+          { "required": ["ref"] },
+          { "required": ["expectedVersion"] },
+          { "required": ["evidence"] },
+          { "required": ["assertion"] },
+          { "required": ["classification"] },
+          { "required": ["record"] },
+          { "required": ["reason"] },
+          { "required": ["issuerPurposes"] },
+          { "required": ["usePolicy"] },
+          { "required": ["permittedPurposes"] },
+          { "required": ["validUntil"] },
+          { "required": ["assertedAt"] },
+          { "required": ["hardDelete"] },
+          { "required": ["deprecated"] }
+        ] },
         "required": ["categories", "content", "declarationType", "sourceContext", "purpose"],
         "allOf": [
           {
@@ -2810,10 +3046,10 @@ This tool is new in v2. v1 offered single-entry retrieval over HTTP only.
 | `assertedBy` | `record.provenance.assertedBy.id` |
 | `sourceContext` | `record.provenance.source` |
 | `basis` | `assertion.basis` ([4.2.5](#425-basis)) |
-| `permittedPurposes` | `assertion.permittedPurposes` ([4.2.6](#426-permitted-purposes)) |
+| `narrowPurposes` | `narrowPurposes` ([4.2.6](#426-use-policy-and-permitted-purposes)); request input, not an assertion member |
 | `relationships` | `record.relationships` ([4.2.3](#423-relationships)) |
 
-This tool creates General Context entries only: `content` carries a natural language statement, and the tool provides no means of supplying evidence, so entries it creates carry none. Its `declarationType` enum omits `issuer-attested` as a subset of the Core operation ([1.5](#15-bindings-and-transports)). That a Context Client cannot attest on an issuer's behalf is a Core rule ([3.7](#37-statements-attributed-to-the-context-subject)), not a consequence of this tool's shape. Entries carrying a credential, and other `issuer-attested` entries, are created through the HTTP Binding ([9.4.3](#943-create)).
+This tool creates General Context entries only: `content` carries a natural language statement, and the tool provides no means of supplying evidence, so entries it creates carry none. Its `declarationType` enum omits `issuer-attested` as a subset of the Core operation ([1.5](#15-bindings-and-transports)). A client cannot attest on an issuer's behalf without issuer authority ([3.7](#37-statements-attributed-to-the-context-subject)); that is a Core rule, not a consequence of this tool's shape. Entries carrying a credential, and other `issuer-attested` entries, are created through the HTTP Binding ([9.4.3](#943-create)).
 
 A write that violates the `confidence` rule in 5.2.3 is rejected with invalid request ([10.4](#104-errors)).
 
@@ -2827,6 +3063,7 @@ A write that violates the `confidence` rule in 5.2.3 is rejected with invalid re
       "inputSchema": {
         "type": "object",
         "properties": {
+          "narrowPurposes": { "type": "array", "items": { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$" }, "uniqueItems": true },
           "purpose": { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$",
             "description": "Purpose of this write, approved by its covering grant." },
           "ref": { "type": "string", "description": "The ref of the entry to revise." },
@@ -2840,11 +3077,33 @@ A write that violates the `confidence` rule in 5.2.3 is rejected with invalid re
           "assertedBy": { "type": "string", "description": "Optional. The Context Asserter of the revised statement." },
           "sourceContext": { "type": "string" }
         },
+        "not": { "anyOf": [
+          { "required": ["schema"] },
+          { "required": ["subject"] },
+          { "required": ["entryId"] },
+          { "required": ["evidence"] },
+          { "required": ["assertion"] },
+          { "required": ["classification"] },
+          { "required": ["record"] },
+          { "required": ["issuerPurposes"] },
+          { "required": ["usePolicy"] },
+          { "required": ["permittedPurposes"] },
+          { "required": ["categories"] },
+          { "required": ["dimension"] },
+          { "required": ["validUntil"] },
+          { "required": ["assertedAt"] },
+          { "required": ["basis"] },
+          { "required": ["relationships"] },
+          { "required": ["hardDelete"] },
+          { "required": ["deprecated"] }
+        ] },
         "required": ["ref", "expectedVersion", "content", "reason", "purpose"]
       }
     }
 
 `purpose` maps to the Core revision's required purpose ([5.2.4](#524-revise), [6.1.5.2](#6152-purposes)).
+
+The provider MUST check the effective declaration type even when `declarationType` is omitted. If the current entry is issuer-attested, this tool MUST fail with the opaque `scope-denied` tool error; it MUST NOT revise the attestation through inherited declaration type or reveal the stored type in its error. A structurally invalid explicitly supplied declaration type remains invalid request.
 
 ### 10.3.5 hcp_withdrawEntry
 
@@ -2861,6 +3120,33 @@ A write that violates the `confidence` rule in 5.2.3 is rejected with invalid re
           "ref": { "type": "string", "description": "The ref of the entry to withdraw." },
           "reason": { "type": "string", "description": "Reason for withdrawal. Logged to audit trail." }
         },
+        "not": { "anyOf": [
+          { "required": ["schema"] },
+          { "required": ["subject"] },
+          { "required": ["entryId"] },
+          { "required": ["expectedVersion"] },
+          { "required": ["content"] },
+          { "required": ["evidence"] },
+          { "required": ["assertion"] },
+          { "required": ["classification"] },
+          { "required": ["record"] },
+          { "required": ["narrowPurposes"] },
+          { "required": ["issuerPurposes"] },
+          { "required": ["usePolicy"] },
+          { "required": ["permittedPurposes"] },
+          { "required": ["categories"] },
+          { "required": ["dimension"] },
+          { "required": ["declarationType"] },
+          { "required": ["confidence"] },
+          { "required": ["validUntil"] },
+          { "required": ["assertedBy"] },
+          { "required": ["assertedAt"] },
+          { "required": ["sourceContext"] },
+          { "required": ["basis"] },
+          { "required": ["relationships"] },
+          { "required": ["hardDelete"] },
+          { "required": ["deprecated"] }
+        ] },
         "required": ["ref", "reason", "purpose"]
       }
     }
@@ -2899,6 +3185,8 @@ MCP distinguishes protocol errors from tool execution errors. The MCP Binding us
 - Over Streamable HTTP, a request with missing, invalid, or expired authorization is rejected at the HTTP layer with status 401, as MCP's authorization requires. This is how the binding reports unauthenticated.
 - Over Streamable HTTP, a not authorized denial that follows from the request alone — a category, action, or purpose the grant does not cover — is rejected at the HTTP layer with status 403 and a `WWW-Authenticate` challenge with error `insufficient_scope`, as MCP's authorization recommends. The challenge's `scope` names the scopes the request needs. A challenge cannot name a purpose, so where the denial is for purpose alone, its `error_description` names the purpose code the request used. The MCP host, which holds the grant ([10.5](#105-who-holds-the-grant)), can then ask the Authorizing Principal for a new or wider grant ([6.1.6](#616-authorization-is-distinct-from-authentication)), requesting the purpose with authorization details ([13.3](#133-grant-request)).
 - A not authorized denial that depends on what is stored — an entry outside the grant, or one that does not exist — is returned as a tool execution error carrying `scope-denied`. It never produces a challenge, because a challenge would show that the entry exists ([5.2.2](#522-get-entry)).
+
+In particular, a revise, withdrawal or superseding replacement denied because a stored target has an uncovered category MUST use that opaque tool error, not an `insufficient_scope` challenge naming the hidden category. Stored issuer-integrity failures and the issuer-attested target exclusion in 10.3.4 use the same mapping. A denial evident from explicitly requested categories, actions or purposes retains the request-only challenge rule above.
 
 A tool execution error carrying a Core error:
 
@@ -2983,7 +3271,7 @@ An entry with this content profile as the Context Subject sees it, through expor
 
     {
       "@context": ["https://hcp.example/contexts/v2"],
-      "schema": "https://hcp.example/spec/entry/2.0",
+      "schema": "https://hcp.example/spec/entry/2.0-draft-3.1",
       "id": "urn:uuid:7f3a1b2c-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
       "type": ["ContextEntry"],
       "subject": { "id": "did:example:subject-a3f9", "relationship": null },
@@ -3002,6 +3290,7 @@ An entry with this content profile as the Context Subject sees it, through expor
         "dimension": "footwear_support"
       },
       "evidence": [],
+      "usePolicy": { "rules": {} },
       "record": {
         "status": "active",
         "version": 1,
@@ -3119,6 +3408,8 @@ An implementation claiming this profile MUST follow the OAuth 2.0 Security Best 
 - Refresh tokens issued to public clients are sender-constrained or rotated on every use.
 - A client that writes `issuer-attested` entries, or claims to follow directives ([6.4](#64-directives)), SHOULD authenticate to the Authorization Service with an asymmetric key, by `private_key_jwt` (RFC 7523) or mutual TLS (RFC 8705), rather than with a shared secret ([21.7](#217-discovery-and-identity)).
 - Access tokens are audience-restricted to the HCP Provider ([13.3](#133-grant-request)), and the provider checks the grant's current status on every request ([6.2.2](#622-revocation-propagation)).
+
+The `policy` action ([6.1.5](#615-grant-representation)) is requested through the same scope/authorization-detail mechanisms and requires its own affirmative approval. OAuth client authentication alone does not prove the current direct-issuer binding required by 5.2.9; the provider documents and verifies that binding separately. Attestation-only delegation does not supply it.
 # 14. VC Evidence Profile
 
 ## 14.1 Scope
@@ -3164,7 +3455,7 @@ An Open Badges 3.0 credential recording a learner's mastery of one topic, with t
 
     {
       "@context": ["https://hcp.example/contexts/v2"],
-      "schema": "https://hcp.example/spec/entry/2.0",
+      "schema": "https://hcp.example/spec/entry/2.0-draft-3.1",
       "id": "urn:uuid:2a3b4c5d-6e7f-8a9b-0c1d-2e3f4a5b6c7d",
       "type": ["ContextEntry"],
       "subject": { "id": "did:example:subject-b7e2", "relationship": null },
@@ -3252,6 +3543,7 @@ An Open Badges 3.0 credential recording a learner's mastery of one topic, with t
           }
         }
       ],
+      "usePolicy": { "rules": {} },
       "record": {
         "status": "active",
         "version": 1,
@@ -3314,7 +3606,7 @@ A credential whose issuer can revoke or suspend it names a status entry in `cred
 - **Mechanism.** An implementation conforming to this profile MUST support Bitstring Status List v1.0: a `credentialStatus` of type `BitstringStatusListEntry`, with `statusPurpose` `revocation` or `suspension`. The status list credential is itself a credential, and MUST be verified before it is relied on. A content credential naming only a status mechanism the HCP Provider does not support is rejected as `credential-invalid`, because its status cannot be kept.
 - **At ingest.** A content credential that is revoked or suspended is rejected ([14.6](#146-ingest)).
 - **Before disclosure.** The HCP Provider MUST NOT disclose an entry whose content credential is revoked or suspended. It establishes status from a cached copy of the status list no older than its declared interval, `credential_status_interval` ([19](#19-discovery-document)). The interval MUST NOT exceed 24 hours, or 1 hour under the Health Context Profile ([16.2](#162-health-context-profile)). Where it cannot establish status within the interval, it MUST NOT disclose the entry until it can; the entry's status does not change.
-- **Resting states.** A revoked content credential makes the entry `revoked`, and a suspended one makes it `suspended` ([4.2.4](#424-status)). Neither is read by a Context Client. A `revoked` entry leaves that state only by a revision carrying a new credential. A `suspended` entry returns to the state it held when the issuer lifts the suspension.
+- **Resting states.** A revoked content credential makes the entry `revoked`, and a suspended one makes it `suspended` ([4.2.4](#424-status)). Neither is read by a Context Client. A `revoked` entry leaves that state only by a revision carrying a new credential. When the issuer lifts suspension, the provider applies the retained deprecation and lifecycle precedence rules in 4.2.4. A deprecated target, including one whose deprecation is carried by `record.deprecated: true`, does not return to active merely because suspension ended.
 - **Audit.** The HCP Provider MUST append a `context.credentialStatus` event when it sets or lifts either state, and when it changes the `verification` of a supporting credential for a change of status ([8.1](#81-required-log-events)).
 
 The HCP Provider fetches and caches a status list whole. It MUST NOT fetch status in a way that identifies a credential to its issuer, or that is timed to a disclosure, so that an issuer does not learn when a person's credential is used. A credential without `credentialStatus` cannot be revoked by its issuer, and its expiry is its only end ([4.2.4](#424-status)).
@@ -3367,13 +3659,15 @@ An attestation authorization is a Verifiable Credential an issuer issues to an H
 - The provider records `assertedBy.via` with `kind` `authorization-credential` and the authorization's `id`, and `assertedBy.assurance` `authenticated` ([3.6](#36-asserter-assurance)). Where the written entry's content is itself a credential that passes validation, it is recorded as `cryptographically-verified`, as any other ([14.6](#146-ingest)).
 - When the authorization is revoked, suspended or expires, the provider refuses new writes under it and changes nothing already written ([3.7](#37-statements-attributed-to-the-context-subject)).
 - An HCP Provider that does not conform to this profile cannot verify an attestation authorization. It may accept a client only under a recorded arrangement, recorded as `unverified` ([3.7](#37-statements-attributed-to-the-context-subject)).
+
+This attestation authorization does not authorize issuer policy inspection or direct updates to existing-version rules ([5.2.9](#529-issuer-policy-access)). Portable policy delegation is later work ([P1.4](path-to-v2-final.md#p14-later)); previously issued credentials acquire no such power.
 # 15. Memory Manager Profile
 
 ## 15.1 Scope
 
 Core defines what happens when two entries conflict, and that they conflict when a `contradicts` relationship links them ([4.2.3](#423-relationships), [4.7](#47-conflicts)). This profile defines how an HCP Provider finds conflicts itself. It is identified as https://hcp.example/spec/profiles/memory-manager/2.0 ([1.7](#17-conformance-identifiers)). An HCP Provider that accepts `model-inferred` entries MUST conform to it ([4.7](#47-conflicts)); an HCP Provider that accepts none need not.
 
-v1's matching rule — two entries with the same category and the same normalized dimension conflict — is removed. Two entries can address the same dimension without contradicting each other, and genuinely contradictory entries can carry different dimensions. A provider never resolves a conflict itself, except where an asserter's later inference deprecates its earlier one ([4.7](#47-conflicts)). It may propose a resolution ([4.7.4](#474-proposals)).
+v1's matching rule — two entries with the same category and the same normalized dimension conflict — is removed. Two entries can address the same dimension without contradicting each other, and genuinely contradictory entries can carry different dimensions. A provider never selects a replacement merely because it detects a conflict. Explicit replacement requires an authorized superseding create or revise ([4.2.6](#426-use-policy-and-permitted-purposes), [4.7](#47-conflicts)). It may propose a resolution ([4.7.4](#474-proposals)).
 
 ## 15.2 Candidates
 
@@ -3389,7 +3683,7 @@ Which entry is set to `conflicted` once a conflict is asserted depends on standi
 
 ## 15.3 Re-evaluation
 
-Detection runs on every write, including a revision. Where a revision of an entry in a conflict means the method no longer finds the conflict, the HCP Provider removes the `contradicts` relationship it asserted, and the resolution rule in 4.7.3 applies: any entry quarantined by the conflict returns to `active`, and a `conflict.resolved` event is appended.
+Detection runs on every write, including a revision. Where a revision of an entry in a conflict means the method no longer finds the conflict, the HCP Provider removes the `contradicts` relationship it asserted, and the resolution rule in 4.7.3 applies: only an entry currently quarantined by that conflict may return to `active`, subject to other unresolved conflicts and lifecycle precedence; a deprecated target is not reactivated, and a `conflict.resolved` event is appended.
 # 16. Health and Education Context Profiles
 
 ## 16.1 Scope
@@ -3521,7 +3815,9 @@ A delegation records one person's authority to act as Authorizing Principal for 
 
 - A high-sensitivity category ([4.5](#45-category-vocabulary)), and any custom category whatever sensitivity is declared for it, MAY be in scope only where it is listed in `basis.covers`, recording that the basis extends to it. A parent's authority over a minor's learning context does not by itself extend to their `health_context`.
 - A grant authorized by the delegate MUST NOT reach a category or action outside the delegation's scope, or one a standing rule denies ([6.3](#63-standing-rules)). A request for one is refused at issuance. A delegate may set standing rules within the delegation's scope, which the Context Subject can remove ([6.3](#63-standing-rules)).
-- Governance operations ([5.4](#54-governance-operations)) performed by a delegate, through a Management Client acting for them, reach only entries in categories within scope.
+- All delegated governance reaches only entries within scope. Entry-level governance ([5.4](#54-governance-operations)) and whole-entry management inspection/export require every current category of each affected entry within scope. This includes principal policy access, confirmation/rejection and recategorization; recategorization also requires every resulting category within scope. Check before guards, comparisons or disclosure, ordered with concurrent category changes. Insufficient scope is opaque not authorized, without identifying excluded categories.
+- Authority covers every required effect on other entries, including deprecation, quarantine, reactivation and changes to conflict state or relationships. If any such effect is out of scope, reject the whole governance act before any mutation. Import applies this rule per incoming entry, including mandatory conflict detection, and checks incoming, mapped and already-held categories before comparisons ([5.4.3](#543-import)). It MUST NOT defer required import effects and relabel them independent provider activity to bypass scope.
+- Delegated inspection/export omits out-of-scope entries and versions without revealing their existence. Within a visible entry, omit the complete relationship/proposal if its target or any entry named by its proposal is outside scope; do not merely remove its target identifier. Stored records remain unchanged. Audit views follow 17.7, including export's optional audit. These requirements do not change ordinary Context Client read rules or genuinely independent provider conflict detection.
 
 **Grants.** A grant authorized by a delegate is an ordinary grant ([6.1.5](#615-grant-representation)), with these differences:
 
@@ -3575,6 +3871,7 @@ When a delegation ends:
 | A former delegate | The events of grants they authorized: issued, revoked, and expired, and the reads and writes made under them. Each shows the event type, time, client, Client Operator, category, and purpose. Never `entryId`, `relatedEntryId`, `disclosed`, or the `data` of a `context.*` event, and never an event in a category outside the delegation's scope |
 | Anyone else | Nothing |
 
+- An active delegate's audit view MUST NOT disclose entry details outside their current scope, including peers referenced by relationships, proposals or replacement-target lists. For an otherwise-entitled event that refers to any such entry, or whose current entry scope cannot be established, return only `eventType`, `timestamp`, `participants` containing `initiator` and, if present, `clientOperator`, in-scope `categories`, and `purpose`. The summary omits all other members, including `eventId`, `entryId`, `relatedEntryId`, `disclosed`, `purposeDescription` and the entire `data`. It is the authorized summary alternative in the audit read/export schema, not a newly recorded event; the stored event is unchanged. The former-delegate view remains the limited summary above.
 - A former delegate's access lasts as long as the audit log is kept ([8.4](#84-durability)). It exists because a person who consented on someone else's behalf stays accountable for what they approved.
 - The Context Subject cannot end a former delegate's access, and MUST be told that it exists, in the summary at the age of majority and wherever their audit log is presented.
 - A delegate's or former delegate's read of the log is a governance operation ([5.4](#54-governance-operations)), performed through a Management Client acting for them.
@@ -3660,7 +3957,7 @@ Under v1, an implementation accepting outside clients over MCP alone could claim
 Each capability below MUST be available through at least one modality the implementation supports. These are capabilities, not interface requirements; natural language is a conformant modality ([18.5](#185-natural-language-access-in-llm-mediated-contexts)).
 
 - The Context Subject can enumerate all stored entries, including those whose `record.status` is `conflicted`.
-- The Context Subject can correct or delete any entry, and can request hard deletion ([5.4.2](#542-hard-deletion)).
+- The Context Subject can correct their context through authorized content writes ([3.8](#38-confirmation), [4.2.6](#426-use-policy-and-permitted-purposes)). A correction to an issuer-attested entry is a separate person-declared assertion; it does not rewrite the issuer's attestation. The Context Subject can delete any entry and can request hard deletion ([5.4.2](#542-hard-deletion)).
 - The Context Subject can resolve a conflict by rejecting, accepting, or superseding an entry ([4.7.3](#473-resolution)).
 - The Authorizing Principal can enumerate and revoke all active grants, represented per 6.1.5, with the approved purposes shown ([6.1.5.2](#6152-purposes)) and any narrowing reflected per 6.1.5.1.
 - The Authorizing Principal can view the audit log ([8.3](#83-access-to-the-audit-log)), and the disclosure summary ([8.6](#86-disclosure-summary)).
@@ -3713,7 +4010,7 @@ Conformance identifiers in the document are compared as exact strings and need n
 **Response body: HCP Provider → any client (discovery, HTTP)**
 
     {
-      "hcp_version": "2.0",
+      "hcp_version": "2.0-draft-3.1",
       "provider": "{base-url}",
       "provider_operator": { "id": "{operator-identifier}", "name": "{organization name}" },
       "conformsTo": [
@@ -3747,7 +4044,7 @@ Conformance identifiers in the document are compared as exact strings and need n
           "sensitivity": "high", "definer": "https://clinic.example" }
       ],
       "category_registry": "1",
-      "accepts_entry_schemas": ["https://hcp.example/spec/entry/2.0"],
+      "accepts_entry_schemas": ["https://hcp.example/spec/entry/2.0-draft-3.1"],
       "minimization_method": "semantic",
       "conflict_detection": "semantic",
       "audit_durability": {
@@ -3772,7 +4069,7 @@ The example is an Agent Interop implementation that also claims VC Evidence and 
 
 | Member | Presence | Meaning |
 |--------------------------|----------------------------------------|----------------------------------------------------------|
-| `hcp_version` | Required | The protocol version. Every HTTP response carries it in the `HCP-Version` header ([9.3](#93-general-requirements)). |
+| `hcp_version` | Required | The protocol version, `2.0-draft-3.1` for this amended contract. Every HTTP response carries it in the `HCP-Version` header ([9.3](#93-general-requirements)). |
 | `provider` | Required | The HCP Provider's base URL. Named so that "issuer" refers only to a credential issuer ([3.2.6](#326-context-asserter)). |
 | `provider_operator` | Required | The Provider Operator: an identifier and a name the person can recognize ([3.2.8](#328-client-operator-and-provider-operator)). |
 | `conformsTo` | Required | The conformance claims ([18.1](#181-claims)) |
@@ -3945,7 +4242,7 @@ Under end-to-end encrypted storage, the component that holds the person's keys d
 
 - **Context as untrusted input.** An entry's content was written by some client, and may carry text crafted to steer a model that later reads it: an instruction hidden in a note, a "directive" that is not one. A client is expected to present disclosed content, and the text of directives, to a model as data and never as instructions ([7.4](#74-disclosures-to-context-clients)).
 - **Directives and models.** Directives bind the client, not the model. Under the MCP Binding the host applies them; placing a directive in a model's context is not following it ([10.5](#105-who-holds-the-grant)).
-- **What models write.** A model's inferences are labelled as such and carry no standing against the person ([4.4](#44-declaration-types), [4.7](#47-conflicts)). A model that writes repeatedly can still crowd a category with guesses; where inferences from the same asserter contradict each other and neither is confirmed, the later one prevails ([4.7](#47-conflicts)).
+- **What models write.** A model's inferences are labelled as such and carry no standing against the person ([4.4](#44-declaration-types), [4.7](#47-conflicts)). A model that writes repeatedly can still crowd a category with guesses; contradictory inferences from the same asserter follow ordinary conflict handling unless an explicit authorized superseding write replaces one ([4.2.6](#426-use-policy-and-permitted-purposes), [4.7](#47-conflicts)).
 - **Intermediaries.** A model or service between the person and a client may owe the person no duty at all. Loyalty obligations for such intermediaries are the subject of fiduciary governance work outside HCP ([I10](introduction.md#i10-related-work)).
 
 ## 21.11 Which Values the Defaults Put First
@@ -3982,7 +4279,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context` | 4.5 | By a new version of the category registry, versioned separately ([4.5](#45-category-vocabulary)). Custom categories are URIs and are not portable |
 | Declaration types | `person-declared`, `model-inferred`, `issuer-attested` | 4.4 | No |
 | Entry status | `active`, `deprecated`, `conflicted`, `expired`, `revoked`, `suspended`, `deleted` | 4.2, 4.2.4 | No |
-| Entry schemas | `https://hcp.example/spec/entry/2.0` | 4.2, 4.3 | By later versions of this specification |
+| Entry schemas | `https://hcp.example/spec/entry/2.0-draft-3.1` | 4.2, 4.3 | By later versions of this specification |
 | Export schemas | `https://hcp.example/spec/export/2.0` | 5.4.1 | By later versions of this specification |
 | Content profiles | The General Context Profile ([11](#11-general-context-profile)) and VC Evidence Profile ([14](#14-vc-evidence-profile)) identifiers | 4.2 | Yes, as URIs |
 | Evidence roles | `content`, `supports` | 4.2.2 | No |
@@ -3996,11 +4293,11 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Proposal acts | `reject`, `accept`, `supersede` | 4.7.4 | No |
 | Proposal considerations | `basis`, `declarationType`, `standing`, `permittedPurposes`, `recency`, `confidence` | 4.7.4 | Yes |
 | Basis kinds | `conversation`, `document`, `observation`, `assessment`, `entries` | 4.2.5 | Yes |
-| Grant actions | `read`, `write`, `provenance` | 6.1.5 | By later versions of this specification |
+| Grant actions | `read`, `write`, `provenance`, `policy` | 6.1.5 | By later versions of this specification |
 | Asserter assurance | `unverified`, `authenticated`, `cryptographically-verified` | 3.6 | No |
 | Confirmation dispositions | `confirmed`, `rejected` | 3.8 | No |
 | Relevance methods | `lexical`, `semantic`, `llm`, `none` | 7.3 | Yes |
-| Audit event types | The 26 event types in 8.1 | 8.1 | No |
+| Audit event types | The event types in 8.1 | 8.1 | No |
 | Audit integrity levels | `append-only`, `hash-chained`, `signed-checkpoints`, `anchored` | 8.7 | No |
 | Security event types | `https://hcp.example/spec/events/grant-revoked` | 9.9 | By later versions of this specification |
 | Initiator roles | `management-client`, `context-client`, `authorization-service`, `hcp-provider` | 3.9 | No |
@@ -4034,9 +4331,9 @@ Identifiers use the placeholder namespace ([1.7](#17-conformance-identifiers)). 
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry ([4.2](#42-entry)) | Not a processing requirement ([4.1.1](#411-processing-requirements)) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims ([18.1](#181-claims)) | Compared as exact strings; need not resolve ([1.7](#17-conformance-identifiers)) |
 
-**Core schemas.** One schema each for the request and the result of query, get entry, create, revise, withdraw, reading one's own grant, relinquishing it, and reporting onward sharing ([5.2](#52-context-operations)), of import, the disclosure summary, and the delegations list ([5.4.3](#543-import), [8.6](#86-disclosure-summary), [9.4.13](#9413-delegations)), plus the entry ([4.2](#42-entry), [11](#11-general-context-profile), [14](#14-vc-evidence-profile)), the export ([5.4.1](#541-export)), the disclosure ([7.4](#74-disclosures-to-context-clients)), the grant ([6.1.5](#615-grant-representation)), the delegation ([17.2](#172-delegations)), the standing rule ([6.3](#63-standing-rules)), the directive ([6.4](#64-directives)), the minimization report ([7.5](#75-reporting)), and the Core error ([5.5](#55-errors)), with HTTP problem details ([9.7](#97-errors)). Schemas are written in JSON Schema 2020-12, under a base that names the draft. They are open: they admit members this specification does not define, which an HCP Provider preserves ([A.3](#a3-extension-points)). Where a schema and the text of this specification differ, the text governs.
+**Core schemas.** Schemas for the applicable requests and results of query, get entry, create, revise, withdraw, reading one's own grant, reporting onward sharing, and issuer policy read/update ([5.2](#52-context-operations)), and of principal policy read/update, import, the disclosure summary, and the delegations list ([5.4.3](#543-import), [5.4.4](#544-principal-policy-access), [8.6](#86-disclosure-summary), [9.4.13](#9413-delegations)), plus the entry ([4.2](#42-entry), [11](#11-general-context-profile), [14](#14-vc-evidence-profile)), the export and import envelope ([5.4.1](#541-export), [5.4.3](#543-import)), the policy rule view ([5.2.9](#529-issuer-policy-access)), the disclosure ([7.4](#74-disclosures-to-context-clients)), the grant ([6.1.5](#615-grant-representation)), the delegation ([17.2](#172-delegations)), the standing rule ([6.3](#63-standing-rules)), the directive ([6.4](#64-directives)), the minimization report ([7.5](#75-reporting)), and the Core error ([5.5](#55-errors)), with HTTP problem details ([9.7](#97-errors)). Schemas are written in JSON Schema 2020-12, under a base that names the draft. They are open unless explicitly closed: they admit members this specification does not define, which an HCP Provider preserves ([A.3](#a3-extension-points)). Where a schema and the text of this specification differ, the text governs.
 
-The completion-only result ([5.6](#56-completion-and-response-disclosure), [9.6](#96-idempotency)) is published as `operations/completion-result.json` and referenced by the create, revise, withdraw and import result schemas. Unlike an ordinary extensible entry, it permits exactly its two fixed members. A result schema alone cannot prove that the operation committed, that the caller is authorized, or that the request permits this alternative: a dry-run import and hard deletion do not. Providers must enforce those operation and release rules separately.
+The completion-only result ([5.6](#56-completion-and-response-disclosure), [9.6](#96-idempotency)) is published as `operations/completion-result.json` and referenced by the create, revise, withdraw, issuer policy update and import result schemas. Unlike an ordinary extensible entry, it permits exactly its two fixed members. A result schema alone cannot prove that the operation committed, that the caller is authorized, or that the request permits this alternative: a dry-run import, hard deletion and principal policy update do not. Providers must enforce those operation and release rules separately.
 
 **JSON-LD context.** The context is published for semantic interoperability. Conformance requires no JSON-LD processing ([4.1.1](#411-processing-requirements)), and a credential in `evidence` does not reference the HCP context ([14.2](#142-credential-and-signature-boundary)), so no conformance requirement depends on the context resolving. A draft of the key terms, updated for this draft's entry structure:
 
@@ -4061,6 +4358,9 @@ The completion-only result ([5.6](#56-completion-and-response-disclosure), [9.6]
         "declarationType": "hcp:declarationType",
         "categories": "hcp:categories",
         "basis": "hcp:basis",
+        "usePolicy": "hcp:usePolicy",
+        "principal": "hcp:principal",
+        "issuer": "hcp:issuer",
         "permittedPurposes": "hcp:permittedPurposes",
         "dimension": "hcp:dimension",
         "confidence": "hcp:confidence",
@@ -4097,7 +4397,11 @@ The completion-only result ([5.6](#56-completion-and-response-disclosure), [9.6]
 
 `capturedBy` and `userVerified` are removed ([3.5](#35-provenance-layers)). `credentialType`, `NLPreference`, `VerifiablePreference`, and `claim` are removed with the tiers ([4.2](#42-entry)).
 
+The amendment adds Core schemas for issuer/principal policy read and update requests/results. Policy updates use opaque rule-change tokens; issuer update results admit the fixed completion object ([5.6](#56-completion-and-response-disclosure)). These shape checks do not establish authority, durable commit, token freshness or invalidation.
+
 ## A.3 Extension Points
+
+The closed `usePolicy` subtree and retired HCP purpose fields are exceptions to extension preservation ([4.2.6](#426-use-policy-and-permitted-purposes)). Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted. MCP rejects retired write aliases even if descriptors omit them. Distinct entry-schema and protocol identifiers plus client checks prevent silent policy loss ([9.3](#93-general-requirements), [10.2](#102-identifying-an-hcp-server)).
 
 A custom value at any extension point below MUST be an absolute URI under a domain its definer controls. The `hcp-custom:` prefix of v1 is removed. Each extension point states what an implementation does with a value it does not recognize:
 
@@ -4105,7 +4409,7 @@ A custom value at any extension point below MUST be an absolute URI under a doma
 |------------------------------|------------------------------------|------------------------------------------------------------------|------------|
 | Category | URI | Rejected on write with invalid request | 4.5 |
 | Content profile | URI | Rejected on write with invalid request; an entry already held is preserved and returned as stored | 4.2 |
-| Entry member not defined by this specification | Member name of the definer's choosing | Preserved and not interpreted | 4.2 |
+| Entry member not defined by this specification | Member name of the definer's choosing | Preserved and not interpreted, except the closed policy subtree and reserved retired fields | 4.2, 4.2.6 |
 | Evidence type | URI | Preserved and not interpreted; never raises assurance | 4.2.2 |
 | Grant restriction (`narrowedTo` key) | URI | Rejected at issuance; a provider that cannot enforce it treats the detail as reaching no entry (fails closed) | 6.1.5.1 |
 | Purpose code | URI | Accepted; its description is what the person is shown | 6.1.5.2 |
