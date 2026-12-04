@@ -368,6 +368,18 @@ if _OLD is not None:
               'HTTP-only unresolved outcome is not a Core/MCP error: ' + code)
     check(not validator('problem').is_valid({**temporary, 'status': 409}),
           'idempotency-unresolved requires HTTP 503, not mismatch status 409')
+    export_failure = {'type': 'about:blank', 'title': 'Internal Server Error', 'status': 500,
+                      'detail': 'The requested export cannot preserve retained restrictions.'}
+    validate('problem', export_failure, 'unrepresentable export fails without an export document')
+    check(not validator('problem').is_valid({**export_failure, 'status': 403}),
+          'export server failure is not an authorization-denial response')
+    check(not validator('problem').is_valid({**temporary, 'status': 500}),
+          'export failure does not change keyed-recovery status semantics')
+    check(not validator('error').is_valid({'type': 'about:blank', 'detail': export_failure['detail']}),
+          'export server failure adds no Core/MCP error code')
+    validate('problem', ex('9.4.8'), '9.4.8 published export-failure body')
+    check(ex('9.4.8') == export_failure,
+          '9.4.8 failure example reports no replacement policy or export document')
     for key in ('type', 'title', 'status', 'detail'):
         check(not validator('problem').is_valid({k: v for k, v in temporary.items() if k != key}),
               'temporary problem requires ' + key)
@@ -438,6 +450,24 @@ if _OLD is not None:
               'MCP ' + operation + ' advertises only supported policy arguments')
         check(v.is_valid({**tool_requests[operation], 'https://client.example/extension': 'opaque'}),
               'MCP ' + operation + ' exclusions do not reject unrelated extensions')
+        for field, value in (('validUntil', '2027-01-01T00:00:00Z'), ('evidence', []),
+                             ('record', {}), ('entryId', sample['id']), ('hardDelete', True)):
+            for supplied in (value, None):
+                check(not v.is_valid({**tool_requests[operation], field: supplied}),
+                      'MCP ' + operation + ' rejects unsupported Core input ' + field + ' ' + repr(supplied))
+        if operation != 'create':
+            for field in ('categories', 'basis', 'relationships'):
+                check(not v.is_valid({**tool_requests[operation], field: []}),
+                      'MCP ' + operation + ' rejects unadvertised input ' + field)
+        if operation != 'withdraw':
+            # Purpose-code syntax must hold even when a consumer treats format
+            # as annotation; this checks the advertised artifact, not a provider.
+            syntax = Draft202012Validator(ex(sec)['inputSchema'])
+            for purposes, allowed in (([], True), ([care, 'urn:purpose:review'], True),
+                                      (['care'], False), (['https://purpose.example/a b'], False),
+                                      ([care, care], False)):
+                check(syntax.is_valid({**tool_requests[operation], 'narrowPurposes': purposes}) == allowed,
+                      'MCP ' + operation + ' purpose syntax without format checking: ' + repr(purposes))
         for field in ('assertion', 'classification'):
             for value in ({}, None):
                 check(not v.is_valid({**tool_requests[operation], field: value}),
@@ -524,9 +554,12 @@ if _OLD is not None:
                 validate(schema_name, example, heading + ' published example')
             except ValueError as error:
                 check(False, heading + ' malformed JSON: ' + str(error))
-    requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
+    requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /v2/[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
     check(bool(requests) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in requests),
-          'every shown HCP HTTP request selects the amended wire contract')
+          'every shown client-to-provider HCP HTTP request selects the amended wire contract')
+    notification = re.search(r'^    POST /hcp/events HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
+    check(notification is not None and 'HCP-Version:' not in notification[1],
+          'provider-to-client SET push does not impose HCP request version negotiation')
 
     # Regeneration consistency alone cannot detect requirements inside removable
     # amendment notes. Exercise the publisher and check these binding clauses in
@@ -540,7 +573,10 @@ if _OLD is not None:
         ('separate authority', 'Content-write authority and use-policy authority are separate.'),
         ('issuer lineage', 'A revision MUST NOT make a version issuer-attested unless the current version is already issuer-attested by the same established issuer.'),
         ('replacement atomicity', 'The replacement content, inherited restrictions, authorized target status changes and required audit MUST commit together.'),
+        ('explicit self-replacement', 'Self-replacement requires `supersedes` within an authorized create or revise'),
+        ('replacement/conflict composition', '4.7.2 MUST NOT additionally quarantine either entry because of that pair.'),
         ('retained-data safety', 'An upgrade MUST NOT discard retained data or silently widen its permitted uses.'),
+        ('retained-rule control', 'Conversion MUST use the following mapping, preserving rule kinds and version associations'),
         ('issuer operation boundary', 'These are context operations under a grant, carried by HTTP initially'),
         ('principal operation boundary', 'Only management authority for the Authorizing Principal or an authorized delegate'),
         ('policy approval', 'It MUST be separately and affirmatively approved; existing grants do not acquire it automatically.'),

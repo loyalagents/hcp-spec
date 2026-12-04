@@ -243,14 +243,17 @@ schema('error', 'HCP Core error', 'A Core error as a binding carries it: the MCP
     'type': 'object', 'properties': {'type': {'enum': CODES}, 'detail': S}, 'required': ['type', 'detail']}, '5.5, 10.4')
 PROBLEM_CODES = CODES + (['idempotency-unresolved'] if D3 else [])
 schema('problem', 'HCP problem details',
-       ('An HTTP Binding problem, including mapped Core errors and the binding-only idempotency-unresolved condition: RFC 9457 problem details (9.7).'
+       ('An HTTP Binding problem, including mapped Core errors, idempotency-unresolved and the generic export server failure: RFC 9457 problem details (9.4.8, 9.7).'
         if D3 else 'A Core error as the HTTP Binding carries it: RFC 9457 problem details (9.7).'), {
     'type': 'object',
-    'properties': {'type': {'enum': ['https://hcp.example/problems/' + k for k in PROBLEM_CODES]}, 'title': S,
-                   'status': {'enum': [400, 401, 403, 409, 422, 429] + ([503] if D3 else [])}, 'detail': S},
+    'properties': {'type': {'enum': ['https://hcp.example/problems/' + k for k in PROBLEM_CODES] + (['about:blank'] if D3 else [])}, 'title': S,
+                   'status': {'enum': [400, 401, 403, 409, 422, 429] + ([500, 503] if D3 else [])}, 'detail': S},
     'required': ['type', 'title', 'status', 'detail'],
     **({'allOf': [{'if': {'properties': {'type': {'const': 'https://hcp.example/problems/idempotency-unresolved'}}},
-                  'then': {'properties': {'status': {'const': 503}}}}]} if D3 else {})}, '9.7')
+                  'then': {'properties': {'status': {'const': 503}}}},
+                 {'if': {'properties': {'type': {'const': 'about:blank'}}},
+                  'then': {'properties': {'status': {'const': 500}}},
+                  'else': {'properties': {'status': {'not': {'const': 500}}}}}]} if D3 else {})}, '9.7')
 
 # ------------------------------------------------------------------ operations (5.2, 5.4.3, 8.6, 9.4.13)
 def op(name, title, sec, body):

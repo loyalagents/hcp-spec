@@ -93,7 +93,7 @@ Section numbers below are Draft 3's. Draft 2's schemas, in `schemas/2.0-draft-2/
 | `minimization-report.json` | 7.5 |
 | `error.json`, `problem.json` | 5.5, 10.4; 9.7 |
 | `operations/completion-result.json` | 5.6, 9.6 (Draft 3) |
-| `operations/` | 5.2, 5.4.3, 5.4.4, 8.6, 9.4.13: request and result of query, get entry, create, revise and withdraw; reading and relinquishing one's own grant; reporting onward sharing; issuer and principal policy read/update; import; the disclosure summary; the delegations list |
+| `operations/` | 5.2, 5.4.3, 5.4.4, 8.6, 9.4.13: request and result of query, get entry, create, revise and withdraw; reading one's own grant; reporting onward sharing; issuer and principal policy read/update; import; the disclosure summary; the delegations list |
 | `audit-event.json`, `discovery.json` | 8.2, 19 |
 | `common.json` | Shared definitions |
 
