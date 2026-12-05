@@ -6,7 +6,7 @@ HCP aims to make personal context portable and connect independently built appli
 
 **Status.** HCP v2 is a working draft for review. The current published draft is **2.0-draft-3** (November 2026); **2.0-draft-4** is in preparation in `spec/2.0-draft-4/`. It is not stable: later drafts change the wire format. Do not build production systems against it without following the drafts.
 
-This repository is currently private for invited partner review. Public release is a separate decision. Record both the draft identifier and the Git commit when reviewing or experimenting: corrections can land within a draft before the next numbered draft.
+This repository is public. Record both the draft identifier and the Git commit when reviewing or experimenting: corrections can land within a draft before the next numbered draft.
 
 Editor: Beth Porter, Loyal Agents initiative.
 
