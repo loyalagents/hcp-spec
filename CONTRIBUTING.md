@@ -18,7 +18,7 @@ A proposed solution is optional. Use invented examples rather than personal
 context, partner records, or credentials. For sensitive feedback, use your
 existing contact with the maintainers.
 
-The [roadmap](spec/2.0-draft-3/path-to-v2-final.md#p11-before-v2-is-final)
+The [roadmap](spec/2.0-draft-4/path-to-v2-final.md#p11-before-v2-is-final)
 identifies current open questions. Link an existing issue or review when your
 feedback concerns the same question. Review findings and proposed remedies are
 not adopted requirements.
@@ -38,15 +38,16 @@ that needs agreement. The normative text governs when it differs from a schema.
 
 Use Python 3.10 or later and the dependencies in the [README](README.md#building-and-checking).
 
-- Edit current-draft prose in `spec/2.0-draft-3/source/`, then run `make pages`
+- Edit current-draft prose in `spec/2.0-draft-4/source/`, then run `make pages`
   and include the generated Markdown and any affected diagrams in the PR.
 - Change schema generation in `tools/make_schemas.py`, then run `make check`;
   include generated schemas rather than editing them by hand.
 - Check local links and `git diff --check`. When changing an older draft,
-  explicitly explain why; do not silently revise a historical release.
+  explicitly explain why; do not silently revise a historical release. Draft 3
+  is frozen as published (tag `2.0-draft-3`); corrections to it go into Draft 4.
 - Describe the checks actually performed and remaining gaps. Schema/example
   validation and generated-page consistency do not establish implementation
   conformance, security, or pilot readiness.
 
-The [changelog](spec/2.0-draft-3/path-to-v2-final.md#p3-changelog) summarizes numbered
+The [changelog](spec/2.0-draft-4/path-to-v2-final.md#p3-changelog) summarizes numbered
 drafts; commit-specific links identify intervening review corrections.

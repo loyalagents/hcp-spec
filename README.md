@@ -4,9 +4,9 @@ The Human Context Protocol is an open, person-governed standard for representing
 
 HCP aims to make personal context portable and connect independently built applications and context providers through a shared interface. It standardizes the behavior callers need to rely on and the protections people need, while preserving providers’ freedom to choose their storage and processing architecture. New requirements should address a concrete interoperability or person-control need, with their implementation cost weighed against that benefit.
 
-**Status.** HCP v2 is a working draft for review. The current draft is **2.0-draft-3** (November 2026). It is not stable: later drafts change the wire format. Do not build production systems against it without following the drafts.
+**Status.** HCP v2 is a working draft for review. The current published draft is **2.0-draft-3** (November 2026); **2.0-draft-4** is in preparation in `spec/2.0-draft-4/`. It is not stable: later drafts change the wire format. Do not build production systems against it without following the drafts.
 
-This repository is currently private for invited partner review. Public release is a separate decision. Record both the draft identifier and the Git commit when reviewing or experimenting: corrections can land within a draft before the next numbered draft.
+This repository is public. Record both the draft identifier and the Git commit when reviewing or experimenting: corrections can land within a draft before the next numbered draft.
 
 Editor: Beth Porter, Loyal Agents initiative.
 
@@ -33,10 +33,11 @@ We particularly welcome feedback on:
 
 | Artifact | Current status |
 |----------|----------------|
-| Draft 3 reading pages and schemas | Available in this repository; an unreleased working revision. Use a commit-specific link for a reproducible review. |
+| Draft 4 working text and schemas | In preparation in `spec/2.0-draft-4/` and `schemas/2.0-draft-4/`. Draft 4 work, including corrections to Draft 3, lands here. Use a commit-specific link for a reproducible review. |
+| Draft 3 reading pages and schemas | Frozen as published, in `spec/2.0-draft-3/` and `schemas/2.0-draft-3/` and at the tag [`2.0-draft-3`](https://github.com/loyalagents/hcp-spec/tree/2.0-draft-3). Corrections made after publication are carried in Draft 4. |
 | Draft 3 Word document | Buildable from source with `make docx`; no Draft 3 GitHub release or downloadable release document has been published yet. |
 | Draft 2 release | [Historical review snapshot](https://github.com/loyalagents/hcp-spec/releases/tag/2.0-draft-2), with links to its Word specification, redline, and revision memo. It remains a working draft even though GitHub displays it as the latest release. |
-| Changes and remaining work | [Draft changelog](spec/2.0-draft-3/path-to-v2-final.md#p3-changelog) and [roadmap](spec/2.0-draft-3/path-to-v2-final.md#p1-roadmap). |
+| Changes and remaining work | [Draft changelog](spec/2.0-draft-4/path-to-v2-final.md#p3-changelog) and [roadmap](spec/2.0-draft-4/path-to-v2-final.md#p1-roadmap). |
 | Schema/example checks | Available through `make check`; their scope is described below. They do not test a running provider or certify conformance. |
 | Implementations | Projects are listed below with their own compatibility notes. This repository does not designate a validated Draft 3 reference implementation. |
 | Behavioral conformance suite | Planned in [section 20](spec/2.0-draft-3/specification.md#20-conformance-testing); not yet published here or linked as an available suite. |
@@ -47,10 +48,11 @@ Technical follow-ups are tracked separately in [E2E confidentiality and delivery
 
 | Path | Contents |
 |------|----------|
-| `spec/2.0-draft-3/` | The specification as four pages, for reading here: [Introduction](spec/2.0-draft-3/introduction.md), [Specification](spec/2.0-draft-3/specification.md), [Guides](spec/2.0-draft-3/guides.md) and [Path to v2 Final](spec/2.0-draft-3/path-to-v2-final.md), with their diagrams in `images/`. Introduction section I8 says where each audience should start |
+| `spec/2.0-draft-4/`, `spec/2.0-draft-4/source/` | Draft 4 in preparation, in the same layout as Draft 3. Edit here |
+| `spec/2.0-draft-3/` | Draft 3 as published (frozen): the specification as four pages, for reading here: [Introduction](spec/2.0-draft-3/introduction.md), [Specification](spec/2.0-draft-3/specification.md), [Guides](spec/2.0-draft-3/guides.md) and [Path to v2 Final](spec/2.0-draft-3/path-to-v2-final.md), with their diagrams in `images/`. Introduction section I8 says where each audience should start |
 | `spec/2.0-draft-3/source/` | The Markdown source the Word document and the pages are built from, one file per page or section (`tools/restructure.py` lists them in order) |
 | `spec/2.0-draft-2/` | Draft 2's source, in its own layout: `title_clean.md` and `s1.md` to `s27.md` |
-| `schemas/2.0-draft-3/`, `schemas/2.0-draft-2/` | JSON Schemas (2020-12) for the objects and Core operations the specification lists (Draft 3: A.2; Draft 2: 25.2), plus the audit event, the discovery document and HTTP problem details |
+| `schemas/2.0-draft-4/`, `schemas/2.0-draft-3/`, `schemas/2.0-draft-2/` | JSON Schemas (2020-12) for the objects and Core operations the specification lists (Draft 3: A.2; Draft 2: 25.2), plus the audit event, the discovery document and HTTP problem details |
 | `tools/` | The build: the Word document, a redline between two drafts, the schemas, and the schema checks |
 | `template/` | The Word template the build uses (styles only) |
 
@@ -107,7 +109,7 @@ Requires Python 3.10 or later and `jsonschema` (4.18 or later). The tracked-chan
 
 `tools/make_schemas.py` generates the schemas. Change it rather than editing the JSON by hand, then run `make check`.
 
-Edit Draft 3 text in `spec/2.0-draft-3/source/`, then run `make pages` and include the rebuilt pages in the same PR. CI regenerates the current draft's schemas and pages and fails if their tracked outputs differ. These are document and schema consistency checks, not runtime conformance tests.
+Edit Draft 4 text in `spec/2.0-draft-4/source/`, then run `make pages` and include the rebuilt pages in the same PR. CI regenerates the current draft's schemas and pages and fails if their tracked outputs differ. Draft 3 is frozen as published: do not edit `spec/2.0-draft-3/` or `schemas/2.0-draft-3/`. These are document and schema consistency checks, not runtime conformance tests.
 
 ## Licences
 

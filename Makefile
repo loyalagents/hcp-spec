@@ -1,8 +1,8 @@
-DRAFT ?= 2.0-draft-3
+DRAFT ?= 2.0-draft-4
 SPEC = $(if $(wildcard spec/$(DRAFT)/source),spec/$(DRAFT)/source,spec/$(DRAFT))
 FILES = $(if $(wildcard spec/$(DRAFT)/source),$(shell python3 -I -c 'import sys; sys.path.insert(0, "tools"); import restructure; print(" ".join(restructure.FILES))'),title_clean.md $(foreach n,$(shell seq 1 27),s$(n).md))
 SCHEMAS = schemas/$(DRAFT)
-HEADER ?= Human Context Protocol (HCP) v2  |  Draft Specification  |  November 2026
+HEADER ?= Human Context Protocol (HCP) v2  |  Draft Specification  |  December 2026
 
 .PHONY: schemas check docx pages
 

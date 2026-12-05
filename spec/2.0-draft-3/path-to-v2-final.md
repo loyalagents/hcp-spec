@@ -16,17 +16,13 @@ Draft 4 will take in comments on Draft 3, the findings of the HCP Development an
 |--------------------------------|------------------------------------------------------------------|------------|
 | Permanent namespace | The placeholder hcp.example is replaced by a permanent namespace. The maintainers hope to secure hcp.me. | 1.7, Appendix A |
 
-This table is not a complete readiness checklist. Open technical questions include [E2E confidentiality and delivery (#22)](https://github.com/loyalagents/hcp-spec/issues/22) and [hard deletion and replay (#23)](https://github.com/loyalagents/hcp-spec/issues/23). Their remedies and implications for a final release remain subject to review.
-
-[Mutation authority (#38)](https://github.com/loyalagents/hcp-spec/issues/38) still owns target-purpose restrictions, the person's correction authority, and category coverage for revision and withdrawal; requiring a named write purpose does not settle those questions. [In-flight revocation (#2)](https://github.com/loyalagents/hcp-spec/issues/2) tracks the remaining handoff and ordering questions. Maintainers and implementers should revisit these issues before treating the affected draft behavior as final.
-
 ## P1.2 Done in Draft 2
 
 Every item planned for Draft 2 was done in Draft 2 ([P3](#p3-changelog)).
 
 ## P1.3 Done in Draft 3
 
-Draft 3 includes the planned sections and features summarized in P3. Inclusion is not evidence that every design question is resolved or every behavior validated; see the open questions linked in P1.1 and later work in P1.4.
+Every item planned for Draft 3 is done in this draft ([P3](#p3-changelog)). What remains open is in P1.4.
 
 ## P1.4 Later
 
@@ -61,7 +57,7 @@ v1 §7.12, specification architecture and the actor model, is resolved by this d
 
 **Credential format.** v1 permitted two securing mechanisms as a deliberate deferral ([14.5](specification.md#145-securing-credentials)). The wider identity ecosystem has moved toward selective-disclosure formats — the EU Digital Identity wallet toward SD-JWT VC, ISO mDL toward mdoc — in part because of the complexity of RDF canonicalization. Turn.io proposed profiling v1's Tier 2 on SD-JWT VC outright. That was not adopted, because SD-JWT VC is a distinct credential data model rather than a proof format, and adopting it would break the common envelope and the Open Badges alignment; permitting VC-JOSE-COSE obtains the canonicalization-free path and selective disclosure without either consequence. Draft 2 makes `eddsa-rdfc-2022` mandatory to verify, because it is what Open Badges verifiers already support, and keeps the others as options ([14.5](specification.md#145-securing-credentials)). Pilot evidence on which mechanisms were issued and verified, whether selective disclosure was exercised ([14.9](specification.md#149-selective-disclosure)), and wallet and verifier support will inform whether v2 adds a second mandatory mechanism.
 
-**End-to-end encrypted storage.** Relevance ordering ([7.3](specification.md#73-relevance-ordering)), conflict detection ([15](specification.md#15-memory-manager-profile)), and server-side checks on content ([5.2.3](specification.md#523-create)) assume the provider can read entry content. Draft 3 describes an interface arrangement: under the `storage_encryption` declaration `e2e`, those steps are performed within the Context Subject's trust domain, and the provider stores ciphertext ([4.8](specification.md#48-encrypted-storage)). This arrangement remains under technical review ([P1.1](#p11-before-v2-is-final)). Pilot evidence on how often that domain is unreachable will show whether the design holds ([G1.2](guides.md#g12-what-pilots-should-record)).
+**End-to-end encrypted storage.** Relevance ordering ([7.3](specification.md#73-relevance-ordering)), conflict detection ([15](specification.md#15-memory-manager-profile)), and server-side checks on content ([5.2.3](specification.md#523-create)) assume the provider can read entry content. Draft 3 resolves this at the interface boundary: under the `storage_encryption` declaration `e2e`, those steps are performed within the Context Subject's trust domain, and the provider stores ciphertext ([4.8](specification.md#48-encrypted-storage)). Pilot evidence on how often that domain is unreachable will show whether the design holds ([G1.2](guides.md#g12-what-pilots-should-record)).
 
 **Federation.** Learning Economy Foundation reviewers pointed to wallet-attached storage, which lets a person hold and share artifacts through a storage provider of their choosing. Whether an HCP instance can be one such store, or whether the two compose some other way, is an input to the federation design.
 
@@ -108,8 +104,6 @@ The changelog is in P3. A v1 → v2 section map recording where each v1 section 
 | 2.0-draft-1 | October 11, 2026 | Restructured into Parts with Core, bindings, profiles, and implementation guides; the actor and provenance model; per-Part conformance identifiers and packages; the corrections that restructuring touched. The invariant counts in 1.0-draft-4 are corrected: seven adopted, eight deferred. |
 | 2.0-draft-2 | October 29, 2026 | One entry model with evidence, relationships and a status lifecycle; purposes and structured authorization; disclosures with use-until and revocation reach; Security Event Token notifications; structured audit and a disclosure summary; import; credential status and one mandatory securing mechanism; Health and Education Context Profiles; the Delegated Authorization Profile; standing rules; inputs from the October 2026 Portable Memory workshop. |
 | 2.0-draft-3 | November 6, 2026 | Four pages: Introduction, Specification, Guides, Path to v2 Final; Terms and References. Several categories per entry, described in discovery; the basis and permitted purposes of an assertion; provenance on request. Conflict proposals and issuer-attested conflicts. Directives for agents and the first client claim. One level of sub-delegation, and delegated attestation. End-to-end encrypted storage. Onward sharing of Low-sensitivity context with the person's approval. Security and Privacy Considerations. An overview, worked use cases, a comparison with related protocols, and deployment patterns. Examples labelled by direction; concrete HTTP examples; RFC 3339 times. |
-
-**Working revision, November 27, 2026 ([PR #49](https://github.com/loyalagents/hcp-spec/pull/49)).** Intervening corrections to Draft 3 separate committed-write completion from response disclosure ([5.6](specification.md#56-completion-and-response-disclosure)), require an explicit purpose for create, revise and withdraw ([6.1.5.2](specification.md#6152-purposes)), move HTTP soft withdrawal to POST ([9.4.5](specification.md#945-withdraw-and-hard-delete)), and define authorized HTTP retries and a temporary unresolved-outcome response ([9.6](specification.md#96-idempotency), [9.7](specification.md#97-errors)). The historical November 6 draft summary above is unchanged; use a commit-specific link to identify the working text reviewed.
 
 A v1 → v2 section map, recording where each v1 section went and listing every rule tightened in the move, is available on request.
 

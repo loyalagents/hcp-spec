@@ -2,64 +2,56 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hcp.example/schemas/2.0-draft-3/operations/import-result.json",
   "title": "Import result",
-  "description": "Import result. Defined in 5.4.3, 5.6, 9.4.11 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
-  "anyOf": [
-    {
-      "type": "object",
-      "properties": {
-        "outcomes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "outcome": {
-                "enum": [
-                  "imported",
-                  "converted",
-                  "skipped",
-                  "rejected"
-                ]
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "outcome"
-            ],
-            "allOf": [
-              {
-                "if": {
-                  "properties": {
-                    "outcome": {
-                      "const": "rejected"
-                    }
-                  }
-                },
-                "then": {
-                  "required": [
-                    "reason"
-                  ]
-                }
-              }
+  "description": "Import result. Defined in 5.4.3, 9.4.11 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
+  "type": "object",
+  "properties": {
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "imported",
+              "converted",
+              "skipped",
+              "rejected"
             ]
+          },
+          "reason": {
+            "type": "string"
           }
         },
-        "dryRun": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "outcomes"
-      ]
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        ]
+      }
     },
-    {
-      "$ref": "completion-result.json"
+    "dryRun": {
+      "type": "boolean"
     }
-  ],
-  "$comment": "5.6 and 9.6 govern when completion is permitted. Schema validity alone does not establish commit or authority; dry-run import and hard deletion do not gain this alternative."
+  },
+  "required": [
+    "outcomes"
+  ]
 }
