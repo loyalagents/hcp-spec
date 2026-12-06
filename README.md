@@ -6,6 +6,8 @@ HCP aims to make personal context portable and connect independently built appli
 
 **Status.** HCP v2 is a working draft for review. The current published draft is **2.0-draft-3** (November 2026); **2.0-draft-4** is in preparation in `spec/2.0-draft-4/`. It is not stable: later drafts change the wire format. Do not build production systems against it without following the drafts.
 
+The current working amendment uses wire contract **`2.0-draft-4.1`** for separate content and use-policy updates ([#38](https://github.com/loyalagents/hcp-spec/issues/38)). Clients must select/check this contract; the older `2.0` contract has different revision semantics. It is part of Draft 4 in preparation; published Draft 3 remains frozen.
+
 This repository is public. Record both the draft identifier and the Git commit when reviewing or experimenting: corrections can land within a draft before the next numbered draft.
 
 Editor: Beth Porter, Loyal Agents initiative.
@@ -35,7 +37,7 @@ We particularly welcome feedback on:
 |----------|----------------|
 | Draft 4 working text and schemas | In preparation in `spec/2.0-draft-4/` and `schemas/2.0-draft-4/`. Draft 4 work, including corrections to Draft 3, lands here. Use a commit-specific link for a reproducible review. |
 | Draft 3 reading pages and schemas | Frozen as published, in `spec/2.0-draft-3/` and `schemas/2.0-draft-3/` and at the tag [`2.0-draft-3`](https://github.com/loyalagents/hcp-spec/tree/2.0-draft-3). Corrections made after publication are carried in Draft 4. |
-| Draft 3 Word document | Buildable from source with `make docx`; no Draft 3 GitHub release or downloadable release document has been published yet. |
+| Draft 3 Word document | Buildable from source with `make docx DRAFT=2.0-draft-3`; no Draft 3 GitHub release or downloadable release document has been published yet. |
 | Draft 2 release | [Historical review snapshot](https://github.com/loyalagents/hcp-spec/releases/tag/2.0-draft-2), with links to its Word specification, redline, and revision memo. It remains a working draft even though GitHub displays it as the latest release. |
 | Changes and remaining work | [Draft changelog](spec/2.0-draft-4/path-to-v2-final.md#p3-changelog) and [roadmap](spec/2.0-draft-4/path-to-v2-final.md#p1-roadmap). |
 | Schema/example checks | Available through `make check`; their scope is described below. They do not test a running provider or certify conformance. |
@@ -72,10 +74,10 @@ implementation documentation when available.
 
 ## The schemas
 
-Section numbers below are Draft 3's. Draft 2's schemas, in `schemas/2.0-draft-2/`, follow Draft 2's numbering (its 25.2 is Draft 3's A.2).
+This inventory describes the Draft 4 working schemas. Draft 3's frozen schema set remains available in `schemas/2.0-draft-3/`. Draft 2's schemas, in `schemas/2.0-draft-2/`, follow Draft 2's numbering (its 25.2 is Draft 3's A.2).
 
 - Each schema's `$id` is under `https://hcp.example/schemas/<draft>/`. `hcp.example` is a placeholder namespace (section 1.7) and does not resolve. Resolve references locally, from the schema directory.
-- Schemas are generally open: members the specification does not define are allowed, because a provider must preserve them (4.2, A.3). Where the text says a member is withheld, as for an entry's `id` in a disclosure (7.4), the schema forbids it. The completion-only result (5.6) is closed: it contains exactly two fixed members.
+- Schemas are generally open: members the specification does not define are allowed, because a provider must preserve them (4.2, A.3). Where the text says a member is withheld, as for an entry's `id` in a disclosure (7.4), the schema forbids it. Exceptions include the closed `usePolicy` subtree, policy requests and rule views (4.2.6, 5.2.9, 5.4.4), delegated audit summaries (17.7), and the completion-only result (5.6), which contains exactly two fixed members. Retired purpose fields are rejected rather than preserved as extensions.
 - Some rules relate members to each other in ways a schema cannot state. Selected checks in `tools/check_schemas.py` cover VC Evidence relationships (14.2), MCP structured/text consistency, and HTTP request and problem examples. Authorization, commit ordering, audit durability and other runtime rules remain implementation responsibilities.
 - **Where a schema and the text differ, the text governs** (A.2). Please report a difference as an issue.
 
@@ -86,13 +88,15 @@ Section numbers below are Draft 3's. Draft 2's schemas, in `schemas/2.0-draft-2/
 | `grant.json` | 6.1.5 |
 | `delegation.json` | 17.2 |
 | `standing-rule.json` | 6.3 |
-| `directive.json` | 6.4 (Draft 3) |
-| `export.json` | 5.4.1 (Draft 3) |
+| `directive.json` | 6.4 (Draft 4) |
+| `export.json` | 5.4.1, 9.4.8; authorized audit views under 17.7 (Draft 4) |
+| `import-document.json` | 5.4.3: incoming envelope for per-entry validation (Draft 4) |
+| `policy-rule-view.json` | 5.2.9, 5.4.4: limited view of one authorized rule (Draft 4) |
 | `minimization-report.json` | 7.5 |
 | `error.json`, `problem.json` | 5.5, 10.4; 9.7 |
-| `operations/completion-result.json` | 5.6, 9.6 (Draft 3) |
-| `operations/` | 5.2.1 to 5.2.6, 5.2.8, 5.4.3, 8.6, 9.4.13: request and result of query, get entry, create, revise and withdraw; reading one's own grant; reporting onward sharing (Draft 3); import; the disclosure summary; the delegations list |
-| `audit-event.json`, `discovery.json` | 8.2, 19 |
+| `operations/completion-result.json` | 5.6, 9.6 (Draft 4) |
+| `operations/` | 5.2, 5.4.3, 5.4.4, 8.6, 9.4.13: request and result of query, get entry, create, revise and withdraw; reading one's own grant; reporting onward sharing; issuer and principal policy read/update; import; the disclosure summary; the delegations list |
+| `audit-event.json`, `discovery.json` | 8.2, 17.7: stored events and authorized active/former-delegate summaries; 19: discovery |
 | `common.json` | Shared definitions |
 
 The schema checker validates the published schemas and selected examples enumerated in `tools/check_schemas.py`. Selected concrete examples are validated in full; selected templates with `{placeholders}` are compared member by member. Coverage is not exhaustive: some HTTP examples and behavioral requirements are outside these checks. Passing them does not establish implementation conformance.

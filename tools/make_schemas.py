@@ -8,11 +8,12 @@ forbids it. Cross-member rules a schema cannot state (an evidence index pointing
 a credential subject matching the entry subject) are checked by tools/check_schemas.py and by the
 specification's own requirements. Where a schema and the text differ, the text governs (25.2).
 """
-import json, os, sys
+import copy, json, os, sys
 
 OUT = sys.argv[1]
 DRAFT = sys.argv[2] if len(sys.argv) > 2 else '2.0-draft-2'
 D3 = int(DRAFT.rsplit('-', 1)[1]) >= 3   # Draft 3: several categories, basis, permitted purposes, provenance, export
+D4 = int(DRAFT.rsplit('-', 1)[1]) >= 4   # Post-publication #49 and #38 amendments
 BASE = f'https://hcp.example/schemas/{DRAFT}/'
 D2020 = 'https://json-schema.org/draft/2020-12/schema'
 GC = 'https://hcp.example/spec/profiles/general-context/2.0'
@@ -241,16 +242,19 @@ CODES = ['malformed-request', 'invalid-token', 'scope-denied', 'idempotency-conf
          'credential-invalid', 'rate-limited', 'unsupported-version'] + (['subject-unavailable'] if D3 else [])
 schema('error', 'HCP Core error', 'A Core error as a binding carries it: the MCP Binding\'s structuredContent of a tool execution error (10.4).', {
     'type': 'object', 'properties': {'type': {'enum': CODES}, 'detail': S}, 'required': ['type', 'detail']}, '5.5, 10.4')
-PROBLEM_CODES = CODES + (['idempotency-unresolved'] if D3 else [])
+PROBLEM_CODES = CODES + (['idempotency-unresolved'] if D4 else [])
 schema('problem', 'HCP problem details',
-       ('An HTTP Binding problem, including mapped Core errors and the binding-only idempotency-unresolved condition: RFC 9457 problem details (9.7).'
-        if D3 else 'A Core error as the HTTP Binding carries it: RFC 9457 problem details (9.7).'), {
+       ('An HTTP Binding problem, including mapped Core errors, idempotency-unresolved and the generic export server failure: RFC 9457 problem details (9.4.8, 9.7).'
+        if D4 else 'A Core error as the HTTP Binding carries it: RFC 9457 problem details (9.7).'), {
     'type': 'object',
-    'properties': {'type': {'enum': ['https://hcp.example/problems/' + k for k in PROBLEM_CODES]}, 'title': S,
-                   'status': {'enum': [400, 401, 403, 409, 422, 429] + ([503] if D3 else [])}, 'detail': S},
+    'properties': {'type': {'enum': ['https://hcp.example/problems/' + k for k in PROBLEM_CODES] + (['about:blank'] if D4 else [])}, 'title': S,
+                   'status': {'enum': [400, 401, 403, 409, 422, 429] + ([500, 503] if D4 else [503] if D3 else [])}, 'detail': S},
     'required': ['type', 'title', 'status', 'detail'],
     **({'allOf': [{'if': {'properties': {'type': {'const': 'https://hcp.example/problems/idempotency-unresolved'}}},
-                  'then': {'properties': {'status': {'const': 503}}}}]} if D3 else {})}, '9.7')
+                  'then': {'properties': {'status': {'const': 503}}}},
+                 {'if': {'properties': {'type': {'const': 'about:blank'}}},
+                  'then': {'properties': {'status': {'const': 500}}},
+                  'else': {'properties': {'status': {'not': {'const': 500}}}}}]} if D4 else {})}, '9.7')
 
 # ------------------------------------------------------------------ operations (5.2, 5.4.3, 8.6, 9.4.13)
 def op(name, title, sec, body):
@@ -261,16 +265,16 @@ def rc(frag):
     return {'$ref': '../common.json#/$defs/' + frag}
 entry_or_disclosure = {'anyOf': [r('disclosure'), r('entry')],
                        'description': 'A disclosure where the requester is a Context Client (7.4); otherwise the entry.'}
-if D3:
+if D4:
     schema('operations/completion-result', 'Completion-only result',
        'Exactly the successful completion fact. Only permitted by the operation contract or authorized HTTP retry rules after known successful commit and required durable audit; no resource representation or extra members.',
        obj({'outcome': {'const': 'committed'}, 'representation': {'const': 'not-included'}},
            ['outcome', 'representation'], additionalProperties=False), '5.6, 9.6')
 def write_result(ordinary):
-    # Keep the read union unchanged, and keep Draft 2 output byte-for-byte stable.
+    # Keep the read union unchanged, and keep published drafts byte-for-byte stable.
     return ({'anyOf': [ordinary, {'$ref': 'completion-result.json'}],
              '$comment': '5.6 and 9.6 govern when completion is permitted. Schema validity alone does not establish commit or authority; dry-run import and hard deletion do not gain this alternative.'}
-            if D3 else ordinary)
+            if D4 else ordinary)
 TS = DT
 op('query-request', 'Query request', '5.2.1', {'type': 'object', 'properties': {
     'query': {'type': 'string', 'minLength': 1}, 'categories': arr(rc('category')), 'purpose': rc('purposeCode'),
@@ -288,7 +292,7 @@ op('get-entry-result', 'Get entry result', '5.2.2', {'type': 'object', 'properti
     **({'directives': arr(r('directive'))} if D3 else {})},
     'required': ['entry', 'retrievalId', 'minimization', 'timestamp']})
 op('create-request', 'Create request', '5.2.3, 9.4.3', {'type': 'object', 'properties': {
-    **({'purpose': rc('purposeCode')} if D3 else {}),
+    **({'purpose': rc('purposeCode')} if D4 else {}),
     'schema': {'const': 'https://hcp.example/spec/entry/2.0'},
     'subject': obj({'id': S}, ['id']), 'content': rc('content'), 'evidence': rc('evidence'),
     'classification': rc('classification'), 'assertion': rc('assertion'),
@@ -296,22 +300,22 @@ op('create-request', 'Create request', '5.2.3, 9.4.3', {'type': 'object', 'prope
                    'relationships': arr(obj(dict({'type': rc('relationshipType'), 'target': S},
                                                  **({'proposal': obj({'act': {'enum': ['reject', 'accept', 'supersede']}, 'entry': S, 'rationale': S, 'weighed': arr(S, minItems=1)},
                                                                      ['act', 'entry', 'rationale', 'weighed'])} if D3 else {})), ['type', 'target']))}, ['provenance'])},
-    'required': ['schema', 'subject', 'content', 'classification', 'assertion', 'record'] + (['purpose'] if D3 else []),
-    '$comment': ('purpose is request metadata, not a stored entry member (6.1.5.2). ' if D3 else '') + 'An entry in the form of 4.2 carrying the fields of 5.2.3 and omitting those the provider assigns (9.4.3). assertedBy.id is required except for person-declared entries and credential content (5.2.3); that rule depends on content and is checked by the provider.'})
-op('create-result', 'Create result', '5.2.3, 5.6' if D3 else '5.2.3', write_result(entry_or_disclosure))
+    'required': ['schema', 'subject', 'content', 'classification', 'assertion', 'record'] + (['purpose'] if D4 else []),
+    '$comment': ('purpose is request metadata, not a stored entry member (6.1.5.2). ' if D4 else '') + 'An entry in the form of 4.2 carrying the fields of 5.2.3 and omitting those the provider assigns (9.4.3). assertedBy.id is required except for person-declared entries and credential content (5.2.3); that rule depends on content and is checked by the provider.'})
+op('create-result', 'Create result', '5.2.3, 5.6' if D4 else '5.2.3', write_result(entry_or_disclosure))
 op('revise-request', 'Revise request', '5.2.4, 9.4.4', {'type': 'object', 'properties': dict(named_entry, **{
-    **({'purpose': rc('purposeCode')} if D3 else {}),
+    **({'purpose': rc('purposeCode')} if D4 else {}),
     'expectedVersion': {'type': 'integer', 'minimum': 1}, 'content': rc('content'), 'evidence': rc('evidence'),
     'reason': {'type': 'string', 'minLength': 1},
     'assertion': obj({'declarationType': rc('declarationType'), 'confidence': rc('confidence'), 'validUntil': nullable(DT)}),
     'record': obj({'provenance': obj({'assertedBy': obj({'id': S}, ['id']), 'assertedAt': DT, 'source': S}),
                    'relationships': arr(obj({'type': rc('relationshipType'), 'target': S}, ['type', 'target']))})}),
-    'required': ['expectedVersion', 'content', 'reason'] + (['purpose'] if D3 else []),
+    'required': ['expectedVersion', 'content', 'reason'] + (['purpose'] if D4 else []),
     'not': {'anyOf': [{'required': ['subject']}, {'required': ['classification']}]},
     '$comment': 'A revision does not change subject or classification (5.2.4). The HTTP Binding names the entry in the path (9.4.4).'})
-op('revise-result', 'Revise result', '5.2.4, 5.6' if D3 else '5.2.4', write_result(entry_or_disclosure))
-op('withdraw-request', 'Withdraw request', '5.2.5', {'type': 'object', 'properties': dict(named_entry, reason={'type': 'string', 'minLength': 1}, **({'purpose': rc('purposeCode')} if D3 else {})), 'required': ['reason'] + (['purpose'] if D3 else [])})
-op('withdraw-result', 'Withdraw result', '5.2.5, 5.6, 9.4.5' if D3 else '5.2.5, 9.4.5', write_result({'type': 'object', 'properties': dict(named_entry, **{
+op('revise-result', 'Revise result', '5.2.4, 5.6' if D4 else '5.2.4', write_result(entry_or_disclosure))
+op('withdraw-request', 'Withdraw request', '5.2.5', {'type': 'object', 'properties': dict(named_entry, reason={'type': 'string', 'minLength': 1}, **({'purpose': rc('purposeCode')} if D4 else {})), 'required': ['reason'] + (['purpose'] if D4 else [])})
+op('withdraw-result', 'Withdraw result', '5.2.5, 5.6, 9.4.5' if D4 else '5.2.5, 9.4.5', write_result({'type': 'object', 'properties': dict(named_entry, **{
     'status': {'const': 'deleted'}, 'hardDeleted': {'type': 'boolean'}, 'timestamp': TS}), 'required': ['status', 'timestamp'],
     ('oneOf' if D3 else 'anyOf'): [{'required': ['ref']}, {'required': ['entryId']}]}))
 op('read-own-grant-result', 'Read own grant result', '5.2.6', r('grant'))
@@ -323,7 +327,7 @@ if D3:
 op('import-request', 'Import request', '5.4.3, 9.4.11', {'type': 'object', 'properties': {
     'export': r('export') if D3 else {'type': 'object'}, 'dryRun': {'type': 'boolean'},
     'categoryMap': {'type': 'object', 'additionalProperties': rc('category')}}, 'required': ['export']})
-op('import-result', 'Import result', '5.4.3, 5.6, 9.4.11' if D3 else '5.4.3, 9.4.11', write_result({'type': 'object', 'properties': {
+op('import-result', 'Import result', '5.4.3, 5.6, 9.4.11' if D4 else '5.4.3, 9.4.11', write_result({'type': 'object', 'properties': {
     'outcomes': arr(obj({'id': S, 'outcome': {'enum': ['imported', 'converted', 'skipped', 'rejected']}, 'reason': S}, ['id', 'outcome'],
                         allOf=[{'if': {'properties': {'outcome': {'const': 'rejected'}}}, 'then': {'required': ['reason']}}])),
     'dryRun': {'type': 'boolean'}}, 'required': ['outcomes']}))
@@ -354,7 +358,7 @@ if D3:
 EVENTS = ['context.created', 'context.read', 'context.revised', 'context.recategorized', 'context.withdrawn', 'context.hardDeleted',
           'context.confirmed', 'context.exported', 'context.imported', 'context.expired', 'context.credentialStatus',
           'grant.issued', 'grant.revoked', 'grant.expired', 'delegation.established', 'delegation.ended', 'rule.set', 'rule.removed',
-          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else [])
+          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else []) + (['context.policyRead', 'revocation.notified'] if D4 else [])
 schema('audit-event', 'HCP audit event', 'One event in the Context Subject\'s audit log. Not listed in 25.2; offered for the conformance suite.', {
     'type': 'object',
     'properties': {
@@ -406,6 +410,144 @@ schema('discovery', 'HCP discovery document', 'The discovery document every conf
                'then': {'required': ['conflict_detection']}},
               {'if': {'properties': {'conformsTo': {'contains': {'const': 'https://hcp.example/spec/profiles/oauth-interop/2.0'}}}},
                'then': {'required': ['protected_resource_metadata']}}]}, '19')
+
+# Draft 4 amendment #38. Published Draft 2 and Draft 3 generation is unchanged.
+if D4:
+    contract_version = '2.0-draft-4.1'
+    entry_schema = 'https://hcp.example/spec/entry/' + contract_version
+    purpose_list = arr(c('purposeCode'), uniqueItems=True)
+    common_defs['purposeRule'] = obj({'permittedPurposes': purpose_list},
+                                     ['permittedPurposes'], additionalProperties=False)
+    common_defs['usePolicy'] = obj({'rules': obj({
+        'principal': c('purposeRule'), 'issuer': c('purposeRule')}, additionalProperties=False)},
+        ['rules'], additionalProperties=False)
+    common_defs['ruleToken'] = {'type': 'string', 'minLength': 1,
+        'description': 'Opaque change token for one version and rule, including absence (5.2.9). Not a hash of current values; it must not reveal activity outside this rule.'}
+    common_defs['assertion']['properties']['permittedPurposes'] = False
+    common_defs['classification']['properties']['permittedPurposes'] = False
+    common_defs['grantAction']['enum'].append('policy')
+    schemas['grant']['properties']['scopes']['items']['pattern'] = '^hcp:[^:]+(:[^:]+)*:(read|write|provenance|policy)$'
+    ep = schemas['entry']['properties']
+    ep['schema'] = {'const': entry_schema}
+    ep['record']['properties']['deprecated'] = {
+        'const': True,
+        'description': 'Provider-maintained retained deprecation, including when a higher-priority lifecycle status masks it (4.2.4).'}
+    ep['record'].setdefault('allOf', []).append({
+        'if': {'required': ['deprecated']},
+        'then': {'properties': {'status': {'enum': ['deprecated', 'expired', 'revoked', 'suspended', 'deleted']}}}})
+    ep['usePolicy'] = c('usePolicy')
+    schemas['entry']['required'].append('usePolicy')
+    schemas['entry'].setdefault('allOf', []).append({
+        'if': {'required': ['usePolicy'], 'properties': {'usePolicy': {
+            'required': ['rules'], 'properties': {'rules': {'required': ['issuer']}}}}},
+        'then': {'properties': {'assertion': {'properties': {'declarationType': {'const': 'issuer-attested'}}}}}})
+    # Disclosure computes a version-specific effective set; storage must not carry it.
+    dp = schemas['disclosure']['properties']
+    dp['classification'] = copy.deepcopy(common_defs['classification'])
+    dp['classification']['properties']['permittedPurposes'] = dict(purpose_list, minItems=1)
+    for field in ('usePolicy', 'ruleToken', 'policyHistory'):
+        dp[field] = False
+    for operation in ('create', 'revise'):
+        req = schemas['operations/' + operation + '-request']
+        props = req['properties']
+        props.update({'narrowPurposes': arr(rc('purposeCode'), uniqueItems=True),
+                      'issuerPurposes': nullable(arr(rc('purposeCode'), uniqueItems=True)),
+                      'usePolicy': False, 'permittedPurposes': False})
+        props['record']['properties']['deprecated'] = False
+        if operation == 'create':
+            props['schema'] = {'const': entry_schema}
+        else:
+            props['assertion']['properties'].update({'permittedPurposes': False, 'basis': rc('basis')})
+        declaration = {'properties': {'declarationType': {'const': 'issuer-attested'}}}
+        if operation == 'create':
+            declaration['required'] = ['declarationType']
+        req.setdefault('allOf', []).append({
+            'if': {'required': ['issuerPurposes']},
+            'then': {'properties': {'assertion': declaration}}})
+        req['$comment'] += ' Policy inputs follow 4.2.6; omitted revision declaration type and all current authority are checked by the provider.'
+    withdrawal = schemas['operations/withdraw-request']['properties']
+    withdrawal['record'] = obj({'deprecated': False})
+    for field in ('permittedPurposes', 'usePolicy', 'narrowPurposes', 'issuerPurposes'):
+        withdrawal[field] = False
+    for field in ('assertion', 'classification'):
+        withdrawal[field] = obj({'permittedPurposes': False})
+    schema('policy-rule-view', 'HCP policy rule view',
+        'The complete authorized view of one rule. No content or other-controller state.',
+        obj({'version': {'type': 'integer', 'minimum': 1},
+             'latestVersion': {'type': 'integer', 'minimum': 1},
+             'rule': nullable(c('purposeRule')), 'ruleToken': c('ruleToken')},
+            ['version', 'latestVersion', 'rule', 'ruleToken'], additionalProperties=False), '5.2.9, 5.4.4')
+    for kind in ('issuer', 'principal'):
+        sec = '5.2.9' if kind == 'issuer' else '5.4.4'
+        # Accept full Core requests and HTTP body/query subsets, where the required
+        # target is supplied in the path, as for existing entry operation schemas.
+        target = {'ref': S} if kind == 'issuer' else {'entryId': rc('urnUuid')}
+        fields = dict(target, version={'type': 'integer', 'minimum': 1})
+        needed = []
+        if kind == 'issuer':
+            fields['purpose'] = rc('purposeCode'); needed.append('purpose')
+        op(kind + '-policy-read-request', kind.title() + ' policy read request', sec,
+           obj(fields, needed, additionalProperties=False))
+        op(kind + '-policy-read-result', kind.title() + ' policy read result', sec, r('policy-rule-view'))
+        fields = dict(fields, rule={'const': kind},
+            expectedVersion={'type': 'integer', 'minimum': 1}, expectedRuleToken=rc('ruleToken'),
+            permittedPurposes=nullable(arr(rc('purposeCode'), uniqueItems=True)))
+        op(kind + '-policy-update-request', kind.title() + ' policy update request', sec,
+           obj(fields, needed + ['version', 'rule', 'expectedVersion', 'expectedRuleToken', 'permittedPurposes'],
+               additionalProperties=False))
+        result = r('policy-rule-view')
+        op(kind + '-policy-update-result', kind.title() + ' policy update result', sec,
+           write_result(result) if kind == 'issuer' else result)
+    # Import accepts an envelope for per-entry processing, including rejected/converted
+    # entries. The emitted export schema continues to validate complete current entries.
+    schemas['export']['properties']['entries'] = arr(ref('entry'))
+    schemas['export']['properties']['versions'] = arr(ref('entry'))
+    import_document = copy.deepcopy(schemas['export'])
+    for field in ('$schema', '$id', 'title', 'description'):
+        import_document.pop(field, None)
+    import_document['properties']['entries'] = arr({'type': 'object'})
+    import_document['properties']['versions'] = arr({'type': 'object'})
+    schema('import-document', 'HCP import document',
+        'Incoming export envelope; entry schemas and restrictions are checked per entry, never silently dropped.',
+        import_document, '5.4.3')
+    schemas['operations/import-request']['properties']['export'] = r('import-document')
+    schemas['discovery']['properties']['hcp_version'] = {'const': contract_version}
+    schemas['audit-event'].setdefault('allOf', []).append({
+        'if': {'properties': {'eventType': {'const': 'context.restricted'}}, 'required': ['eventType']},
+        'then': {'required': ['data'], 'properties': {'data': obj({
+            'version': {'type': 'integer', 'minimum': 1}, 'rule': {'enum': ['principal', 'issuer']},
+            'from': nullable(purpose_list), 'to': nullable(purpose_list)}, ['from', 'to'],
+            allOf=[{'if': {'anyOf': [{'required': ['version']}, {'required': ['rule']}]},
+                    'then': {'required': ['version', 'rule']}}],
+            **{'$comment': 'The from/to-only shape is retained pre-amendment history. New amended events MUST contain both version and rule (8.2); this read/export schema does not authorize new legacy-shaped events.'})}}})
+    schemas['audit-event']['allOf'].append({
+        'if': {'properties': {'eventType': {'enum': ['context.created', 'context.revised']}}, 'required': ['eventType']},
+        'then': {'properties': {'data': obj({'supersedes': arr(c('urnUuid'), minItems=1, uniqueItems=True)})}}})
+    # The stored event and the authorized delegate summary share the read/export
+    # artifact. A summary is never an allowed substitute for a new audit append.
+    audit = schemas['audit-event']
+    metadata = {k: v for k, v in audit.items() if k.startswith('$') or k in ('title', 'description')}
+    stored_event = {k: v for k, v in audit.items() if k not in metadata}
+    delegate_summary = obj({
+        'eventType': S, 'timestamp': DT,
+        'participants': obj({'initiator': obj({'role': c('role'), 'id': S}, ['role', 'id'], additionalProperties=False),
+                             'clientOperator': obj({'id': S}, ['id'], additionalProperties=False)},
+                            ['initiator'], additionalProperties=False),
+        'categories': arr(c('category')), 'purpose': nullable(c('purposeCode'))},
+        ['eventType', 'timestamp', 'participants'], additionalProperties=False,
+        description='Authorized active-delegate disclosure summary only (17.7); never a newly recorded audit event.')
+    former_summary = obj({
+        'eventType': S, 'timestamp': DT,
+        'client': obj({'id': S, 'operator': obj({'id': S}, ['id'], additionalProperties=False)},
+                      ['id', 'operator'], additionalProperties=False),
+        'categories': arr(c('category')), 'purpose': nullable(c('purposeCode'))},
+        ['eventType', 'timestamp'], additionalProperties=False,
+        description='Authorized former-delegate read/export summary (17.7), using the event-time grant client, not the initiator. Client omission is only for retained older history whose binding cannot be established; new events must retain the binding. Never a newly recorded event.')
+    audit.clear()
+    audit.update(metadata)
+    audit['$defs'] = {'storedEvent': stored_event, 'delegateSummary': delegate_summary,
+                      'formerDelegateSummary': former_summary}
+    audit['anyOf'] = [{'$ref': '#/$defs/' + name} for name in audit['$defs']]
 
 for name, s in schemas.items():
     p = os.path.join(OUT, name + '.json'); os.makedirs(os.path.dirname(p), exist_ok=True)

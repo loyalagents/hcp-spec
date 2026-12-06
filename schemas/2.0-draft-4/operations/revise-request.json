@@ -47,6 +47,10 @@
               "type": "null"
             }
           ]
+        },
+        "permittedPurposes": false,
+        "basis": {
+          "$ref": "../common.json#/$defs/basis"
         }
       }
     },
@@ -93,9 +97,33 @@
               "target"
             ]
           }
-        }
+        },
+        "deprecated": false
       }
-    }
+    },
+    "narrowPurposes": {
+      "type": "array",
+      "items": {
+        "$ref": "../common.json#/$defs/purposeCode"
+      },
+      "uniqueItems": true
+    },
+    "issuerPurposes": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "../common.json#/$defs/purposeCode"
+          },
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "usePolicy": false,
+    "permittedPurposes": false
   },
   "required": [
     "expectedVersion",
@@ -117,5 +145,25 @@
       }
     ]
   },
-  "$comment": "A revision does not change subject or classification (5.2.4). The HTTP Binding names the entry in the path (9.4.4)."
+  "$comment": "A revision does not change subject or classification (5.2.4). The HTTP Binding names the entry in the path (9.4.4). Policy inputs follow 4.2.6; omitted revision declaration type and all current authority are checked by the provider.",
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "issuerPurposes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "assertion": {
+            "properties": {
+              "declarationType": {
+                "const": "issuer-attested"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
