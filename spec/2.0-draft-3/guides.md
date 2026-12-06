@@ -10,8 +10,6 @@ HCP is a protocol, not a user experience pattern. How applications elicit contex
 
 ## G1.1 Recommended Sequence
 
-**Availability.** This repository does not currently designate a validated Draft 3 reference implementation or publish the behavioral suite named below. See the [artifact status](https://github.com/loyalagents/hcp-spec#drafts-and-available-artifacts) for available examples and implementation projects. Schema/example checks alone do not establish implementation conformance.
-
 1. Stand up an HCP Provider: the reference implementation or a conformant third-party implementation.
 2. Choose a package ([18.2](specification.md#182-packages)). If every HCP Client the pilot uses is operated by the Provider Operator, the First-Party package is available. If any client is operated by another organization, Provider Interop is required ([18.3](specification.md#183-when-provider-interop-is-required)).
 3. Register each HCP Client, identifying its Client Operator by an identifier and a name the person can recognize ([3.2.8](specification.md#328-client-operator-and-provider-operator)).
@@ -77,7 +75,7 @@ The learner tells a tutoring application how much time they have to study. The a
 
     {
       "@context": ["https://hcp.example/contexts/v2"],
-      "schema": "https://hcp.example/spec/entry/2.0-draft-3.1",
+      "schema": "https://hcp.example/spec/entry/2.0",
       "id": "urn:uuid:3e8d2f61-0a4b-4c7e-9d15-6b2a8f0c4e97",
       "type": ["ContextEntry"],
       "subject": { "id": "did:example:subject-b7e2", "relationship": null },
@@ -96,7 +94,6 @@ The learner tells a tutoring application how much time they have to study. The a
         "dimension": "study_time"
       },
       "evidence": [],
-      "usePolicy": { "rules": {} },
       "record": {
         "status": "active",
         "version": 1,

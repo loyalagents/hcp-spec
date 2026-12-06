@@ -52,13 +52,14 @@
     "entries": {
       "type": "array",
       "items": {
-        "$ref": "entry.json"
-      }
+        "type": "object"
+      },
+      "description": "Entries in any schema the importing provider accepts (4.3); each validated against that schema."
     },
     "versions": {
       "type": "array",
       "items": {
-        "$ref": "entry.json"
+        "type": "object"
       }
     },
     "rules": {

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://hcp.example/schemas/2.0-draft-3/import-document.json",
+  "$id": "https://hcp.example/schemas/2.0-draft-4/import-document.json",
   "title": "HCP import document",
-  "description": "Incoming export envelope; entry schemas and restrictions are checked per entry, never silently dropped. Defined in 5.4.3 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
+  "description": "Incoming export envelope; entry schemas and restrictions are checked per entry, never silently dropped. Defined in 5.4.3 of the HCP v2 specification (2.0-draft-4); where this schema and the text differ, the text governs.",
   "type": "object",
   "properties": {
     "@context": {

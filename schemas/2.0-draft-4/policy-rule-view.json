@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://hcp.example/schemas/2.0-draft-3/policy-rule-view.json",
+  "$id": "https://hcp.example/schemas/2.0-draft-4/policy-rule-view.json",
   "title": "HCP policy rule view",
-  "description": "The complete authorized view of one rule. No content or other-controller state. Defined in 5.2.9, 5.4.4 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
+  "description": "The complete authorized view of one rule. No content or other-controller state. Defined in 5.2.9, 5.4.4 of the HCP v2 specification (2.0-draft-4); where this schema and the text differ, the text governs.",
   "type": "object",
   "properties": {
     "version": {

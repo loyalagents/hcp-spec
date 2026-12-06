@@ -40,39 +40,7 @@
       "$ref": "common.json#/$defs/assertion"
     },
     "classification": {
-      "type": "object",
-      "properties": {
-        "categories": {
-          "type": "array",
-          "items": {
-            "$ref": "common.json#/$defs/category"
-          },
-          "minItems": 1,
-          "uniqueItems": true
-        },
-        "dimension": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "permittedPurposes": {
-          "type": "array",
-          "items": {
-            "$ref": "common.json#/$defs/purposeCode"
-          },
-          "uniqueItems": true,
-          "minItems": 1
-        }
-      },
-      "required": [
-        "categories"
-      ],
-      "description": "HCP's classification of the entry (4.2, 4.2.6, 4.5)."
+      "$ref": "common.json#/$defs/classification"
     },
     "standing": {
       "type": "object",
@@ -181,10 +149,7 @@
           }
         ]
       }
-    },
-    "usePolicy": false,
-    "ruleToken": false,
-    "policyHistory": false
+    }
   },
   "required": [
     "ref",

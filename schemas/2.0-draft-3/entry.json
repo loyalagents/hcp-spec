@@ -12,7 +12,7 @@
       ]
     },
     "schema": {
-      "const": "https://hcp.example/spec/entry/2.0-draft-3.1"
+      "const": "https://hcp.example/spec/entry/2.0"
     },
     "id": {
       "$ref": "common.json#/$defs/urnUuid"
@@ -303,42 +303,13 @@
         },
         "metadata": {
           "type": "object"
-        },
-        "deprecated": {
-          "const": true,
-          "description": "Provider-maintained retained deprecation, including when a higher-priority lifecycle status masks it (4.2.4)."
         }
       },
       "required": [
         "status",
         "version",
         "provenance"
-      ],
-      "allOf": [
-        {
-          "if": {
-            "required": [
-              "deprecated"
-            ]
-          },
-          "then": {
-            "properties": {
-              "status": {
-                "enum": [
-                  "deprecated",
-                  "expired",
-                  "revoked",
-                  "suspended",
-                  "deleted"
-                ]
-              }
-            }
-          }
-        }
       ]
-    },
-    "usePolicy": {
-      "$ref": "common.json#/$defs/usePolicy"
     }
   },
   "required": [
@@ -349,41 +320,6 @@
     "content",
     "assertion",
     "classification",
-    "record",
-    "usePolicy"
-  ],
-  "allOf": [
-    {
-      "if": {
-        "required": [
-          "usePolicy"
-        ],
-        "properties": {
-          "usePolicy": {
-            "required": [
-              "rules"
-            ],
-            "properties": {
-              "rules": {
-                "required": [
-                  "issuer"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "assertion": {
-            "properties": {
-              "declarationType": {
-                "const": "issuer-attested"
-              }
-            }
-          }
-        }
-      }
-    }
+    "record"
   ]
 }

@@ -13,7 +13,7 @@ Usage: python3 -I tools/check_schemas.py SCHEMA_DIR SOURCE_DIR
 - Cross-member rules: a VC Evidence entry's content.evidence points at an item whose role is content,
   and the credential's subject is the entry's subject (14.2).
 - The MCP tools' inputSchemas (10.3) are valid JSON Schemas.
-- Draft 3 adds selected request-purpose, HTTP mapping/header/problem, fixed completion-shape,
+- Draft 4 adds selected request-purpose, HTTP mapping/header/problem, fixed completion-shape,
   and MCP structured/text consistency checks. These do not test provider runtime behavior.
 Prints PASS/FAIL lines and a list of findings; exit 1 on any FAIL.
 """
@@ -36,6 +36,7 @@ for root, _, files in os.walk(SD):
             schemas[s['$id']] = s
 registry = Registry().with_resources([(i, Resource.from_contents(s)) for i, s in schemas.items()])
 BASE = next(iter(schemas)).rsplit('/', 1)[0].replace('/operations', '') + '/'
+D4 = int(BASE.rstrip('/').rsplit('-', 1)[1]) >= 4
 def sid(name): return BASE + name + '.json'
 bad = []
 for i, s in schemas.items():
@@ -185,7 +186,7 @@ check(not errs, '6.1.5.1 narrowed detail validates against common#accessDetail '
 template('standing-rule', ex('6.3'), '6.3 standing rule')
 template('disclosure', ex('7.4'), '7.4 disclosure')
 # 8.2 shows the stored event, not the scoped read/export projection in 17.7.
-template('audit-event', ex('8.2'), '8.2 audit event', '#/$defs/storedEvent' if _OLD else '')
+template('audit-event', ex('8.2'), '8.2 audit event', '#/$defs/storedEvent' if D4 else '')
 validate('operations/query-request', ex('9.4.1', 0), '9.4.1 query request')
 (template if is_template(ex('9.4.1', 1)) else validate)('operations/query-result', ex('9.4.1', 1), '9.4.1 query result')
 (template if is_template(ex('9.4.2')) else validate)('operations/get-entry-result', ex('9.4.2'), '9.4.2 get entry result')
@@ -238,10 +239,10 @@ for sec in ('10.3.1', '10.3.2', '10.3.3', '10.3.4', '10.3.5') + (('10.3.6',) if 
     except Exception as e: ok = False
     check(ok, f'{sec} {t["name"]}: inputSchema is valid JSON Schema 2020-12')
 
-# Draft 3 completion is an exact, content-free result, never an ordinary read.
+# Draft 4 completion is an exact, content-free result, never an ordinary read.
 # These are artifact checks, not evidence that a provider committed or authorized
 # an operation. The request/release cases in 5.6 and 9.6 need runtime tests.
-if _OLD is not None:
+if D4:
     # A selected mutation purpose is request metadata, separate from future-use
     # restrictions. Grant authorization and audit production remain runtime rules.
     purpose = 'https://purposes.example/trip-planning'
@@ -261,7 +262,7 @@ if _OLD is not None:
     check(bool(re.search(r'^    POST /v2/entries/[^/?\s]+/withdrawal HTTP/1\.1$', withdrawal_section, re.M)),
           '9.4.5 soft-withdrawal request example uses the POST mapping')
     create = {
-        'schema': 'https://hcp.example/spec/entry/2.0-draft-3.1',
+        'schema': 'https://hcp.example/spec/entry/2.0-draft-4.1',
         'subject': {'id': 'urn:uuid:9a4b6c8d-2e1f-4a61-8b57-97ad11cc843f'},
         'content': {'profile': 'https://hcp.example/spec/profiles/general-context/2.0',
                     'value': 'I prefer an aisle seat.'},
@@ -295,7 +296,7 @@ if _OLD is not None:
             validate('operations/' + operation + '-request', ex(sec), sec + ' explicit-purpose request')
 
     name = 'operations/completion-result'
-    check(sid(name) in schemas, 'Draft 3 publishes the completion-only result schema')
+    check(sid(name) in schemas, 'Draft 4 publishes the completion-only result schema')
     if sid(name) in schemas:
         minimal = {'outcome': 'committed', 'representation': 'not-included'}
         validate(name, ex('5.6'), '5.6 exact completion-only example')
@@ -339,7 +340,7 @@ if _OLD is not None:
         http_section = open(os.path.join(SRC, 's9.md'), encoding='utf-8').read().split('### 9.4.3 Create', 1)[1].split('### 9.4.4 Revise', 1)[0]
         header_match = re.search(r'    HTTP/1\.1 200 OK\n((?:    [^\n]+\n)+)\n', http_section)
         headers = dict(line.strip().split(': ', 1) for line in header_match[1].splitlines()) if header_match else {}
-        check(headers == {'Content-Type': 'application/ld+json', 'HCP-Version': '2.0-draft-3.1'},
+        check(headers == {'Content-Type': 'application/ld+json', 'HCP-Version': '2.0-draft-4.1'},
               '9.4.3 completion uses HTTP 200 with version/media headers and no resource headers')
         envelope = ex('10.3')
         check(envelope.get('jsonrpc') == '2.0' and envelope.get('id') == 7 and
@@ -396,12 +397,12 @@ if _OLD is not None:
     section = open(os.path.join(SRC, 's9.md'), encoding='utf-8').read().split('## 9.6 Idempotency', 1)[1].split('## 9.7 Errors', 1)[0]
     header_match = re.search(r'    HTTP/1\.1 503 Service Unavailable\n((?:    [^\n]+\n)+)\n', section)
     headers = dict(line.strip().split(': ', 1) for line in header_match[1].splitlines()) if header_match else {}
-    check(headers == {'Content-Type': 'application/problem+json', 'HCP-Version': '2.0-draft-3.1', 'Retry-After': '1'},
+    check(headers == {'Content-Type': 'application/problem+json', 'HCP-Version': '2.0-draft-4.1', 'Retry-After': '1'},
           '9.6 temporary HTTP example carries Retry-After and no resource-specific headers')
 
 # #38 artifact checks. Authorization, token freshness, ordering and durable
 # completion remain provider-runtime obligations, not JSON Schema claims.
-if _OLD is not None:
+if D4:
     care = 'https://purposes.example/care'
     research = 'https://purposes.example/research'
     sample = copy.deepcopy(ex('11.4'))
@@ -660,11 +661,11 @@ if _OLD is not None:
             except ValueError as error:
                 check(False, heading + ' malformed JSON: ' + str(error))
     requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /v2/[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)*)', http_source, re.M)
-    check(bool(requests) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in requests),
+    check(bool(requests) and all('HCP-Version: 2.0-draft-4.1' in headers for headers in requests),
           'every shown client-to-provider HCP HTTP request selects the amended wire contract')
     responses = re.findall(r'^    HTTP/1\.1 [^\n]+\n((?:    [^\n]+\n)*)',
                            http_source.split('## 9.9 ', 1)[0], re.M)
-    check(bool(responses) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in responses),
+    check(bool(responses) and all('HCP-Version: 2.0-draft-4.1' in headers for headers in responses),
           'every shown provider operation response carries the HCP version')
     notification = re.search(r'^    POST /hcp/events HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
     check(notification is not None and 'HCP-Version:' not in notification[1],
@@ -675,7 +676,7 @@ if _OLD is not None:
     # its actual output, including the normative registry used by implementers.
     import make_pages
     with tempfile.TemporaryDirectory(prefix='hcp-pages-check-') as output:
-        make_pages.main(SRC, output, '2.0-draft-3')
+        make_pages.main(SRC, output, '2.0-draft-4')
         published = open(os.path.join(output, 'specification.md'), encoding='utf-8').read()
     for label, requirement in (
         ('wire contract', 'Clients MUST select/check the amended contract'),
@@ -692,7 +693,7 @@ if _OLD is not None:
         ('principal operation boundary', 'Only management authority for the Authorizing Principal or an authorized delegate'),
         ('policy approval', 'It MUST be separately and affirmatively approved; existing grants do not acquire it automatically.'),
         ('issuer HTTP address', '`{entryId}` MUST be a ref under the acting grant'),
-        ('MCP compatibility', 'the MCP host MUST verify that the provider\'s discovery document advertises `hcp_version: "2.0-draft-3.1"`'),
+        ('MCP compatibility', 'the MCP host MUST verify that the provider\'s discovery document advertises `hcp_version: "2.0-draft-4.1"`'),
         ('policy extension rejection', 'Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted.')):
         check(requirement in published, label + ' requirement survives reading-page generation')
     registry_rows = {cells[0].strip(): cells[1].strip()

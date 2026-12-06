@@ -15,4 +15,4 @@ jobs:
       - name: Reading pages match their source
         run: |
           make pages
-          git diff --exit-code -- spec/2.0-draft-3/
+          git diff --exit-code -- spec/2.0-draft-4/

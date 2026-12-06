@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "export": {
-      "$ref": "../import-document.json"
+      "$ref": "../export.json"
     },
     "dryRun": {
       "type": "boolean"

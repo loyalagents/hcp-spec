@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://hcp.example/schemas/2.0-draft-3/operations/issuer-policy-read-request.json",
+  "$id": "https://hcp.example/schemas/2.0-draft-4/operations/issuer-policy-read-request.json",
   "title": "Issuer policy read request",
-  "description": "Issuer policy read request. Defined in 5.2.9 of the HCP v2 specification (2.0-draft-3); where this schema and the text differ, the text governs.",
+  "description": "Issuer policy read request. Defined in 5.2.9 of the HCP v2 specification (2.0-draft-4); where this schema and the text differ, the text governs.",
   "type": "object",
   "properties": {
     "ref": {
