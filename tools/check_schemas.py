@@ -43,8 +43,8 @@ for i, s in schemas.items():
     except Exception as e: bad.append((i, str(e)[:100]))
 check(not bad, f'{len(schemas)} schemas are valid JSON Schema 2020-12 {bad}')
 
-def validator(name):
-    return Draft202012Validator({'$ref': sid(name)}, registry=registry, format_checker=FormatChecker())
+def validator(name, fragment=''):
+    return Draft202012Validator({'$ref': sid(name) + fragment}, registry=registry, format_checker=FormatChecker())
 unres = []
 for i in schemas:
     try: validator(i[len(BASE):-5]).is_valid({})
@@ -439,9 +439,37 @@ if _OLD is not None:
     stored_extension = copy.deepcopy(historical_event)
     stored_extension['participants']['initiator']['extension'] = 'retained historical field'
     validate('audit-event', stored_extension, 'stored event identity extensions remain preserved')
-    for field in ('data', 'entryId', 'relatedEntryId', 'disclosed', 'purposeDescription'):
-        check(not validator('audit-event').is_valid({**delegate_summary, field: {}}),
+    withheld_summary_fields = {
+        'eventId': historical_event['eventId'], 'entryId': sample['id'], 'relatedEntryId': sample['id'],
+        'disclosed': [{'entryId': sample['id'], 'version': 1, 'useUntil': '2026-11-02T12:00:00Z'}],
+        'purposeDescription': 'withheld conflict details', 'data': historical_event['data']}
+    summary_validator = validator('audit-event', '#/$defs/delegateSummary')
+    for field, value in withheld_summary_fields.items():
+        check(not summary_validator.is_valid({**delegate_summary, field: value}),
               'delegate summary cannot carry withheld field ' + field)
+    for participant in ('provider', 'requestingParty', 'authorizingPrincipal', 'model'):
+        detailed = copy.deepcopy(delegate_summary)
+        detailed['participants'][participant] = {'id': 'withheld-party'}
+        check(not summary_validator.is_valid(detailed), 'delegate summary excludes participant ' + participant)
+    former_summary = {'eventType': 'grant.expired', 'timestamp': historical_event['timestamp'],
+                      'client': {'id': 'grant-client', 'operator': {'id': 'grant-operator'}},
+                      'categories': ['education'], 'purpose': None}
+    validate('audit-event', former_summary, 'former-delegate summary identifies the grant client independently of initiator')
+    validate('audit-event', {k: v for k, v in former_summary.items() if k != 'client'},
+             'retained older summary does not invent an unavailable grant binding')
+    former_definition = schemas[sid('audit-event')].get('$defs', {}).get('formerDelegateSummary')
+    check(former_definition is not None, 'audit schema includes the former-delegate summary alternative')
+    if former_definition is not None:
+        former_validator = validator('audit-event', '#/$defs/formerDelegateSummary')
+        for field, value in {**withheld_summary_fields, 'participants': summary_with_operator['participants']}.items():
+            check(not former_validator.is_valid({**former_summary, field: value}),
+                  'former-delegate summary cannot carry withheld field ' + field)
+        for path in (('client',), ('client', 'operator')):
+            detailed = copy.deepcopy(former_summary)
+            target = detailed
+            for part in path: target = target[part]
+            target['entryId'] = sample['id']
+            check(not former_validator.is_valid(detailed), 'former-delegate identity rejects nested details: ' + '.'.join(path))
     for extra, allowed in (({'version': 1, 'rule': 'principal'}, True),
                            ({'version': 1}, False), ({'rule': 'principal'}, False)):
         event = {**historical_event, 'data': {**historical_event['data'], **extra}}
@@ -513,6 +541,10 @@ if _OLD is not None:
             for supplied in (value, None):
                 check(not v.is_valid({**tool_requests[operation], field: supplied}),
                       'MCP ' + operation + ' rejects unsupported Core input ' + field + ' ' + repr(supplied))
+        for marker in (True, False, None):
+            for member in ({'deprecated': marker}, {'record': {'deprecated': marker}}):
+                check(not v.is_valid({**tool_requests[operation], **member}),
+                      'MCP ' + operation + ' rejects caller-controlled deprecation ' + repr(member))
         if operation != 'create':
             for field in ('categories', 'basis', 'relationships'):
                 check(not v.is_valid({**tool_requests[operation], field: []}),
@@ -596,6 +628,8 @@ if _OLD is not None:
     validate('export', masked_export, 'export carries masked deprecation and unmodified historical audit')
     validate('export', {**exported, 'audit': [delegate_summary]},
              'delegated export can carry the authorized restriction-event summary')
+    validate('export', {**exported, 'audit': [former_summary]},
+             'audit export schema can represent the authorized former-delegate summary')
     for targets, allowed in (([sample['id']], True), (['r_client_ref'], False),
                               ([sample['id'], sample['id']], False), ([], False)):
         event = {**historical_event, 'eventType': 'context.created',
@@ -625,10 +659,10 @@ if _OLD is not None:
                 validate(schema_name, example, heading + ' published example')
             except ValueError as error:
                 check(False, heading + ' malformed JSON: ' + str(error))
-    requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /v2/[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
+    requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /v2/[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)*)', http_source, re.M)
     check(bool(requests) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in requests),
           'every shown client-to-provider HCP HTTP request selects the amended wire contract')
-    responses = re.findall(r'^    HTTP/1\.1 [^\n]+\n((?:    [^\n]+\n)+)',
+    responses = re.findall(r'^    HTTP/1\.1 [^\n]+\n((?:    [^\n]+\n)*)',
                            http_source.split('## 9.9 ', 1)[0], re.M)
     check(bool(responses) and all('HCP-Version: 2.0-draft-3.1' in headers for headers in responses),
           'every shown provider operation response carries the HCP version')

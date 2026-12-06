@@ -535,10 +535,18 @@ if D3:
         'categories': arr(c('category')), 'purpose': nullable(c('purposeCode'))},
         ['eventType', 'timestamp', 'participants'], additionalProperties=False,
         description='Authorized active-delegate disclosure summary only (17.7); never a newly recorded audit event.')
+    former_summary = obj({
+        'eventType': S, 'timestamp': DT,
+        'client': obj({'id': S, 'operator': obj({'id': S}, ['id'], additionalProperties=False)},
+                      ['id', 'operator'], additionalProperties=False),
+        'categories': arr(c('category')), 'purpose': nullable(c('purposeCode'))},
+        ['eventType', 'timestamp'], additionalProperties=False,
+        description='Authorized former-delegate read/export summary (17.7), using the event-time grant client, not the initiator. Client omission is only for retained older history whose binding cannot be established; new events must retain the binding. Never a newly recorded event.')
     audit.clear()
     audit.update(metadata)
-    audit['$defs'] = {'storedEvent': stored_event, 'delegateSummary': delegate_summary}
-    audit['anyOf'] = [{'$ref': '#/$defs/storedEvent'}, {'$ref': '#/$defs/delegateSummary'}]
+    audit['$defs'] = {'storedEvent': stored_event, 'delegateSummary': delegate_summary,
+                      'formerDelegateSummary': former_summary}
+    audit['anyOf'] = [{'$ref': '#/$defs/' + name} for name in audit['$defs']]
 
 for name, s in schemas.items():
     p = os.path.join(OUT, name + '.json'); os.makedirs(os.path.dirname(p), exist_ok=True)

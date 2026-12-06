@@ -66,8 +66,8 @@ Identifiers use the placeholder namespace (1.7). Dates are given in each draft's
 | Artifact | Identifier | Needed for | Notes |
 |----------------------------|-------------------------------------------|----------------------------------------------|---------------------------------------------------|
 | Entry JSON Schema | https://hcp.example/schemas/2.0-draft-3/entry.json | Validating entries (4.1.1, 11.1) | The suite's first function depends on it (20) |
-| Core schemas | https://hcp.example/schemas/2.0-draft-3/ | The MCP tools' `inputSchema` and `outputSchema` (10.3) | One request and one result schema per operation (5) |
-| Audit event and discovery schemas | https://hcp.example/schemas/2.0-draft-3/audit-event.json, .../discovery.json | Testing the audit log (8.2) and the discovery document (19) | Used by the conformance suite (20) |
+| Core schemas | https://hcp.example/schemas/2.0-draft-3/ | The MCP tools' `inputSchema` and `outputSchema` (10.3) | Schemas for applicable requests and results (5) |
+| Audit event and discovery schemas | https://hcp.example/schemas/2.0-draft-3/audit-event.json, .../discovery.json | Testing stored audit events and authorized summary views (8.2, 17.7), and the discovery document (19) | Schema alternatives do not establish disclosure authority; used by the conformance suite (20) |
 | Problem-type namespace | https://hcp.example/problems/ | HTTP error responses (9.7) | The type names are normative here and testable without the namespace resolving |
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry (4.2) | Not a processing requirement (4.1.1) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims (18.1) | Compared as exact strings; need not resolve (1.7) |

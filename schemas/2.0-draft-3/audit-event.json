@@ -412,6 +412,65 @@
       ],
       "additionalProperties": false,
       "description": "Authorized active-delegate disclosure summary only (17.7); never a newly recorded audit event."
+    },
+    "formerDelegateSummary": {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "client": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "operator": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "operator"
+          ],
+          "additionalProperties": false
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/category"
+          }
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "$ref": "common.json#/$defs/purposeCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "eventType",
+        "timestamp"
+      ],
+      "additionalProperties": false,
+      "description": "Authorized former-delegate read/export summary (17.7), using the event-time grant client, not the initiator. Client omission is only for retained older history whose binding cannot be established; new events must retain the binding. Never a newly recorded event."
     }
   },
   "anyOf": [
@@ -420,6 +479,9 @@
     },
     {
       "$ref": "#/$defs/delegateSummary"
+    },
+    {
+      "$ref": "#/$defs/formerDelegateSummary"
     }
   ]
 }

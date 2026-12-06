@@ -22,6 +22,8 @@ Draft 4 will take in comments on Draft 3, the findings of the HCP Development an
 
 This table is not a complete readiness checklist. Open technical questions include [E2E confidentiality and delivery (#22)](https://github.com/loyalagents/hcp-spec/issues/22) and [hard deletion and replay (#23)](https://github.com/loyalagents/hcp-spec/issues/23). Their remedies and implications for a final release remain subject to review.
 
+Inference about out-of-scope memories through ordinary write, import and preview outcomes is tracked in [#75](https://github.com/loyalagents/hcp-spec/issues/75), with the current limitation described in 21.4. Permission-policy separation does not resolve that question. No new import permission, delegated-import ban or conflict-processing redesign is selected by this amendment.
+
 The working amendment for [mutation authority (#38)](https://github.com/loyalagents/hcp-spec/issues/38) separates content-write and policy authority, defines all-current-category revision/withdrawal checks, and introduces version-specific use policies with direct rule administration (4.2.6, 5.2.9, 5.4.4). Its wire contract is `2.0-draft-3.1`; adoption requires explicit client version checks. It is not a claim of implementation conformance. [In-flight revocation (#2)](https://github.com/loyalagents/hcp-spec/issues/2) tracks the remaining handoff and ordering questions. Maintainers and implementers should revisit these issues before treating the affected draft behavior as final.
 
 ## P1.2 Done in Draft 2
