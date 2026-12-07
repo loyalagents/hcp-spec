@@ -17,6 +17,28 @@
     },
     "purpose": {
       "$ref": "../common.json#/$defs/purposeCode"
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "deprecated": false
+      }
+    },
+    "permittedPurposes": false,
+    "usePolicy": false,
+    "narrowPurposes": false,
+    "issuerPurposes": false,
+    "assertion": {
+      "type": "object",
+      "properties": {
+        "permittedPurposes": false
+      }
+    },
+    "classification": {
+      "type": "object",
+      "properties": {
+        "permittedPurposes": false
+      }
     }
   },
   "required": [

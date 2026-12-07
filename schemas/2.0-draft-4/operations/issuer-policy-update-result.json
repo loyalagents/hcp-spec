@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hcp.example/schemas/2.0-draft-4/operations/issuer-policy-update-result.json",
+  "title": "Issuer policy update result",
+  "description": "Issuer policy update result. Defined in 5.2.9 of the HCP v2 specification (2.0-draft-4); where this schema and the text differ, the text governs.",
+  "anyOf": [
+    {
+      "$ref": "../policy-rule-view.json"
+    },
+    {
+      "$ref": "completion-result.json"
+    }
+  ],
+  "$comment": "5.6 and 9.6 govern when completion is permitted. Schema validity alone does not establish commit or authority; dry-run import and hard deletion do not gain this alternative."
+}

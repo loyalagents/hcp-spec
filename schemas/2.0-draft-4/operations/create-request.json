@@ -9,7 +9,7 @@
       "$ref": "../common.json#/$defs/purposeCode"
     },
     "schema": {
-      "const": "https://hcp.example/spec/entry/2.0"
+      "const": "https://hcp.example/spec/entry/2.0-draft-4.1"
     },
     "subject": {
       "type": "object",
@@ -111,12 +111,36 @@
               "target"
             ]
           }
-        }
+        },
+        "deprecated": false
       },
       "required": [
         "provenance"
       ]
-    }
+    },
+    "narrowPurposes": {
+      "type": "array",
+      "items": {
+        "$ref": "../common.json#/$defs/purposeCode"
+      },
+      "uniqueItems": true
+    },
+    "issuerPurposes": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "../common.json#/$defs/purposeCode"
+          },
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "usePolicy": false,
+    "permittedPurposes": false
   },
   "required": [
     "schema",
@@ -127,5 +151,28 @@
     "record",
     "purpose"
   ],
-  "$comment": "purpose is request metadata, not a stored entry member (6.1.5.2). An entry in the form of 4.2 carrying the fields of 5.2.3 and omitting those the provider assigns (9.4.3). assertedBy.id is required except for person-declared entries and credential content (5.2.3); that rule depends on content and is checked by the provider."
+  "$comment": "purpose is request metadata, not a stored entry member (6.1.5.2). An entry in the form of 4.2 carrying the fields of 5.2.3 and omitting those the provider assigns (9.4.3). assertedBy.id is required except for person-declared entries and credential content (5.2.3); that rule depends on content and is checked by the provider. Policy inputs follow 4.2.6; omitted revision declaration type and all current authority are checked by the provider.",
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "issuerPurposes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "assertion": {
+            "properties": {
+              "declarationType": {
+                "const": "issuer-attested"
+              }
+            },
+            "required": [
+              "declarationType"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }
