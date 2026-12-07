@@ -113,7 +113,7 @@ HCP defines:
 - Two bindings: HTTP, for server-to-server integration and the person's own management, and MCP, for agent-native access (9, 10)
 - Profiles that add stricter rules for a domain (health, education), a security posture, a type of evidence, or authority held by someone other than the person (11--17)
 - Conformance claims and packages, a discovery document, and conformance testing (18--20)
-- Guides for pilots and deployments (G1--G5)
+- Guides for pilots and deployments (G1--G6)
 
 ## I7 What HCP Does Not Cover
 
