@@ -14,7 +14,7 @@ check: schemas
 
 docx:
 	mkdir -p out
-	for f in $(FILES); do cat $(SPEC)/$$f; printf '\n'; done > out/$(DRAFT).md
+	for f in $(FILES); do [ -f $(SPEC)/$$f ] || continue; cat $(SPEC)/$$f; printf '\n'; done > out/$(DRAFT).md
 	python3 -I tools/build.py template/template.docx out/$(DRAFT).md "out/Human Context Protocol -- v2 $(DRAFT).docx" "$(HEADER)"
 
 pages:

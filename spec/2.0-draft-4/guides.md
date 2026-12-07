@@ -276,6 +276,176 @@ An organization with many agents and many staff may hold context about its own s
 - **Language and literacy.** What the person is told before approving ([6.1.6](specification.md#616-authorization-is-distinct-from-authentication)) is given in a language they read or hear comfortably, and in plain words. A disclosure that is accurate but not understood does not inform anyone.
 - **Help without handing over control.** Someone helping a person, such as a relative or a health worker, can read the screen aloud; the approval remains the person's own act. Where another person is to decide for them, that is a delegation ([17](specification.md#17-delegated-authorization-profile)), recorded as one.
 - **Cost.** Data costs money. Approval and queries that need little bandwidth ([G5.3](#g53-low-connectivity)) keep HCP usable where data is expensive.
+# G6. Carrying HCP as Trust Task Documents
+
+This section is informative. It shows how HCP's Core operations, results, errors and revocation notification map onto Trust Task documents, for implementers who carry HCP that way rather than over the HTTP or MCP Binding, for example between parties that reach each other by DID over TSP or DIDComm. Nothing in it is a requirement of this specification.
+
+A carriage of this kind is not a binding. It is outside HCP's two bindings ([1.5](specification.md#15-bindings-and-transports)), it claims no binding identifier ([1.7](specification.md#17-conformance-identifiers), [18.1](specification.md#181-claims)), and every Core rule applies to it in full. Where the HTTP Binding states a rule only for HTTP, such as the `Idempotency-Key` header ([9.6](specification.md#96-idempotency)) or SET push delivery ([9.9](specification.md#99-revocation-notification-delivery)), the carriage meets the Core requirement behind it by its own means. G6.4 to G6.8 say how.
+
+The task specifications described here form the `hcp` family of the Trust Task registry (https://trusttasks.org/). An implementer drafted them from Draft 3, and they carry `2.0-draft-3`; HCP's editors have not reviewed them. They are drafts and may change. Where they and this specification differ, this specification governs.
+
+## G6.1 The Carriage
+
+A Trust Task document (Trust Tasks §4) is one JSON object. Its `type` is a Type URI naming the task specification and version it conforms to, and its `payload` carries the task's fields. Framework members around the payload carry what a binding would carry in its protocol: `issuer` and `recipient` identify the parties, `id` identifies the document, `threadId` correlates a reply with its request, `issuedAt` and `expiresAt` bound when it may be accepted, and `proof` is a Data Integrity proof by the issuer. A success reply has the request's Type URI with the fragment `#response`. A failure is a separate document of type `trust-task-error`.
+
+The family follows the framework's rules for a carried protocol (Trust Tasks §9.4):
+
+- **One task per operation.** Each HCP operation has its own task specification, with its own Type URI, payload schema and error codes. No task defines an operation HCP does not define.
+- **A field mapping, and no new meaning.** Each task states the payload member that carries each HCP field. It may rename a field, and says so where it does. It does not change what any field means.
+- **Answers are outcomes.** Every answer the operation can give, a negative one included, is in the success reply. An error reply says only that the operation was not performed.
+- **Versions move together.** Each task names the HCP draft it carries. A later HCP draft that changes an operation's fields or answers is carried by a new version of the task.
+
+The planes are unchanged ([1.6](specification.md#16-context-plane-and-governance-plane)). A governance task is performed only for a Management Client acting for the Authorizing Principal, and any other caller receives not authorized ([6.1.9](specification.md#619-governance-operations)). A grant held by a Context Client never authorizes a governance task.
+
+## G6.2 Type URIs
+
+A Type URI has the form `https://trusttasks.org/spec/hcp/<operation>/<version>`. The version is the task specification's version, not HCP's; each version names the HCP draft it carries. It takes the place of the `HCP-Version` header ([9.3](specification.md#93-general-requirements)), and a provider that does not serve the version a request names answers with unsupported version ([G6.6](#g66-errors)).
+
+The table lists the latest version of each task when this guide was written. Every request from a client also carries `accessToken`, except where G6.4 says otherwise. The revocation notification carries none.
+
+| Operation | Plane | `type`, under `https://trusttasks.org/spec/` | Request payload | Success reply payload |
+|-----------------------------|------------|------------------------------------|---------------------------------------------|---------------------------------------------|
+| Query ([5.2.1](specification.md#521-query)) | Context | `hcp/entries/query/0.1` | The fields of 5.2.1 | The fields of 5.2.1, with `timestamp` named `respondedAt` |
+| Get entry ([5.2.2](specification.md#522-get-entry)) | Context | `hcp/entries/get/0.3` | `ref` or `entryId`, `purpose`, `purposeDescription`, `version` | `entry`, `retrievalId`, `minimization`, `directives`, `respondedAt` |
+| Create ([5.2.3](specification.md#523-create)) | Context | `hcp/entries/create/0.2` | The fields of 5.2.3 | `entry`, or `completion` ([5.6](specification.md#56-completion-and-response-disclosure)) |
+| Revise ([5.2.4](specification.md#524-revise)) | Context | `hcp/entries/revise/0.3` | The fields of 5.2.4 | `entry`, or `completion` |
+| Withdraw ([5.2.5](specification.md#525-withdraw)) | Context | `hcp/entries/withdraw/0.3` | `ref` or `entryId`, `reason`, `purpose` | `ref` or `entryId`, `status`, `respondedAt`; or `completion` |
+| Read own grant ([5.2.6](specification.md#526-read-own-grant)) | Context | `hcp/grants/read-own/0.1` | `accessToken` alone | `grant`, `directives` |
+| Relinquish own grant ([5.2.7](specification.md#527-relinquish-own-grant)) | Context | `hcp/grants/relinquish/0.1` | `grantId` | Empty |
+| Report onward sharing ([5.2.8](specification.md#528-report-onward-sharing)) | Context | `hcp/shares/report/0.1` | `recipient`, `refs`, `purpose`, `sharedAt` | Empty |
+| List grants ([5.4](specification.md#54-governance-operations), [6.1.5](specification.md#615-grant-representation)) | Governance | `hcp/grants/list/0.1` | `status`, `cursor`, `limit` | `grants`, `nextCursor` |
+| Revoke grant ([6.2](specification.md#62-revocation)) | Governance | `hcp/grants/revoke/0.1` | `grantId` | Empty |
+| Read audit log ([8.3](specification.md#83-access-to-the-audit-log)) | Governance | `hcp/audit/read/0.1` | `client`, `category`, `eventType`, `from`, `to`, `cursor`, `limit` | `events`, `nextCursor` |
+| Export ([5.4.1](specification.md#541-export)) | Governance | `hcp/export/0.1` | `excludeDeleted`, `includeVersions`, `includeAudit` | `export`, the document of 5.4.1 |
+| Import ([5.4.3](specification.md#543-import)) | Governance | `hcp/import/0.2` | `export`, `dryRun`, `categoryMap` | `outcomes`, `dryRun`; or `completion` |
+| Disclosure summary ([8.6](specification.md#86-disclosure-summary)) | Governance | `hcp/disclosures/summary/0.2` | `client`, `category`, `from`, `to`, `cursor`, `limit` | `clients`, `nextCursor` |
+| Hard delete ([5.4.2](specification.md#542-hard-deletion)) | Governance | `hcp/entries/hard-delete/0.1` | `entryId` | `entryId`, `hardDeleted`, `respondedAt` |
+| Confirm or reject ([3.8](specification.md#38-confirmation)) | Governance | `hcp/entries/confirm/0.1` | `entryId`, `disposition`, `expectedVersion` | `entry` |
+| Change categories ([4.2.1](specification.md#421-mutability)) | Governance | `hcp/entries/set-categories/0.1` | `entryId`, `categories`, `expectedVersion` | `entry` |
+| Restrict purposes ([4.2.6](specification.md#426-permitted-purposes)) | Governance | `hcp/entries/restrict-purposes/0.1` | `entryId`, `permittedPurposes`, `expectedVersion` | `entry` |
+| List standing rules ([6.3](specification.md#63-standing-rules)) | Governance | `hcp/rules/list/0.1` | Nothing else | `rules` |
+| Set a standing rule ([6.3](specification.md#63-standing-rules)) | Governance | `hcp/rules/set/0.1` | `operators`, `requires`, `categories` | `rule` |
+| Remove a standing rule ([6.3](specification.md#63-standing-rules)) | Governance | `hcp/rules/remove/0.1` | `ruleId` | Empty |
+| List directives ([6.4](specification.md#64-directives)) | Governance | `hcp/directives/list/0.1` | Nothing else | `directives` |
+| Set a directive ([6.4](specification.md#64-directives)) | Governance | `hcp/directives/set/0.1` | `action`, `effect`, `text`, `categories`, `operators` | `directive` |
+| Remove a directive ([6.4](specification.md#64-directives)) | Governance | `hcp/directives/remove/0.1` | `directiveId` | Empty |
+| List delegations ([17.2](specification.md#172-delegations)) | Governance | `hcp/delegations/list/0.1` | `status` | `delegations` |
+| Relinquish or end a delegation ([17.6](specification.md#176-ending-a-delegation)) | Governance | `hcp/delegations/end/0.1` | `delegationId` | Empty |
+| Revocation notification ([6.2.3](specification.md#623-revocation-notification)) | Provider to client | `hcp/grants/revoked/0.1` | `noticeId`, `grantId`, `revokedAt`, `reason` | Empty |
+
+The family also has tasks that carry no HCP operation, and so declare none: a grant request and the person's election of persistence ([G6.4](#g64-parties-and-authentication)), token renewal, and the chunked transfer of an export or import too large for one document ([G6.9](#g69-transports)). They meet requirements HCP states as outcomes, and are not part of this mapping.
+
+## G6.3 Fields
+
+The same conventions hold across the family:
+
+- **Path and query parameters** become payload members of the same name: `{entryId}` becomes `entryId`, and `{grantId}` becomes `grantId`. Body fields are carried unchanged, in HCP's shapes. Entries, disclosures, grants, directives, standing rules, delegations, audit events and the export document keep their HCP structure ([4.2](specification.md#42-entry), [7.4](specification.md#74-disclosures-to-context-clients), [6.1.5](specification.md#615-grant-representation), [6.4](specification.md#64-directives), [6.3](specification.md#63-standing-rules), [17.2](specification.md#172-delegations), [8.2](specification.md#82-log-entry-structure), [5.4.1](specification.md#541-export)).
+- **Export options** ([5.4.1](specification.md#541-export)) are three booleans named after the options, in place of the HTTP Binding's `include` and `exclude` parameters ([9.4.8](specification.md#948-export)).
+- **The response time** `timestamp` is named `respondedAt`, with the same meaning.
+- **An empty result**, such as the HTTP Binding's 204 with no body, is a success reply whose payload is `{}`. It is sent even where it carries nothing, so that the client knows the operation was performed.
+- **The completion-only result** ([5.6](specification.md#56-completion-and-response-disclosure)) is the member `completion`, holding `{ "outcome": "committed", "representation": "not-included" }`. Where it is sent, it is the payload's only member.
+- **Pagination** ([9.5](specification.md#95-pagination)) is carried in the payload as `cursor`, `limit` and `nextCursor`. On the last page, `nextCursor` is absent rather than null.
+- **The top level of each payload is closed.** A top-level member outside the mapping is refused, and each task sets size bounds of its own. The HCP shapes nested within stay open, as HCP's are ([A.3](specification.md#a3-extension-points)).
+
+## G6.4 Parties and Authentication
+
+| HCP role | Request | Success or error reply |
+|------------------------------------|-------------------|-------------------|
+| HCP Client, as a Context Client or a Management Client | `issuer` | `recipient` |
+| HCP Provider | `recipient` | `issuer` |
+
+For a revocation notification, the provider is the `issuer` and the client the `recipient` ([G6.8](#g68-revocation-notification)).
+
+Each party is named by a verifiable identifier, usually a DID. Every request carries a `proof` made with a key the `issuer` controls, and names its `recipient`, so that the proof binds the request to the provider it was meant for. The proof establishes who sent the request and that it is unaltered. It is not authorization, just as authentication is not authorization in HCP ([6.1.6](specification.md#616-authorization-is-distinct-from-authentication)).
+
+**Authorization evidence.** The access token that the HTTP Binding carries in the `Authorization` header ([9.3](specification.md#93-general-requirements)) is carried as the payload member `accessToken`. The provider validates it as it would over HTTP, and determines the grant's current status on every request ([6.2.2](specification.md#622-revocation-propagation)). The family adds one check: the provider refuses a token issued to a client other than the one the `issuer` identifies, so that a token copied from a stored or forwarded document is of no use to anyone else. This is stricter than the bearer model of 9.3, and weakens nothing in Core.
+
+**A Management Client without a token.** The family also lets a Management Client present no token. The provider then authenticates the `issuer` by the request's proof, as a Management Client the Authorizing Principal enrolled by authenticating for that purpose ([3.2.3](specification.md#323-hcp-client)), and refuses any other `issuer` with not authorized.
+
+**Where the token goes.** A client sends a token only to the provider identifier it obtained when the person connected it to the provider. The provider does not log the token, and where it keeps a request document as evidence, it replaces the token with its digest.
+
+**Obtaining a grant.** How a grant is obtained is defined by the authorization profiles, not by Core ([6.1.2](specification.md#612-how-grants-are-obtained)). The family's grant request task is an authenticated channel in the sense of 6.1.6: the Authorizing Principal approves through their Management Client, the separate election of persistence ([6.1.4](specification.md#614-grant-distinction-temporary-vs-persistent)) is a task of its own, and the approval is recorded as `grant.issued` with its modality. Which authorization profile and package such a provider can claim is outside this guide ([G6.10](#g610-discovery-and-conformance)).
+
+## G6.5 Correlation
+
+Every document has its own `id`, which is never reused. A reply carries a `threadId` equal to the request's `threadId`, or to the request's `id` where the request carried none. The client matches a reply to its request by `threadId`, not by a connection, which may not exist on a store-and-forward transport.
+
+A request that cannot be answered at once, such as a grant request waiting for the Authorizing Principal, is answered with a `trust-task-next-step` document, which leaves the exchange open. The client asks again on the same thread. An error reply names the document it answers in `inResponseTo`, so that a retained error can be attributed without the exchange.
+
+## G6.6 Errors
+
+The provider does not send HCP's error object ([5.5](specification.md#55-errors)) or the HTTP Binding's problem details ([9.7](specification.md#97-errors)). It sends a `trust-task-error` document whose `code` is the Trust Task code below, whose `message` is subject to the same limits as the error's `detail`, and whose `retryable` says whether the same document may be sent again.
+
+| Core error ([5.5](specification.md#55-errors)) | Code | Trust Task error |
+|-----------------------|------------------------|------------------------------------------------------------------|
+| invalid request | `malformed-request` | `malformedRequest` |
+| unauthenticated | `invalid-token` | `hcp:invalidToken`, not retryable. A request presenting evidence issued under a revoked grant also receives it ([6.2.2](specification.md#622-revocation-propagation)). |
+| not authorized | `scope-denied` | `permissionDenied`, with one fixed `message` whatever the reason, so that it does not disclose which ([5.5](specification.md#55-errors)) |
+| conflict | `idempotency-conflict` | `idConflict`: a document `id` reused with different content ([G6.7](#g67-retries-and-idempotency)) |
+| version conflict | `version-conflict` | `hcp:versionConflict`, not retryable |
+| credential invalid | `credential-invalid` | `hcp:credentialInvalid`, not retryable |
+| subject unavailable | `subject-unavailable` | `unavailable`, retryable |
+| rate limited | `rate-limited` | `unavailable`, with `retryAfter`. Never sent for a revocation ([6.2.1](specification.md#621-revocation-by-the-authorizing-principal)). |
+| unsupported version | `unsupported-version` | `unsupportedVersion` |
+
+The three `hcp:` codes are defined once for the whole family. A party that does not recognize one reads it as `taskFailed` and still honors `retryable`. The HTTP Binding's `idempotency-unresolved` condition ([9.6](specification.md#96-idempotency)) has no counterpart.
+
+The framework also refuses a document for reasons of its own, before any HCP rule is applied: a proof that is missing or does not verify (`proofRequired`, `proofInvalid`), a document addressed to another party (`wrongRecipient`), or a document outside the provider's acceptance window. Each of these says that the operation was not performed. None is a Core error.
+
+## G6.7 Retries and Idempotency
+
+The document's `id` does the work of the `Idempotency-Key` header ([9.6](specification.md#96-idempotency)), and it does so for every operation, not only create, revise and withdraw. Every request carries `issuedAt`.
+
+- **A retry is the same document.** A client that has no reply sends the identical document again: the same `id`, payload and proof. The provider does not perform the operation a second time and does not append a second set of audit events. It answers from its record of the first request.
+- **A different document under the same `id`** is refused with `idConflict`, HCP's conflict.
+- **What the answer may disclose.** The original reply's entitlement ends with that reply ([5.6](specification.md#56-completion-and-response-disclosure)). A provider answering a repeated document applies current authentication and authorization first, as for any later retry, and never repeats a content-bearing result at or after its use-until time ([7.6](specification.md#76-use-until)); it answers with `completion` instead.
+- **How long the record is kept.** The provider keeps its record of a request for at least as long as it would accept the request, which is set by the document's `issuedAt` and any `expiresAt`. A copy that arrives later is refused as stale, so it cannot be performed twice. A client that still needs the operation after that sends a new document, with a new `id`. That is a new request: a new create makes a further entry.
+
+## G6.8 Revocation Notification
+
+Core requires a notification where the client holds disclosed entries and has registered a notification endpoint ([6.2.2](specification.md#622-revocation-propagation), [6.2.3](specification.md#623-revocation-notification)). The HTTP Binding delivers it as a SET by push ([9.9](specification.md#99-revocation-notification-delivery)). The carriage delivers the same event as a signed `hcp/grants/revoked` document:
+
+| SET ([9.9](specification.md#99-revocation-notification-delivery)) | Trust Task member |
+|------------------------------|----------------------------------------------------------|
+| `iss` | `issuer`: the provider |
+| `aud` | `recipient`: the client |
+| `jti` | `noticeId`, the same on every delivery attempt |
+| `iat` | `issuedAt`, the time of each delivery attempt |
+| event type `grant-revoked` | The Type URI |
+| `grantId`, `revokedAt` | `grantId`, `revokedAt`, unchanged |
+| JWS signature | `proof`, by a key the provider's DID document authorizes, and that its JSON Web Key Set publishes where it has a discovery document |
+| 202 Accepted | An empty success reply |
+| 400 with an RFC 8935 error code | A `trust-task-error`, not retryable |
+
+- **The endpoint.** The client registers the identifier at which it receives notices, and the provider sends them there and nowhere else.
+- **Attempts.** Each delivery attempt is a new document, with a fresh `id`, `issuedAt` and proof, and the same `threadId` and payload. A fresh `issuedAt` lets a client that missed the early attempts accept a later one within HCP's 300-second freshness check. The client deduplicates on `noticeId`, as it would on `jti`, and acknowledges a repeated notice without acting on it again.
+- **Retry and audit.** The provider retries as 9.9 describes, for at least 5 attempts over at least 1 hour, and makes no attempt more than 24 hours after the first. It records `revocation.notified` on the first acknowledgement or on abandonment, and tells the Authorizing Principal of an abandoned notice ([6.2.3](specification.md#623-revocation-notification), [6.2.4](specification.md#624-when-notification-fails)).
+- **A delegation that ends.** A grant that ends because its delegation ended ([17.6](specification.md#176-ending-a-delegation)) is announced with the same notice, carrying `reason: "delegation-ended"`.
+- **Independence.** Revocation takes effect whether or not the notice arrives ([6.2.3](specification.md#623-revocation-notification)). A client that learns of it from `hcp:invalidToken` treats that as the notice ([6.2.2](specification.md#622-revocation-propagation)).
+
+## G6.9 Transports
+
+The same documents travel over any transport that has a Trust Task transport binding. Three are in use:
+
+- **TSP**, directly between the two parties or routed through intermediaries.
+- **DIDComm**, in an authenticated encrypted envelope.
+- **HTTPS**, under the Trust Tasks HTTPS binding, which posts a document to an endpoint. It is not HCP's HTTP Binding: it has none of 9's endpoints, headers or problem types, and claims nothing under 18.
+
+Because every request carries a proof, no request relies on the transport for its sender's identity or integrity. Where a transport does authenticate the sender, the receiver checks that it matches the `issuer`. Over a one-way transport, such as TSP without a return path, a reply may not arrive, and the sender retries as G6.7 and G6.8 describe.
+
+A message on these transports is commonly limited to about 1 MiB. An export or import too large for one document is moved in chunks, with tasks that stage the same export document ([5.4.1](specification.md#541-export)), check each chunk against a signed manifest, and then run the import exactly as `hcp/import` does. The export and import operations, their audit events and their outcomes are unchanged.
+
+## G6.10 Discovery and Conformance
+
+The carriage claims nothing in `conformsTo`. A provider that serves HCP only this way has no binding to list in `bindings` ([19.3](specification.md#193-members)), and so publishes no discovery document ([19.1](specification.md#191-publication)). It lists the Type URIs it serves in reply to a `trust-task-discovery` request. A client's trust anchor is the provider identifier it obtained when the person connected the provider.
+
+Some declarations Core places in the discovery document then have nowhere to go: among them the relevance method ([7.3](specification.md#73-relevance-ordering), `minimization_method`), the keys that sign revocation notifications (`jwks_uri`), the Provider Operator, the categories held, and audit durability and integrity. Identifying a carriage, discovery for a provider reached only by its DID, and binding a discovery document to a DID are planned for a later draft ([P1](path-to-v2-final.md#p1-roadmap)).
+
+Conformance to HCP remains HCP's. The task specifications define the carriage, and say nothing about whether an implementation meets Core. Where a provider exposes a binding as well, the binding's claim and discovery document are unaffected by the carriage beside it.
+
+## G6.11 What Stays the Same
+
+Only the framing changes. The grant model ([6.1](specification.md#61-grant-model)), minimization and disclosure ([7](specification.md#7-disclosure-and-minimization)), use-until ([7.6](specification.md#76-use-until)), standing rules and directives ([6.3](specification.md#63-standing-rules), [6.4](specification.md#64-directives)), and the actor invariants ([3.11](specification.md#311-actor-invariants)) apply unchanged. Every operation produces the audit events of 8.1, with the structure of 8.2, exactly as over a binding. The audit log a Management Client reads through the carriage is the same log a binding would return, and `grant.issued` records the modality through which the grant was approved ([6.1.6](specification.md#616-authorization-is-distinct-from-authentication)).
 
 ---
 
