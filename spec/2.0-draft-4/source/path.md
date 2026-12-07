@@ -10,6 +10,8 @@ Draft 4 will take in comments on Draft 3, the findings of the HCP Development an
 
 ## P1.1 Before v2 Is Final
 
+Δ CHANGED (v2-draft-4) --- Links the open questions #22, #23, #38 and #2 (#20, #49).
+
 | Item | What remains open | Home |
 |--------------------------------|------------------------------------------------------------------|------------|
 | Permanent namespace | The placeholder hcp.example is replaced by a permanent namespace. The maintainers hope to secure hcp.me. | 1.7, Appendix A |
@@ -23,6 +25,8 @@ This table is not a complete readiness checklist. Open technical questions inclu
 Every item planned for Draft 2 was done in Draft 2 (P3).
 
 ## P1.3 Done in Draft 3
+
+Δ CHANGED (v2-draft-4) --- Inclusion is not evidence that every question is resolved (#20).
 
 Draft 3 includes the planned sections and features summarized in P3. Inclusion is not evidence that every design question is resolved or every behavior validated; see the open questions linked in P1.1 and later work in P1.4.
 
@@ -52,6 +56,8 @@ Elicitation --- how applications draw context out of a person --- is out of scop
 v1 §7.12, specification architecture and the actor model, is resolved by this draft (1, 3).
 
 ## P1.5 Notes Carried from v1
+
+Δ CHANGED (v2-draft-4) --- End-to-end encrypted storage described as an interface arrangement, pending pilot evidence (#20).
 
 **Conflict reconciliation.** Core requires that conflicts be detected and surfaced, and lets the Context Subject resolve them (4.7). Automated reconciliation --- merging, confidence-weighted resolution, deprecation of stale inferences --- has real consequences for trust, and getting it wrong would undermine the principle that the person owns their context. Draft 3 lets a provider or client propose a resolution, which only the person's act carries out (4.7.4), and sets out what every pair of declaration types changes (4.7). Automated resolution will be defined from pilot evidence on how often conflicts arise, how people resolve them, and how often they accept proposals (P1.4). Learning Economy Foundation reviewers noted that an inference is judged by what it was drawn from, and that HCP records a confidence value without recording its basis. Draft 3 adds that record, `assertion.basis` (4.2.5), shows it to the person when they resolve a conflict, and requires a proposal to say whether it weighed it (4.7.3, 4.7.4). A dimension may now be a concept from an external code system (4.2). A registered dimension vocabulary is still a candidate; the values pilots adopt are better evidence for it than anything specifiable in advance (G1.2).
 
@@ -97,6 +103,8 @@ The changelog is in P3. A v1 → v2 section map recording where each v1 section 
 
 # P3. Changelog
 
+Δ CHANGED (v2-draft-4) --- A 2.0-draft-4 row; the November 27 working-revision note is folded into it.
+
 | Version | Date | Summary |
 |----------------|----------------------|------------------------------------------------------------------|
 | 1.0-draft-1 | July 3, 2026 | First circulated draft |
@@ -106,8 +114,8 @@ The changelog is in P3. A v1 → v2 section map recording where each v1 section 
 | 2.0-draft-1 | October 11, 2026 | Restructured into Parts with Core, bindings, profiles, and implementation guides; the actor and provenance model; per-Part conformance identifiers and packages; the corrections that restructuring touched. The invariant counts in 1.0-draft-4 are corrected: seven adopted, eight deferred. |
 | 2.0-draft-2 | October 29, 2026 | One entry model with evidence, relationships and a status lifecycle; purposes and structured authorization; disclosures with use-until and revocation reach; Security Event Token notifications; structured audit and a disclosure summary; import; credential status and one mandatory securing mechanism; Health and Education Context Profiles; the Delegated Authorization Profile; standing rules; inputs from the October 2026 Portable Memory workshop. |
 | 2.0-draft-3 | November 6, 2026 | Four pages: Introduction, Specification, Guides, Path to v2 Final; Terms and References. Several categories per entry, described in discovery; the basis and permitted purposes of an assertion; provenance on request. Conflict proposals and issuer-attested conflicts. Directives for agents and the first client claim. One level of sub-delegation, and delegated attestation. End-to-end encrypted storage. Onward sharing of Low-sensitivity context with the person's approval. Security and Privacy Considerations. An overview, worked use cases, a comparison with related protocols, and deployment patterns. Examples labelled by direction; concrete HTTP examples; RFC 3339 times. |
+| 2.0-draft-4 | In preparation | Committed-write completion separated from response disclosure; a named purpose for create, revise and withdraw; HTTP soft withdrawal by POST; authorized HTTP retries and an unresolved-outcome response (#49). What the log records, and the status of implementations and open questions (#20). |
 
-**Working revision, November 27, 2026 ([PR #49](https://github.com/loyalagents/hcp-spec/pull/49)).** Intervening corrections to Draft 3 separate committed-write completion from response disclosure (5.6), require an explicit purpose for create, revise and withdraw (6.1.5.2), move HTTP soft withdrawal to POST (9.4.5), and define authorized HTTP retries and a temporary unresolved-outcome response (9.6, 9.7). The historical November 6 draft summary above is unchanged; use a commit-specific link to identify the working text reviewed.
 
 A v1 → v2 section map, recording where each v1 section went and listing every rule tightened in the move, is available on request.
 

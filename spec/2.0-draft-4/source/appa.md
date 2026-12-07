@@ -5,6 +5,8 @@ This appendix records the registries and published artifacts this specification 
 
 ## A.1 Registries
 
+Δ CHANGED (v2-draft-4) --- A registry of HTTP-only problem types (#49).
+
 Each registry lists the values defined in this draft. The meaning of each value is defined in the section cited, and that definition governs. Until registries are published separately, this table is the registry.
 
 | Registry | Values | Defined in | Open to new values |
@@ -53,6 +55,8 @@ Each registry lists the values defined in this draft. The meaning of each value 
 No vocabulary is registered for `classification.dimension` (4.2), `record.metadata` (4.2), the keys of a narrowed grant's `narrowedTo` (6.1.5.1), or `subject.relationship` (11.3). Each is a candidate for a later registry (P1).
 
 ## A.2 Published Artifacts
+
+Δ CHANGED (v2-draft-4) --- Draft 4 schema identifiers; the completion-only result schema (#49).
 
 Identifiers use the placeholder namespace (1.7). Dates are given in each draft's memo, not here.
 
