@@ -12,11 +12,11 @@ A normative reference is one an implementation needs in order to conform. Where 
 | RFC 6749 | The OAuth 2.0 Authorization Framework, IETF. https://www.rfc-editor.org/rfc/rfc6749 | I9, 13.1, 13.3 |
 | RFC 7523 | JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants, IETF. https://www.rfc-editor.org/rfc/rfc7523 | 13.6 |
 | RFC 7636 | Proof Key for Code Exchange by OAuth Public Clients, IETF. https://www.rfc-editor.org/rfc/rfc7636 | I9, 13.6 |
-| RFC 8417 | Security Event Token (SET), IETF. https://www.rfc-editor.org/rfc/rfc8417 | I9, 6.2.3, 9.9 |
+| RFC 8417 | Security Event Token (SET), IETF. https://www.rfc-editor.org/rfc/rfc8417 | I9, 6.2.3, 9.9, G6 |
 | RFC 8628 | OAuth 2.0 Device Authorization Grant, IETF. https://www.rfc-editor.org/rfc/rfc8628 | I9, 13.2, 13.3 |
 | RFC 8705 | OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens, IETF. https://www.rfc-editor.org/rfc/rfc8705 | 13.6 |
 | RFC 8707 | Resource Indicators for OAuth 2.0, IETF. https://www.rfc-editor.org/rfc/rfc8707 | I9, 13.3 |
-| RFC 8935 | Push-Based Security Event Token (SET) Delivery Using HTTP, IETF. https://www.rfc-editor.org/rfc/rfc8935 | I9, 9.9 |
+| RFC 8935 | Push-Based Security Event Token (SET) Delivery Using HTTP, IETF. https://www.rfc-editor.org/rfc/rfc8935 | I9, 9.9, G6 |
 | RFC 9396 | OAuth 2.0 Rich Authorization Requests, IETF. https://www.rfc-editor.org/rfc/rfc9396 | I9, I10, 2.8, 6.1.5, 13.3 |
 | RFC 9457 | Problem Details for HTTP APIs, IETF. https://www.rfc-editor.org/rfc/rfc9457 | I9, 9.7 |
 | RFC 9700 | Best Current Practice for OAuth 2.0 Security, IETF. https://www.rfc-editor.org/rfc/rfc9700 | I9, 13.1, 13.6 |
@@ -28,7 +28,7 @@ A normative reference is one an implementation needs in order to conform. Where 
 | VC-JOSE-COSE | Securing Verifiable Credentials using JOSE and COSE, W3C. https://www.w3.org/TR/vc-jose-cose/ | I9, 14.5, 14.9, G3.5, P1.5 |
 | Bitstring Status List | Bitstring Status List v1.0, W3C. https://www.w3.org/TR/vc-bitstring-status-list/ | I9, 14.7, 16.4 |
 | JSON-LD 1.1 | JSON-LD 1.1, W3C. https://www.w3.org/TR/json-ld11/ | I9, 4.1.1, 5.4.1, 8.3, 14.2, A.2 |
-| DID 1.0 | Decentralized Identifiers (DIDs) v1.0, W3C. https://www.w3.org/TR/did-1.0/ | I4, I10, 4.2, 14.6, 21.7 |
+| DID 1.0 | Decentralized Identifiers (DIDs) v1.0, W3C. https://www.w3.org/TR/did-1.0/ | I4, I10, 4.2, 14.6, 21.7, G6 |
 | JSON Schema 2020-12 | JSON Schema, draft 2020-12 (Core and Validation). https://json-schema.org/draft/2020-12 | 1.10, 4.1.1, 11.1, 20.1, A.2 |
 | MCP 2026-07-28 | Model Context Protocol, revision 2026-07-28. https://modelcontextprotocol.io/specification/2026-07-28 | I3, I4, I6, I9, I10, I11, I12, 1.1, … |
 | Open Badges 3.0 | Open Badges Specification 3.0, 1EdTech. https://www.imsglobal.org/spec/ob/v3p0/ | I4, I9, I10, 1.3, 4.1, 14.4, 16.4, G2.1, … |
@@ -55,3 +55,6 @@ A normative reference is one an implementation needs in order to conform. Where 
 | Open Memory Protocol | Open Memory Protocol, early drafts, Open Memory Protocol Initiative (AI Disclosures Project, co-hosted by Mozilla and IBM). https://github.com/SMJAI/open-memory-protocol | I4, I11 |
 | TPLC | Trusted Portable Learning Context, 1EdTech. https://www.1edtech.org/ai/tplc | I10, I11 |
 | PDPP | Personal Data Portability Protocol, PDP-Connect (Linux Foundation Decentralized Trust). https://pdpp.dev/ | I10, I11, 6.1.5.2 |
+| Trust Tasks | Trust Tasks framework specification, Working Draft, Trust over IP Foundation, Decentralized Trust Graph Working Group. https://github.com/trustoverip/dtgwg-trust-tasks-spec; registry at https://trusttasks.org/ | G6 |
+| TSP | Trust Spanning Protocol (TSP) Specification, Trust over IP Foundation. https://trustoverip.github.io/tswg-tsp-specification/ | G6 |
+| DIDComm Messaging v2.1 | DIDComm Messaging Specification v2.1, Decentralized Identity Foundation. https://identity.foundation/didcomm-messaging/spec/v2.1/ | G6 |
