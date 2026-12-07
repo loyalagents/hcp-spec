@@ -26,18 +26,11 @@
       "$ref": "../common.json#/$defs/ruleToken"
     },
     "permittedPurposes": {
-      "anyOf": [
-        {
-          "type": "array",
-          "items": {
-            "$ref": "../common.json#/$defs/purposeCode"
-          },
-          "uniqueItems": true
-        },
-        {
-          "type": "null"
-        }
-      ]
+      "type": "array",
+      "items": {
+        "$ref": "../common.json#/$defs/purposeCode"
+      },
+      "uniqueItems": true
     }
   },
   "required": [

@@ -491,7 +491,8 @@ if D4:
         op(kind + '-policy-read-result', kind.title() + ' policy read result', sec, r('policy-rule-view'))
         fields = dict(fields, rule={'const': kind},
             expectedVersion={'type': 'integer', 'minimum': 1}, expectedRuleToken=rc('ruleToken'),
-            permittedPurposes=nullable(arr(rc('purposeCode'), uniqueItems=True)))
+            permittedPurposes=(arr(rc('purposeCode'), uniqueItems=True) if kind == 'issuer'
+                               else nullable(arr(rc('purposeCode'), uniqueItems=True))))
         op(kind + '-policy-update-request', kind.title() + ' policy update request', sec,
            obj(fields, needed + ['version', 'rule', 'expectedVersion', 'expectedRuleToken', 'permittedPurposes'],
                additionalProperties=False))
