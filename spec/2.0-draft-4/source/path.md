@@ -10,7 +10,7 @@ Draft 4 will take in comments on Draft 3, the findings of the HCP Development an
 
 ## P1.1 Before v2 Is Final
 
-Δ CHANGED (v2-draft-4) --- Links the open questions #22, #23, #38 and #2 (#20, #49).
+Δ CHANGED (v2-draft-4) --- Links the open questions #22, #23, #38 and #2 (#20, #49). Records #75 as open, and #38's separation of content and policy authority (#51).
 
 | Item | What remains open | Home |
 |--------------------------------|------------------------------------------------------------------|------------|
@@ -33,6 +33,8 @@ Every item planned for Draft 2 was done in Draft 2 (P3).
 Draft 3 includes the planned sections and features summarized in P3. Inclusion is not evidence that every design question is resolved or every behavior validated; see the open questions linked in P1.1 and later work in P1.4.
 
 ## P1.4 Later
+
+Δ CHANGED (v2-draft-4) --- Rows for portable issuer policy authorization, bulk policy changes, further policy types and in-place widening of issuer terms (#38, #51).
 
 | Item | What remains open | Home | Source |
 |--------------------------------|------------------------------------------------------------------|--------------|------------|
@@ -109,7 +111,7 @@ The changelog is in P3. A v1 → v2 section map recording where each v1 section 
 
 # P3. Changelog
 
-Δ CHANGED (v2-draft-4) --- A 2.0-draft-4 row; the November 27 working-revision note is folded into it.
+Δ CHANGED (v2-draft-4) --- A 2.0-draft-4 row; the November 27 and December 1 working-revision notes are folded into it.
 
 | Version | Date | Summary |
 |----------------|----------------------|------------------------------------------------------------------|
@@ -120,10 +122,9 @@ The changelog is in P3. A v1 → v2 section map recording where each v1 section 
 | 2.0-draft-1 | October 11, 2026 | Restructured into Parts with Core, bindings, profiles, and implementation guides; the actor and provenance model; per-Part conformance identifiers and packages; the corrections that restructuring touched. The invariant counts in 1.0-draft-4 are corrected: seven adopted, eight deferred. |
 | 2.0-draft-2 | October 29, 2026 | One entry model with evidence, relationships and a status lifecycle; purposes and structured authorization; disclosures with use-until and revocation reach; Security Event Token notifications; structured audit and a disclosure summary; import; credential status and one mandatory securing mechanism; Health and Education Context Profiles; the Delegated Authorization Profile; standing rules; inputs from the October 2026 Portable Memory workshop. |
 | 2.0-draft-3 | November 6, 2026 | Four pages: Introduction, Specification, Guides, Path to v2 Final; Terms and References. Several categories per entry, described in discovery; the basis and permitted purposes of an assertion; provenance on request. Conflict proposals and issuer-attested conflicts. Directives for agents and the first client claim. One level of sub-delegation, and delegated attestation. End-to-end encrypted storage. Onward sharing of Low-sensitivity context with the person's approval. Security and Privacy Considerations. An overview, worked use cases, a comparison with related protocols, and deployment patterns. Examples labelled by direction; concrete HTTP examples; RFC 3339 times. |
-| 2.0-draft-4 | In preparation | Committed-write completion separated from response disclosure; a named purpose for create, revise and withdraw; HTTP soft withdrawal by POST; authorized HTTP retries and an unresolved-outcome response (#49). What the log records, and the status of implementations and open questions (#20). |
+| 2.0-draft-4 | In preparation | Committed-write completion separated from response disclosure; a named purpose for create, revise and withdraw; HTTP soft withdrawal by POST; authorized HTTP retries and an unresolved-outcome response (#49). Use policies separate from content edits: principal and issuer rules on each version, authorized replacements that keep restrictions, and principal and issuer policy access (#38, #51). What the log records, and the status of implementations and open questions (#20). |
 
 
-**Working revision, December 1, 2026, updated December 6 ([#38](https://github.com/loyalagents/hcp-spec/issues/38)).** Separates content mutation from use-policy administration. Each content version carries principal/issuer rules; direct edits have current authority and independent rule-change guards. Current/latest rules govern historical disclosure. The issuer policy action has a limited view and original-channel completion. New protocol/entry identifiers, mandatory client checks and retired-field rejection prevent silent restriction loss. Every fresh `supersedes` is an authorized replacement, independent of asserter identity, with inherited principal restrictions and full target write authority; a same-asserter contradiction alone no longer selects the newer inference. Conversion/export preserves rule control, and import cannot overwrite differing policies or replay relationship effects. Delegated governance covers every affected entry, import comparisons and resulting categories; scoped views withhold cross-scope peers. A portable deprecation marker preserves lifecycle state beneath suspension and through export/import. Historical audit records retain their original shape; new replacement events identify all targets. Closed policy requests, opaque stored-state denials and explicit uncertain-outcome recovery keep administration separate from disclosure. Updated schemas and synthetic cases check artifact consistency, not runtime conformance. Carried in Draft 4 under wire contract `2.0-draft-4`; published Draft 3 and earlier draft summaries remain unchanged.
 
 A v1 → v2 section map, recording where each v1 section went and listing every rule tightened in the move, is available on request.
 

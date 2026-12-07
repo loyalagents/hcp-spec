@@ -5,7 +5,7 @@ This appendix records the registries and published artifacts this specification 
 
 ## A.1 Registries
 
-Δ CHANGED (v2-draft-4) --- A registry of HTTP-only problem types (#49).
+Δ CHANGED (v2-draft-4) --- A registry of HTTP-only problem types (#49). Entry schema `…/entry/2.0-draft-4`; grant action `policy` (#38, #51).
 
 Each registry lists the values defined in this draft. The meaning of each value is defined in the section cited, and that definition governs. Until registries are published separately, this table is the registry.
 
@@ -56,7 +56,7 @@ No vocabulary is registered for `classification.dimension` (4.2), `record.metada
 
 ## A.2 Published Artifacts
 
-Δ CHANGED (v2-draft-4) --- Draft 4 schema identifiers; the completion-only result schema (#49).
+Δ CHANGED (v2-draft-4) --- Draft 4 schema identifiers; the completion-only result schema (#49). Schemas for policy read and update, and the import envelope (#51).
 
 Identifiers use the placeholder namespace (1.7). Dates are given in each draft's memo, not here.
 
@@ -139,7 +139,7 @@ The amendment adds Core schemas for issuer/principal policy read and update requ
 
 ## A.3 Extension Points
 
-Δ CHANGED (working revision, #38) --- Policy-specific exceptions to extension preservation.
+Δ CHANGED (v2-draft-4) --- Use-policy members are not preserved as unknown extensions (#51).
 
 The closed `usePolicy` subtree and retired HCP purpose fields are exceptions to extension preservation (4.2.6). Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted. MCP rejects retired write aliases even if descriptors omit them. Distinct entry-schema and protocol identifiers plus client checks prevent silent policy loss (9.3, 10.2).
 
