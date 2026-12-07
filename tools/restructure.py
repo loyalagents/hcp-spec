@@ -15,7 +15,7 @@ Old -> new, by section number (MAP); top-level sections map as TOP. Run as a mod
 import os, re, sys
 
 FILES = ['title_clean.md', 'intro.md', 's1.md', 's2.md'] + [f's{n}.md' for n in range(3, 21)] + \
-        ['s21.md', 'appa.md', 'refs.md', 'g1.md', 'g2.md', 'g3.md', 'g4.md', 'g5.md', 'path.md']
+        ['s21.md', 'appa.md', 'refs.md', 'g1.md', 'g2.md', 'g3.md', 'g4.md', 'g5.md', 'g6.md', 'path.md']
 
 # Introduction page: Draft 2 §1 subsections in the new order, then 27.2
 INTRO = ['1.1', '1.2', '1.9', '1.10', '1.11', '1.3', '1.4', '1.7', '1.5', '1.6', '1.12', '27.2']
