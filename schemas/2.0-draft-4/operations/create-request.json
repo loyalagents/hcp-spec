@@ -9,7 +9,7 @@
       "$ref": "../common.json#/$defs/purposeCode"
     },
     "schema": {
-      "const": "https://hcp.example/spec/entry/2.0-draft-4.1"
+      "const": "https://hcp.example/spec/entry/2.0-draft-4"
     },
     "subject": {
       "type": "object",

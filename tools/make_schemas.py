@@ -413,7 +413,7 @@ schema('discovery', 'HCP discovery document', 'The discovery document every conf
 
 # Draft 4 amendment #38. Published Draft 2 and Draft 3 generation is unchanged.
 if D4:
-    contract_version = '2.0-draft-4.1'
+    contract_version = '2.0-draft-4'
     entry_schema = 'https://hcp.example/spec/entry/' + contract_version
     purpose_list = arr(c('purposeCode'), uniqueItems=True)
     common_defs['purposeRule'] = obj({'permittedPurposes': purpose_list},

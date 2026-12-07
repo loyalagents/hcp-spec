@@ -262,7 +262,7 @@ if D4:
     check(bool(re.search(r'^    POST /v2/entries/[^/?\s]+/withdrawal HTTP/1\.1$', withdrawal_section, re.M)),
           '9.4.5 soft-withdrawal request example uses the POST mapping')
     create = {
-        'schema': 'https://hcp.example/spec/entry/2.0-draft-4.1',
+        'schema': 'https://hcp.example/spec/entry/2.0-draft-4',
         'subject': {'id': 'urn:uuid:9a4b6c8d-2e1f-4a61-8b57-97ad11cc843f'},
         'content': {'profile': 'https://hcp.example/spec/profiles/general-context/2.0',
                     'value': 'I prefer an aisle seat.'},
@@ -340,7 +340,7 @@ if D4:
         http_section = open(os.path.join(SRC, 's9.md'), encoding='utf-8').read().split('### 9.4.3 Create', 1)[1].split('### 9.4.4 Revise', 1)[0]
         header_match = re.search(r'    HTTP/1\.1 200 OK\n((?:    [^\n]+\n)+)\n', http_section)
         headers = dict(line.strip().split(': ', 1) for line in header_match[1].splitlines()) if header_match else {}
-        check(headers == {'Content-Type': 'application/ld+json', 'HCP-Version': '2.0-draft-4.1'},
+        check(headers == {'Content-Type': 'application/ld+json', 'HCP-Version': '2.0-draft-4'},
               '9.4.3 completion uses HTTP 200 with version/media headers and no resource headers')
         envelope = ex('10.3')
         check(envelope.get('jsonrpc') == '2.0' and envelope.get('id') == 7 and
@@ -397,7 +397,7 @@ if D4:
     section = open(os.path.join(SRC, 's9.md'), encoding='utf-8').read().split('## 9.6 Idempotency', 1)[1].split('## 9.7 Errors', 1)[0]
     header_match = re.search(r'    HTTP/1\.1 503 Service Unavailable\n((?:    [^\n]+\n)+)\n', section)
     headers = dict(line.strip().split(': ', 1) for line in header_match[1].splitlines()) if header_match else {}
-    check(headers == {'Content-Type': 'application/problem+json', 'HCP-Version': '2.0-draft-4.1', 'Retry-After': '1'},
+    check(headers == {'Content-Type': 'application/problem+json', 'HCP-Version': '2.0-draft-4', 'Retry-After': '1'},
           '9.6 temporary HTTP example carries Retry-After and no resource-specific headers')
 
 # #38 artifact checks. Authorization, token freshness, ordering and durable
@@ -661,11 +661,11 @@ if D4:
             except ValueError as error:
                 check(False, heading + ' malformed JSON: ' + str(error))
     requests = re.findall(r'^    (?:GET|POST|PUT|DELETE|PATCH) /v2/[^\n]* HTTP/1\.1\n((?:    [^\n]+\n)*)', http_source, re.M)
-    check(bool(requests) and all('HCP-Version: 2.0-draft-4.1' in headers for headers in requests),
+    check(bool(requests) and all('HCP-Version: 2.0-draft-4' in headers for headers in requests),
           'every shown client-to-provider HCP HTTP request selects the amended wire contract')
     responses = re.findall(r'^    HTTP/1\.1 [^\n]+\n((?:    [^\n]+\n)*)',
                            http_source.split('## 9.9 ', 1)[0], re.M)
-    check(bool(responses) and all('HCP-Version: 2.0-draft-4.1' in headers for headers in responses),
+    check(bool(responses) and all('HCP-Version: 2.0-draft-4' in headers for headers in responses),
           'every shown provider operation response carries the HCP version')
     notification = re.search(r'^    POST /hcp/events HTTP/1\.1\n((?:    [^\n]+\n)+)', http_source, re.M)
     check(notification is not None and 'HCP-Version:' not in notification[1],
@@ -679,7 +679,7 @@ if D4:
         make_pages.main(SRC, output, '2.0-draft-4')
         published = open(os.path.join(output, 'specification.md'), encoding='utf-8').read()
     for label, requirement in (
-        ('wire contract', 'Clients MUST select/check the amended contract'),
+        ('wire contract', 'Clients MUST select and check it as specified in 9.3 and 10.2'),
         ('separate authority', 'Content-write authority and use-policy authority are separate.'),
         ('issuer lineage', 'A revision MUST NOT make a version issuer-attested unless the current version is already issuer-attested by the same established issuer.'),
         ('replacement atomicity', 'The replacement content, inherited restrictions, authorized target lifecycle changes (including retained deprecation) and required audit MUST commit together.'),
@@ -693,7 +693,7 @@ if D4:
         ('principal operation boundary', 'Only management authority for the Authorizing Principal or an authorized delegate'),
         ('policy approval', 'It MUST be separately and affirmatively approved; existing grants do not acquire it automatically.'),
         ('issuer HTTP address', '`{entryId}` MUST be a ref under the acting grant'),
-        ('MCP compatibility', 'the MCP host MUST verify that the provider\'s discovery document advertises `hcp_version: "2.0-draft-4.1"`'),
+        ('MCP compatibility', 'the MCP host MUST verify that the provider\'s discovery document advertises `hcp_version: "2.0-draft-4"`'),
         ('policy extension rejection', 'Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted.')):
         check(requirement in published, label + ' requirement survives reading-page generation')
     registry_rows = {cells[0].strip(): cells[1].strip()

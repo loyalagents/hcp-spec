@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "hcp_version": {
-      "const": "2.0-draft-4.1"
+      "const": "2.0-draft-4"
     },
     "provider": {
       "type": "string",

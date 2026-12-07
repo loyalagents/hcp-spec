@@ -6,7 +6,7 @@ HCP aims to make personal context portable and connect independently built appli
 
 **Status.** HCP v2 is a working draft for review. The current published draft is **2.0-draft-3** (November 2026); **2.0-draft-4** is in preparation in `spec/2.0-draft-4/`. It is not stable: later drafts change the wire format. Do not build production systems against it without following the drafts.
 
-The current working amendment uses wire contract **`2.0-draft-4.1`** for separate content and use-policy updates ([#38](https://github.com/loyalagents/hcp-spec/issues/38)). Clients must select/check this contract; the older `2.0` contract has different revision semantics. It is part of Draft 4 in preparation; published Draft 3 remains frozen.
+Draft 4 uses wire contract **`2.0-draft-4`**, which separates content edits from use policies ([#38](https://github.com/loyalagents/hcp-spec/issues/38)). Clients must select and check this contract; the Draft 3 contract, `2.0`, has different revision semantics. Published Draft 3 remains frozen.
 
 This repository is public. Record both the draft identifier and the Git commit when reviewing or experimenting: corrections can land within a draft before the next numbered draft.
 

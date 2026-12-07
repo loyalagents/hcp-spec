@@ -12,7 +12,7 @@
       ]
     },
     "schema": {
-      "const": "https://hcp.example/spec/entry/2.0-draft-4.1"
+      "const": "https://hcp.example/spec/entry/2.0-draft-4"
     },
     "id": {
       "$ref": "common.json#/$defs/urnUuid"

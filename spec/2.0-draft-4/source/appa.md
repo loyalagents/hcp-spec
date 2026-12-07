@@ -15,7 +15,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context` | 4.5 | By a new version of the category registry, versioned separately (4.5). Custom categories are URIs and are not portable |
 | Declaration types | `person-declared`, `model-inferred`, `issuer-attested` | 4.4 | No |
 | Entry status | `active`, `deprecated`, `conflicted`, `expired`, `revoked`, `suspended`, `deleted` | 4.2, 4.2.4 | No |
-| Entry schemas | `https://hcp.example/spec/entry/2.0-draft-4.1` | 4.2, 4.3 | By later versions of this specification |
+| Entry schemas | `https://hcp.example/spec/entry/2.0-draft-4` | 4.2, 4.3 | By later versions of this specification |
 | Export schemas | `https://hcp.example/spec/export/2.0` | 5.4.1 | By later versions of this specification |
 | Content profiles | The General Context Profile (11) and VC Evidence Profile (14) identifiers | 4.2 | Yes, as URIs |
 | Evidence roles | `content`, `supports` | 4.2.2 | No |
