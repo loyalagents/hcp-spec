@@ -18,6 +18,8 @@ This is a philosophical and architectural principle. Every design decision in th
 
 ## I3 HCP in Brief
 
+Δ CHANGED (v2-draft-4) --- What the log can show: HCP accesses and disclosures through the provider, not later use of a copy (#20).
+
 An AI assistant is more useful when it knows something about the person it is helping: that she is vegetarian, that he is studying for a nursing exam, that her blood pressure medication changed last month. Today each assistant keeps what it learns in its own store. The person cannot take that context to another assistant, cannot easily see what is held, and cannot correct it. HCP gives that context a home the person controls.
 
 **Where context lives.** A person's context is held by an HCP Provider, a service the person chooses. It may be run by a company, a public institution or a community organization, or by the person on their own device (3.2.4). The person can move to another provider and take their context with them (5.4.1, 5.4.3).
@@ -168,6 +170,8 @@ Participants in the October 2026 Portable Memory workshop at Stanford have begun
 Alignment on shared standards, and on the vocabulary questions deferred to a later draft (P1), is a candidate collaboration for the post-pilot period. Learning Economy Foundation reviewers have also noted adjacent payload standards relevant to education, including xAPI and IEEE LearnerState objects (G2.3), and multi-agent protocol work at IEEE and the Decentralized Identity Foundation (P1).
 
 ## I11 HCP and Related Protocols
+
+Δ CHANGED (v2-draft-4) --- Comparisons restate what HCP records, and that an A2A task exchange is not an HCP grant (#20).
 
 | Protocol | Steward and version | Its goal |
 |----------------|----------------------|------------------------------------------|
