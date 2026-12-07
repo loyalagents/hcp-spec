@@ -103,6 +103,8 @@ In a typical read, the person's assistant asks for a grant; the Authorization Se
 
 ## I6 What HCP Covers
 
+Δ CHANGED (v2-draft-4) --- Guides run to G6 (#74, #83).
+
 HCP defines:
 
 - An actor and provenance model: who takes part, what each party is accountable for, and how an entry records who asserted it, which client submitted it, and under which grant (3)
