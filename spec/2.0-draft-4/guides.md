@@ -358,13 +358,13 @@ For a revocation notification, the provider is the `issuer` and the client the `
 
 Each party is named by a verifiable identifier, usually a DID. Every request carries a `proof` made with a key the `issuer` controls, and names its `recipient`, so that the proof binds the request to the provider it was meant for. The proof establishes who sent the request and that it is unaltered. It is not authorization, just as authentication is not authorization in HCP ([6.1.6](specification.md#616-authorization-is-distinct-from-authentication)).
 
-**Authorization evidence.** The access token that the HTTP Binding carries in the `Authorization` header ([9.3](specification.md#93-general-requirements)) is carried as the payload member `accessToken`. The provider validates it as it would over HTTP, and determines the grant's current status on every request ([6.2.2](specification.md#622-revocation-propagation)). The family adds one check: the provider refuses a token issued to a client other than the one the `issuer` identifies, so that a token copied from a stored or forwarded document is of no use to anyone else. This is stricter than the bearer model of 9.3, and weakens nothing in Core.
+**Authorization evidence.** The access token that the HTTP Binding carries in the `Authorization` header ([9.3](specification.md#93-general-requirements)) is carried as the payload member `accessToken`. The provider validates it as it would over HTTP, and determines the grant's current status on every request ([6.2.2](specification.md#622-revocation-propagation)). The family adds one check: the provider refuses a token issued to a client other than the one the `issuer` identifies, so that a token copied from a stored or forwarded document is of no use to anyone else. This is stricter than the bearer model of 9.3, and weakens nothing in Core; whether HCP endorses it is not yet settled ([G6.12](#g612-points-not-yet-settled)).
 
 **A Management Client without a token.** The family also lets a Management Client present no token. The provider then authenticates the `issuer` by the request's proof, as a Management Client the Authorizing Principal enrolled by authenticating for that purpose ([3.2.3](specification.md#323-hcp-client)), and refuses any other `issuer` with not authorized.
 
 **Where the token goes.** A client sends a token only to the provider identifier it obtained when the person connected it to the provider. The provider does not log the token, and where it keeps a request document as evidence, it replaces the token with its digest.
 
-**Obtaining a grant.** How a grant is obtained is defined by the authorization profiles, not by Core ([6.1.2](specification.md#612-how-grants-are-obtained)). The family's grant request task is an authenticated channel in the sense of 6.1.6: the Authorizing Principal approves through their Management Client, the separate election of persistence ([6.1.4](specification.md#614-grant-distinction-temporary-vs-persistent)) is a task of its own, and the approval is recorded as `grant.issued` with its modality. Which authorization profile and package such a provider can claim is outside this guide ([G6.10](#g610-discovery-and-conformance)).
+**Obtaining a grant.** How a grant is obtained is defined by the authorization profiles, not by Core ([6.1.2](specification.md#612-how-grants-are-obtained)). The family's grant request task is meant as an authenticated channel in the sense of 6.1.6, which HCP has not yet settled ([G6.12](#g612-points-not-yet-settled)): the Authorizing Principal approves through their Management Client, the separate election of persistence ([6.1.4](specification.md#614-grant-distinction-temporary-vs-persistent)) is a task of its own, and the approval is recorded as `grant.issued` with its modality. Which authorization profile and package such a provider can claim is outside this guide ([G6.10](#g610-discovery-and-conformance)).
 
 ## G6.5 Correlation
 
@@ -446,6 +446,16 @@ Conformance to HCP remains HCP's. The task specifications define the carriage, a
 ## G6.11 What Stays the Same
 
 Only the framing changes. The grant model ([6.1](specification.md#61-grant-model)), minimization and disclosure ([7](specification.md#7-disclosure-and-minimization)), use-until ([7.6](specification.md#76-use-until)), standing rules and directives ([6.3](specification.md#63-standing-rules), [6.4](specification.md#64-directives)), and the actor invariants ([3.11](specification.md#311-actor-invariants)) apply unchanged. Every operation produces the audit events of 8.1, with the structure of 8.2, exactly as over a binding. The audit log a Management Client reads through the carriage is the same log a binding would return, and `grant.issued` records the modality through which the grant was approved ([6.1.6](specification.md#616-authorization-is-distinct-from-authentication)).
+
+## G6.12 Points Not Yet Settled
+
+Where this guide describes a rule of the task family that HCP has not yet decided, the family has taken an assumption of its own and marked it as pending. Each point is open in this specification's issue tracker:
+
+- Whether the family's grant request task is an authenticated channel under 6.1.6, and may serve as a First-Party provider's channel ([G6.4](#g64-parties-and-authentication); #55).
+- Whether a carriage may bind an access token to the client that presents it, and refuse it from any other, beyond the bearer model of 9.3 ([G6.4](#g64-parties-and-authentication); #54).
+- Which Core error a token presented by the wrong client receives ([G6.6](#g66-errors); #59).
+
+An answer that differs from the family's assumption changes the task specifications, and this guide with them.
 
 ---
 
