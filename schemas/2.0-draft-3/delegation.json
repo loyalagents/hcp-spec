@@ -147,7 +147,8 @@
           "items": {
             "$ref": "common.json#/$defs/category"
           },
-          "minItems": 1
+          "minItems": 1,
+          "uniqueItems": true
         },
         "actions": {
           "type": "array",
