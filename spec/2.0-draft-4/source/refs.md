@@ -36,6 +36,8 @@ A normative reference is one an implementation needs in order to conform. Where 
 
 ## Informative References
 
+Δ CHANGED (v2-draft-4) --- Adds Portable Web Spaces and DIF's Delegated Authority Evaluations (#30, #31).
+
 | Reference | Title | Cited in |
 |----------------|------------------------------------------------------------|----------------|
 | ISO 8601 | Date and time --- Representations for information interchange (ISO 8601-1:2019), ISO. https://www.iso.org/standard/70907.html | 1.10 |
@@ -56,4 +58,4 @@ A normative reference is one an implementation needs in order to conform. Where 
 | Open Memory Protocol | Open Memory Protocol, early drafts, Open Memory Protocol Initiative (AI Disclosures Project, co-hosted by Mozilla and IBM). https://github.com/SMJAI/open-memory-protocol | I4, I11 |
 | TPLC | Trusted Portable Learning Context, 1EdTech. https://www.1edtech.org/ai/tplc | I10, I11 |
 | PDPP | Personal Data Portability Protocol, PDP-Connect (Linux Foundation Decentralized Trust). https://pdpp.dev/ | I10, I11, 6.1.5.2 |
-| DIF Delegated Authority Evaluations | Delegated Authority Evaluations, Editor's Draft, Decentralized Identity Foundation. https://identity.foundation/delegated-authority-evaluations/ | I10 |
+| DIF Delegated Authority Evaluations | Delegated Authority Evaluations v1.0 Preview, Working Group Consensus Draft (pending DIF Steering Committee approval), Decentralized Identity Foundation. https://identity.foundation/delegated-authority-evaluations/ | I10 |

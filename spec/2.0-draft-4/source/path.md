@@ -32,7 +32,7 @@ Draft 3 includes the planned sections and features summarized in P3. Inclusion i
 
 ## P1.4 Later
 
-Δ CHANGED (v2-draft-4) --- The audit integrity format also covers redaction on hard deletion (#39).
+Δ CHANGED (v2-draft-4) --- The audit integrity format also covers redaction on hard deletion (#39). New rows: approval under pre-agreed rules, relationship credentials, person-signed grant; per-read receipts and the signing key for export bundles added to existing rows (#32).
 
 | Item | What remains open | Home | Source |
 |--------------------------------|------------------------------------------------------------------|--------------|------------|
@@ -52,7 +52,7 @@ Draft 3 includes the planned sections and features summarized in P3. Inclusion i
 | Recipient assurance | Whether a grant can require evidence about the receiving system before release, such as remote attestation of its execution environment, a declaration of its protection regime, or listing in a trust registry. | 6.1.5, 13 | W4 (Saturn paper, VTI comparison) |
 | Signed export bundle | An export a receiving provider can verify came unaltered from the exporting provider (5.4.1, 5.4.3). Which key signs it (the exporting provider's, the person's, or both), and whether it can still be checked after the exporting provider is gone. | 5.4 | W4 (VTI comparison); implementer feedback (Enkara) |
 | Unlinkable credential disclosure | Disclosure that two presentations of one credential cannot link, such as the BBS cryptosuite, once it is a W3C Recommendation and verifiers support it (14.9). | 14.5, 14.9 | V5 |
-| Approval under pre-agreed rules | Whether an agent, or a rule the person agreed in advance, may approve grants for them. Draft 3 requires a person, the Context Subject or a delegate, to approve each grant, and standing rules only deny (3.2.2, 6.3, 17.4). A profile would have to say who answers for such approvals, what they may never approve (High-sensitivity categories, persistence, onward sharing), and how the person reviews and revokes them. | 6.1.6, 17, a new profile | ToIP Trust Tasks WG |
+| Approval under pre-agreed rules | Whether an agent, or a rule the person agreed in advance, may approve grants for them. This draft requires a person, the Context Subject or a delegate, to approve each grant, and standing rules only deny (3.2.2, 6.3, 17.4). A profile would have to say who answers for such approvals, what they may never approve (High-sensitivity categories, persistence, onward sharing), and how the person reviews and revokes them. | 6.1.6, 17, a new profile | ToIP Trust Tasks WG |
 | Relationship credentials | Whether a verifiable relationship credential, such as those of the ToIP Decentralized Trust Graph work, can serve as the evidence for a delegation, or name the organizations a client may share onward with (17.2, 3.12). | 17, a Federation Profile | ToIP Trust Tasks WG |
 | Person-signed grant | A grant document the Authorizing Principal signs, bound to the terms shown at approval, so that a party other than the provider can check what was approved; and where its fingerprint appears in the grant and in `grant.issued`. Today a grant is the provider's record, governing every token issued under it (6.1.5). | 6.1.5, 8.1 | Implementer feedback (Enkara) |
 
@@ -62,7 +62,7 @@ v1 §7.12, specification architecture and the actor model, is resolved by this d
 
 ## P1.5 Notes Carried from v1
 
-Δ CHANGED (v2-draft-4) --- End-to-end encrypted storage described as an interface arrangement, pending pilot evidence (#20).
+Δ CHANGED (v2-draft-4) --- End-to-end encrypted storage described as an interface arrangement, pending pilot evidence (#20). Wallet-attached storage is now Portable Web Spaces (#30).
 
 **Conflict reconciliation.** Core requires that conflicts be detected and surfaced, and lets the Context Subject resolve them (4.7). Automated reconciliation --- merging, confidence-weighted resolution, deprecation of stale inferences --- has real consequences for trust, and getting it wrong would undermine the principle that the person owns their context. Draft 3 lets a provider or client propose a resolution, which only the person's act carries out (4.7.4), and sets out what every pair of declaration types changes (4.7). Automated resolution will be defined from pilot evidence on how often conflicts arise, how people resolve them, and how often they accept proposals (P1.4). Learning Economy Foundation reviewers noted that an inference is judged by what it was drawn from, and that HCP records a confidence value without recording its basis. Draft 3 adds that record, `assertion.basis` (4.2.5), shows it to the person when they resolve a conflict, and requires a proposal to say whether it weighed it (4.7.3, 4.7.4). A dimension may now be a concept from an external code system (4.2). A registered dimension vocabulary is still a candidate; the values pilots adopt are better evidence for it than anything specifiable in advance (G1.2).
 
