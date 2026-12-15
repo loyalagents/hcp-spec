@@ -43,6 +43,8 @@ HCP is built from six building blocks.
 
 ## I4 Roles and Where HCP Sits
 
+Δ CHANGED (v2-draft-4) --- The fiduciary governance layer is named generically, with Embedded Fiduciary Governance as one scheme (#80).
+
 **The roles.** HCP names each party by what it does (3.2). One organization often plays several roles. The repository's Introduction page draws the roles in a read, and the layers below, as diagrams; these tables are their text.
 
 | Role | Usually | What it does |
@@ -67,7 +69,7 @@ In a typical read, the person's assistant asks for a grant; the Authorization Se
 | Personal context (HCP) | The exchange of selected context with permissions, provenance and audit | --- | --- |
 | Agent memory | What an assistant remembers for its own work, and formats for moving it | Open Memory Protocol, Portable Memory | An assistant's memory can draw on context from HCP and write back to it (I11) |
 | Agent protocols | How agents reach tools, other agents and companies | MCP, A2A, Personal Agent Protocol | HCP is carried over MCP (10); I11 compares the others |
-| Fiduciary governance | Duties of care and loyalty on the organization behind an agent | Embedded Fiduciary Governance (GliaNet) | Attaches at the Client Operator, named in every grant (3.2.8) |
+| Fiduciary governance | Duties of care and loyalty on the organization behind an agent | Fiduciary governance schemes, such as Embedded Fiduciary Governance (GliaNet) | Attaches at the Client Operator, named in every grant (3.2.8) |
 
 ## I5 Worked Use Cases
 
@@ -159,7 +161,7 @@ The organization of this specification into a Core, bindings, profiles, and impl
 
 ## I10 Related Work
 
-Δ CHANGED (v2-draft-4) --- Cites DIF's evaluation of delegated authority specifications (#31).
+Δ CHANGED (v2-draft-4) --- Cites DIF's evaluation of delegated authority specifications (#31). Fiduciary governance is named as a layer, with Embedded Fiduciary Governance as one scheme (#80).
 
 HCP is not the only effort addressing portable, governed personal context for agentic systems. The closest parallel is the **1EdTech Trusted Portable Learning Context (TPLC)** initiative, which addresses the same structural problem --- that agent memory alone is insufficient for context that must move with a person, carry provenance, and be shared under consent --- from the education sector's vantage.
 
@@ -167,7 +169,7 @@ The two efforts are complementary rather than competing, and they converge on th
 
 A second related effort is the **Personal Data Portability Protocol (PDPP)**, developed in PDP-Connect, a Linux Foundation Decentralized Trust lab initiated by the Vana Foundation. PDPP specifies how a person authorizes an application's ongoing access to their personal data, and how that authorization is enforced: a grant names the application, the data source, the fields, a date range, a purpose, and an expiry, and is recorded where both the person and the application can see it. It profiles OAuth 2.0 and Rich Authorization Requests (RFC 9396) for personal data. PDPP addresses personal data held by services generally; HCP addresses the context an AI assistant draws on, including provenance for assertions a model made. The two share an authorization pattern, and PDPP informed this draft's purposes and structured authorization details (6.1.5, 6.1.5.2). PDPP 0.1.0 is in public review as of October 2026.
 
-Participants in the October 2026 Portable Memory workshop at Stanford have begun describing a **Pro-Human AI Stack**: digital identity, wallets, Verifiable Credentials, portable memory, HCP and fiduciary governance, aimed together at agents that are loyal to the people they serve. HCP's role in that stack is the exchange of selected context with permissions, provenance and auditability. Two neighboring efforts supply what HCP leaves open. **Verifiable Trust Infrastructure**, compared with HCP by Drummond Reed (OpenVTC), covers identity, key custody, trust registries for deciding which receiving systems to trust, and unlinkable selective disclosure. **Embedded Fiduciary Governance**, from Richard Whitt (GliaNet), places duties of care, fidelity and loyalty on an accountable organization rather than on the agent. HCP already names that organization in every grant, as the Client Operator (3.2.8), which is where a fiduciary commitment would attach. Governance of credential ecosystems is also the subject of a proposed ISO/TC 307 work item on workforce microcredentials, raised in public comments on 1EdTech's RFC.
+Participants in the October 2026 Portable Memory workshop at Stanford have begun describing a **Pro-Human AI Stack**: digital identity, wallets, Verifiable Credentials, portable memory, HCP and fiduciary governance, aimed together at agents that are loyal to the people they serve. HCP's role in that stack is the exchange of selected context with permissions, provenance and auditability. Two neighboring efforts supply what HCP leaves open. **Verifiable Trust Infrastructure**, compared with HCP by Drummond Reed (OpenVTC), covers identity, key custody, trust registries for deciding which receiving systems to trust, and unlinkable selective disclosure. **Fiduciary governance** places duties of care, fidelity and loyalty on an accountable organization rather than on the agent; Embedded Fiduciary Governance, from Richard Whitt (GliaNet), is one scheme for it. HCP already names that organization in every grant, as the Client Operator (3.2.8), which is where a fiduciary commitment would attach. Governance of credential ecosystems is also the subject of a proposed ISO/TC 307 work item on workforce microcredentials, raised in public comments on 1EdTech's RFC.
 
 **Delegated authority for agents.** The Decentralized Identity Foundation's evaluation of delegated authority specifications, a Working Group Consensus Draft pending approval by DIF's Steering Committee, compares OAuth 2.0 and 2.1 with RFC 9700, AAuth, the certificate-capability specifications zCaps, UCAN and KYA-OS, Cedar with Janssen, and AuthZEN as ways to give agents delegated, attenuated authority, with dSD-JWT and AuthZed/SpiceDB in an appendix. It finds that none of the certificate-capability specifications provides a vocabulary for delegation control: a rule such as "do not delegate further" cannot be expressed natively in any of them. HCP states such rules: context disclosed to a client does not pass to another organization unless the person elects onward sharing, and a delegation reaches one level of sub-delegation at most (3.12, 17.10). The evaluation notes that forbidding re-delegation is widely regarded as an anti-pattern. HCP limits it deliberately, so that the person can see who holds authority over their context; whether to allow deeper chains is an open question (P1.4). Unlike a capability chain, which its holder can extend offline, HCP keeps the provider as the point where every grant and delegation is checked and revoked (6.2, 17).
 
