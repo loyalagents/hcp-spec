@@ -33,6 +33,7 @@ A normative reference is one an implementation needs in order to conform. Where 
 | MCP 2026-07-28 | Model Context Protocol, revision 2026-07-28. https://modelcontextprotocol.io/specification/2026-07-28 | I3, I4, I6, I9, I10, I11, I12, 1.1, … |
 | Open Badges 3.0 | Open Badges Specification 3.0, 1EdTech. https://www.imsglobal.org/spec/ob/v3p0/ | I4, I9, I10, 1.3, 4.1, 14.4, 16.4, G2.1, … |
 | OpenID Connect Core 1.0 | OpenID Connect Core 1.0, OpenID Foundation. https://openid.net/specs/openid-connect-core-1_0.html | 6.1.6 |
+| Public Suffix List | Public Suffix List, Mozilla Foundation, as currently published. https://publicsuffix.org/ | 3.12 |
 
 ## Informative References
 

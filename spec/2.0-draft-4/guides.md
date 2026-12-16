@@ -277,6 +277,15 @@ An organization with many agents and many staff may hold context about its own s
 - **Help without handing over control.** Someone helping a person, such as a relative or a health worker, can read the screen aloud; the approval remains the person's own act. Where another person is to decide for them, that is a delegation ([17](specification.md#17-delegated-authorization-profile)), recorded as one.
 - **Cost.** Data costs money. Approval and queries that need little bandwidth ([G5.3](#g53-low-connectivity)) keep HCP usable where data is expensive.
 
+## G5.7 Shopping Agents
+
+A shopping agent buys for a person from merchants it finds, and often tells a merchant something about them, such as a size or a preferred material.
+
+- **What it may pass on.** Under a grant with onward sharing, the agent may tell a merchant what the task needs from a `shopping_preferences` entry, in its own words ([3.12](specification.md#312-onward-disclosure)). A `purchase_history` entry is Medium, so it is never disclosed with `onwardSharing` ([4.5](specification.md#45-category-vocabulary), [7.4](specification.md#74-disclosures-to-context-clients)).
+- **Inferences from purchases.** What a person bought can reveal far more than a preference. Unscented lotion, prenatal vitamins and a larger size of the same brand, bought over a few months, suggest a pregnancy. An agent that draws an inference from purchases writes it to `purchase_history`, even where it reads like a preference. An agent that may not write `purchase_history` does not record the inference under `shopping_preferences` instead. Where the inference is a health fact, the person can add `health_context` to the entry ([4.5](specification.md#45-category-vocabulary)). What reaches a merchant is then what the person stated, or what they chose to move to `shopping_preferences`.
+- **Which merchant it is telling.** A merchant on a commerce platform is often reached at the platform's hosts, and its payment step at a processor's. The agent identifies the merchant from a statement the merchant serves from its own domain, such as a commerce profile, and otherwise from the registrable domain of the endpoint ([3.12](specification.md#312-onward-disclosure)). A platform's shared host identifies no single merchant, so the agent cannot share through it alone. The processor is a separate organization: telling it something is a separate share, and the agent tells it only what payment needs.
+- **What the person sees.** Each share is reported with how the recipient was identified, and the statement relied on where there was one ([5.2.8](specification.md#528-report-onward-sharing)). The person's log shows which merchant was told, and on what basis.
+
 ---
 
 The specification text is licensed under CC BY 4.0 ([LICENSE-SPEC.md](../../LICENSE-SPEC.md)). These pages are built from the same source as the Word document by `tools/make_pages.py`; where they differ, please report it as an issue.

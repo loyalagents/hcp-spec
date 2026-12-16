@@ -5,14 +5,14 @@ This appendix records the registries and published artifacts this specification 
 
 ## A.1 Registries
 
-Δ CHANGED (v2-draft-4) --- A registry of HTTP-only problem types (#49).
+Δ CHANGED (v2-draft-4) --- A registry of HTTP-only problem types (#49). Category registry version 2 (#46).
 
 Each registry lists the values defined in this draft. The meaning of each value is defined in the section cited, and that definition governs. Until registries are published separately, this table is the registry.
 
 | Registry | Values | Defined in | Open to new values |
 |------------------------------|------------------------------------------------------------------|--------------|------------------------------|
 | Conformance identifiers | One per Part, as listed | 1.7 | By later versions of this specification |
-| Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context` | 4.5 | By a new version of the category registry, versioned separately (4.5). Custom categories are URIs and are not portable |
+| Categories | Version 2: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `shopping_preferences`, `purchase_history`, `values_and_ethics`, `location_context`, `coordination_context`. Version 1 had `purchase_history_preferences` in place of `shopping_preferences` and `purchase_history`; version 2 maps it to `purchase_history` | 4.5 | By a new version of the category registry, versioned separately (4.5). Custom categories are URIs and are not portable |
 | Declaration types | `person-declared`, `model-inferred`, `issuer-attested` | 4.4 | No |
 | Entry status | `active`, `deprecated`, `conflicted`, `expired`, `revoked`, `suspended`, `deleted` | 4.2, 4.2.4 | No |
 | Entry schemas | `https://hcp.example/spec/entry/2.0` | 4.2, 4.3 | By later versions of this specification |

@@ -13,6 +13,7 @@ import json, os, sys
 OUT = sys.argv[1]
 DRAFT = sys.argv[2] if len(sys.argv) > 2 else '2.0-draft-2'
 D3 = int(DRAFT.rsplit('-', 1)[1]) >= 3   # Draft 3: several categories, basis, permitted purposes, provenance, export
+D4 = int(DRAFT.rsplit('-', 1)[1]) >= 4   # Draft 4: how an onward-sharing recipient was identified
 BASE = f'https://hcp.example/schemas/{DRAFT}/'
 D2020 = 'https://json-schema.org/draft/2020-12/schema'
 GC = 'https://hcp.example/spec/profiles/general-context/2.0'
@@ -317,7 +318,12 @@ op('withdraw-result', 'Withdraw result', '5.2.5, 5.6, 9.4.5' if D3 else '5.2.5, 
 op('read-own-grant-result', 'Read own grant result', '5.2.6', r('grant'))
 if D3:
     op('report-sharing-request', 'Report onward sharing request', '5.2.8, 9.4.16', {'type': 'object', 'properties': {
-        'recipient': obj({'domain': {'type': 'string', 'minLength': 1}, 'name': {'type': 'string', 'minLength': 1}}, ['domain', 'name']),
+        'recipient': (obj({'domain': {'type': 'string', 'minLength': 1}, 'name': {'type': 'string', 'minLength': 1},
+                           'identifiedBy': {'enum': ['statement', 'endpoint'], 'description': 'How the organization was identified (3.12).'},
+                           'statement': dict(URI, description='Where identifiedBy is statement: the URL of the statement relied on (3.12).')},
+                          ['domain', 'name', 'identifiedBy'],
+                          **{'if': {'properties': {'identifiedBy': {'const': 'endpoint'}}}, 'then': {'not': {'required': ['statement']}}})
+                      if D4 else obj({'domain': {'type': 'string', 'minLength': 1}, 'name': {'type': 'string', 'minLength': 1}}, ['domain', 'name'])),
         'refs': arr({'type': 'string'}, minItems=1), 'purpose': rc('purposeCode'), 'sharedAt': DT},
         'required': ['recipient', 'refs', 'purpose', 'sharedAt'], '$comment': 'Result: none (204 over HTTP).'})
 op('import-request', 'Import request', '5.4.3, 9.4.11', {'type': 'object', 'properties': {
