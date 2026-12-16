@@ -4,6 +4,8 @@ A normative reference is one an implementation needs in order to conform. Where 
 
 ## Normative References
 
+Δ CHANGED (v2-draft-4) --- Adds the Public Suffix List (#44).
+
 | Reference | Title | Cited in |
 |----------------|------------------------------------------------------------|----------------|
 | BCP 14 | Key words for use in RFCs to Indicate Requirement Levels (RFC 2119) and Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words (RFC 8174), IETF. https://www.rfc-editor.org/info/bcp14 | 1.8 |

@@ -359,7 +359,7 @@ if D3:
 # ------------------------------------------------------------------ additional: audit event (8.2), discovery (19)
 EVENTS = ['context.created', 'context.read', 'context.revised', 'context.recategorized', 'context.withdrawn', 'context.hardDeleted',
           'context.confirmed', 'context.exported', 'context.imported', 'context.expired', 'context.credentialStatus',
-          'grant.issued', 'grant.revoked', 'grant.expired', 'delegation.established', 'delegation.ended', 'rule.set', 'rule.removed',
+          'grant.issued', 'grant.revoked', 'grant.expired', *(['grant.narrowed'] if D4 else []), 'delegation.established', 'delegation.ended', 'rule.set', 'rule.removed',
           'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else [])
 schema('audit-event', 'HCP audit event', 'One event in the Context Subject\'s audit log. Not listed in 25.2; offered for the conformance suite.', {
     'type': 'object',

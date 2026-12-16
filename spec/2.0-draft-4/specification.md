@@ -1013,8 +1013,9 @@ Sensitivity levels inform default sharing behavior but do not override the grant
 **Version 2 of the registry.** Version 1 registered `purchase_history_preferences` (Low). Version 2 replaces it with `shopping_preferences`, for preferences the person states, and `purchase_history`, for what they bought and what can be inferred from it. Purchases are a well-known route to sensitive inferences, such as a pregnancy, a health condition, a religion or a person's finances, and an inference drawn from purchases rarely carries the category it reveals ([G5.7](guides.md#g57-shopping-agents)). An HCP Provider that moves from version 1 to version 2:
 
 - Replaces `purchase_history_preferences` with `purchase_history` on each entry that carries it, the safer reading of the old category, and records a `context.recategorized` event for each ([4.2.1](#421-mutability)). The Authorizing Principal can move an entry that is a plain stated preference to `shopping_preferences`, as a governance operation ([5.4](#54-governance-operations)).
-- Replaces `purchase_history_preferences` in each authorization detail with both new categories, so that the grant reaches what it reached before. Where the detail carries `onwardSharing`, it becomes two details with the same actions, purposes and narrowing: one with `shopping_preferences` in place of the old category, which keeps `onwardSharing`, and one for `purchase_history` alone, without it ([6.1.5](#615-grant-representation)). Losing onward sharing for `purchase_history` narrows the grant, so it needs no new approval, but the Authorizing Principal MUST be told of it ([18.4](#184-person-facing-capabilities)).
+- Replaces `purchase_history_preferences` in each authorization detail with both new categories, so that the grant reaches what it reached before. Where the detail carries `onwardSharing`, it becomes two details with the same actions, purposes and narrowing: one with `shopping_preferences` in place of the old category, which keeps `onwardSharing`, and one for `purchase_history` alone, without it ([6.1.5](#615-grant-representation)). Losing onward sharing for `purchase_history` narrows the grant, so it needs no new approval, but the Authorizing Principal MUST be told of it ([18.4](#184-person-facing-capabilities)). Each grant so changed is recorded as a `grant.narrowed` event ([8.1](#81-required-log-events)).
 - Applies the same mapping to an entry imported with the version 1 category ([5.4.3](#543-import)).
+- Refuses a new grant request that names `purchase_history_preferences`: with `invalid_scope` for a scope string ([13.3](#133-grant-request)), and with invalid request for an authorization detail ([5.5](#55-errors)). It does not map the request, because the client would not know that it had been given both new categories, and onward sharing for only one of them.
 
 ## 4.6 Content Received Before a Grant
 
@@ -1996,6 +1997,7 @@ The audit log is append-only, inspectable by the Context Subject, and required f
 | `grant.issued` | Any new grant |
 | `grant.revoked` | Any revocation |
 | `grant.expired` | Automatic expiry of a grant, without revocation by the Authorizing Principal, including at the end of a delegation ([17.6](#176-ending-a-delegation)) |
+| `grant.narrowed` | A change to an existing grant's details made by the HCP Provider when it moves to a new version of the category registry ([4.5](#45-category-vocabulary)) |
 | `delegation.established` | A delegation is established ([17.2](#172-delegations)) |
 | `delegation.ended` | A delegation ends ([17.6](#176-ending-a-delegation)) |
 | `rule.set` | A standing rule is set ([6.3](#63-standing-rules)) |
@@ -2077,6 +2079,7 @@ For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId`
 | `grant.issued` | `access`, `grantType`, `expiresAt`, `modality`, `acr` ([6.1.4](#614-grant-distinction-temporary-vs-persistent), [6.1.6](#616-authorization-is-distinct-from-authentication)); `delegation`, where a delegate authorized it ([17.4](#174-scope-and-grants-under-a-delegation)) |
 | `grant.revoked` | none |
 | `grant.expired` | `reason`: `expiresAt` or `delegation-ended` ([17.6](#176-ending-a-delegation)); `expiredAt`, the time at which the grant expired ([8.1](#81-required-log-events)) |
+| `grant.narrowed` | `priorAccess` and `access`, the grant's details before and after; `reason`: `category-registry`, with `registry`, the version moved to ([4.5](#45-category-vocabulary)) |
 | `delegation.established` | `delegationId`, `relationship`, `basis.method`, `basis.parent` (a sub-delegation), `scope` ([17.2](#172-delegations), [17.10](#1710-sub-delegation)) |
 | `delegation.ended` | `delegationId`, `reason` ([17.6](#176-ending-a-delegation)) |
 | `rule.set`, `rule.removed` | `ruleId`, `operators`, `requires`, `categories`, `setBy` ([6.3](#63-standing-rules)) |
@@ -4097,7 +4100,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Asserter assurance | `unverified`, `authenticated`, `cryptographically-verified` | 3.6 | No |
 | Confirmation dispositions | `confirmed`, `rejected` | 3.8 | No |
 | Relevance methods | `lexical`, `semantic`, `llm`, `none` | 7.3 | Yes |
-| Audit event types | The 26 event types in 8.1 | 8.1 | No |
+| Audit event types | The 27 event types in 8.1 | 8.1 | No |
 | Audit integrity levels | `append-only`, `hash-chained`, `signed-checkpoints`, `anchored` | 8.7 | No |
 | Security event types | `https://hcp.example/spec/events/grant-revoked` | 9.9 | By later versions of this specification |
 | Initiator roles | `management-client`, `context-client`, `authorization-service`, `hcp-provider` | 3.9 | No |
