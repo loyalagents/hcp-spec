@@ -25,6 +25,23 @@
       "type": "integer",
       "minimum": 1,
       "default": 5
+    },
+    "occurred": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ]
     }
   },
   "required": [

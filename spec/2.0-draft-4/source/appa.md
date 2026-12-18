@@ -12,7 +12,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Registry | Values | Defined in | Open to new values |
 |------------------------------|------------------------------------------------------------------|--------------|------------------------------|
 | Conformance identifiers | One per Part, as listed | 1.7 | By later versions of this specification |
-| Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context` | 4.5 | By a new version of the category registry, versioned separately (4.5). Custom categories are URIs and are not portable |
+| Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context`. Version 2 adds `activity`, which holds observations (4.5) | 4.5 | By a new version of the category registry, versioned separately (4.5). Custom categories are URIs and are not portable |
 | Declaration types | `person-declared`, `model-inferred`, `issuer-attested` | 4.4 | No |
 | Entry status | `active`, `deprecated`, `conflicted`, `expired`, `revoked`, `suspended`, `deleted` | 4.2, 4.2.4 | No |
 | Entry schemas | `https://hcp.example/spec/entry/2.0` | 4.2, 4.3 | By later versions of this specification |
@@ -52,7 +52,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Bindings | `http`, `mcp` | 1.5, 19 | By later versions of this specification |
 | MCP extension identifier | `example.hcp/hcp` | 10.2 | Changes with the permanent namespace |
 
-No vocabulary is registered for `classification.dimension` (4.2), `record.metadata` (4.2), the keys of a narrowed grant's `narrowedTo` (6.1.5.1), or `subject.relationship` (11.3). Each is a candidate for a later registry (P1).
+No vocabulary is registered for `classification.dimension` (4.2), `record.metadata` (4.2), the keys of a narrowed grant's `narrowedTo` other than `sources` (6.1.5.1), or `subject.relationship` (11.3). Each is a candidate for a later registry (P1).
 
 ## A.2 Published Artifacts
 

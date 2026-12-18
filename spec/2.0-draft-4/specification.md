@@ -176,7 +176,9 @@ This section is informative. It is a reader's map: each term is defined in the s
 | Term | Meaning |
 |------------------------|------------------------------------------------------------------------|
 | Entry | One piece of context about a Context Subject: `content`, `assertion`, `classification`, `evidence` and `record` ([4.2](#42-entry)) |
-| Declaration type | Whether the Context Subject stated the content, a model inferred it, or an issuer attested to it ([4.4](#44-declaration-types)) |
+| Declaration type | Whether the Context Subject stated the content, a model inferred it, an issuer attested to it, or a recorder captured it ([4.4](#44-declaration-types)) |
+| Observation | A raw record of something the Context Subject did or saw. This record is captured by a recorder the Context Subject approves. Other entries about the Context Subject can be derived from observations. ([4.4](#44-declaration-types), [11.2](#112-content)) |
+| Recorder | An HCP Client that writes observations under a grant the Authorizing Principal approved. One client may run several recorders, distinguished by `source` ([4.4](#44-declaration-types), [11.2](#112-content)) |
 | Basis | What an assertion was drawn from: a conversation, a document, an observation, an assessment, or other entries ([4.2.5](#425-basis)) |
 | Confidence | A model's estimate for an inference, required only for `model-inferred` entries ([4.4](#44-declaration-types)) |
 | Category | A kind of context, registered or custom, that grants and rules name; an entry may be in several ([4.5](#45-category-vocabulary)) |
@@ -662,7 +664,7 @@ Every HCP entry is a JSON document conforming to the following structure. It has
       "subject": { "id": "{subject-identifier}", "relationship": null },
       "content": { },
       "assertion": {
-        "declarationType": "person-declared | model-inferred | issuer-attested",
+        "declarationType": "person-declared | model-inferred | issuer-attested | observed",
         "confidence": "{high | medium | low | null}",
         "validUntil": "{date-time | null}",
         "basis": { },
@@ -679,7 +681,7 @@ Every HCP entry is a JSON document conforming to the following structure. It has
 
 `subject.id` MUST identify the Context Subject of the HCP instance that holds the entry ([3.11](#311-actor-invariants), invariant 2). The subject identifier MAY be any URI, including a pseudonym the HCP Provider issues. HCP defines no DID method. `subject.relationship` is reserved ([11.3](#113-relationship)).
 
-`content` is what is said about the Context Subject. Its shape is named by `content.profile`, a URI. This specification defines two content profiles: the General Context Profile, for statements in natural language or as structured objects ([11](#11-general-context-profile)), and the VC Evidence Profile, for an entry whose content is a credential ([14](#14-vc-evidence-profile)). Where the content is a credential, `content` names the evidence item that holds it instead of restating it ([4.2.2](#422-evidence)).
+`content` is what is said about the Context Subject, or, for an observation, what they did. Its shape is named by `content.profile`, a URI. This specification defines two content profiles: the General Context Profile, for statements in natural language or as structured objects and for observations ([11](#11-general-context-profile)), and the VC Evidence Profile, for an entry whose content is a credential ([14](#14-vc-evidence-profile)). Where the content is a credential, `content` names the evidence item that holds it instead of restating it ([4.2.2](#422-evidence)).
 
 `assertion` is what the submitting HCP Client states about the assertion: what kind of party made it ([4.4](#44-declaration-types)), how confident an inferring model is ([4.4](#44-declaration-types)), and `validUntil`, the time after which the content no longer holds. `validUntil` describes the content. It is not the time after which a client may no longer use a disclosed copy ([7](#7-disclosure-and-minimization)). The assertion may also state what it was drawn from, in `basis` ([4.2.5](#425-basis)), and the purposes for which the entry may be used, in `permittedPurposes` ([4.2.6](#426-permitted-purposes)).
 
@@ -740,7 +742,7 @@ Every HCP entry is a JSON document conforming to the following structure. It has
 | `type` | Array | Must include "ContextEntry" |
 | `subject.id` | URI | The Context Subject |
 | `content.profile` | URI | The content profile defining the shape of `content` |
-| `assertion.declarationType` | Enum | `person-declared`, `model-inferred`, or `issuer-attested`; never omitted. See 4.4. |
+| `assertion.declarationType` | Enum | `person-declared`, `model-inferred`, `issuer-attested`, or `observed`; never omitted. See 4.4. |
 | `classification.categories` | Array | One or more categories, each a slug from the registered category vocabulary or a custom category URI, without duplicates ([4.5](#45-category-vocabulary)) |
 | `record.provenance.assertedBy.id` | String | The Context Asserter ([3.5](#35-provenance-layers)) |
 | `record.provenance.assertedBy.assurance` | Enum | How the asserter's identity was established ([3.6](#36-asserter-assurance)) |
@@ -787,6 +789,7 @@ An HCP Provider MUST preserve members of an entry that this specification does n
 These rules are stated as behavior observable across a binding or in an export ([1.4](#14-the-interface-boundary)).
 
 - Once a version of an entry has been exposed, its `content`, `assertion`, and `evidence` MUST NOT change. A change to any member of them produces a new version, and `record.version` increments. The one exception is `verification` on an evidence item, which the HCP Provider updates when a credential's status changes ([4.2.2](#422-evidence), [14.7](#147-credential-status)).
+- An observation has only one version. It cannot be revised ([5.2.4](#524-revise)). Withdrawal and hard deletion apply to it as to any entry.
 - A change to a credential in `evidence` requires a new credential from its issuer. The HCP Provider MUST NOT alter a credential.
 - `subject` MUST NOT change.
 - The fields in `classification` and `record` MAY change without a new version, with one exception: `record.provenance` belongs to a version and is fixed when that version is recorded, apart from confirmation records appended to it ([3.8](#38-confirmation)). No credential's proof covers `classification` or `record`.
@@ -846,6 +849,7 @@ Requirements:
 - A `contradicts` relationship is symmetric: the provider records it on both entries. It MAY carry a proposal for resolving the conflict, which changes nothing until the Context Subject accepts it ([4.7.4](#474-proposals)).
 - When either entry in a `contradicts` relationship is revised, a relationship asserted by an HCP Client is removed unless the revision asserts it again, and a relationship asserted under the Memory Manager Profile is kept only if the provider's method still finds the conflict ([15.3](#153-re-evaluation)).
 - A Context Client receives a relationship only where its target is disclosed in the same response, with the target named by its `ref` ([7.4](#74-disclosures-to-context-clients)). When it asserts a relationship, it names the target by its `ref`.
+- An observation MAY be the target of `derivedFrom`. It is never the source or target of `supersedes`, `contradicts` or `duplicates`. Hard-deleting an observation removes it as a target and leaves the entries derived from it as they are.
 
 ## 4.2.4 Status
 
@@ -864,6 +868,7 @@ Requirements:
 - A Context Client reads only `active` entries. A query never returns an entry in another state, and a get entry by `ref` for one MUST fail with not authorized ([5.5](#55-errors)), exactly as for an entry that does not exist.
 - The Context Subject sees entries in every state, through a Management Client and in export ([5.4.1](#541-export)).
 - `expired` is set lazily, as a grant's expiry is ([8.1](#81-required-log-events)). Expiry takes effect when the validity passes, whatever the HCP Provider's state: the provider MUST NOT disclose an entry whose validity has passed, whether or not it has set the status yet. It MUST set `expired`, and append a `context.expired` event, within the deadlines of 8.1, which count only time during which the provider is running.
+- An observation never becomes `expired`. As such, `assertion.validUntil` MUST be null or omitted.
 - `expired` takes precedence over `active`, `deprecated`, `conflicted` and `suspended`; `revoked` over every state but `deleted`; `suspended` over `active`, `deprecated` and `conflicted`; `deleted` over all. A deleted entry is held in full until it is hard-deleted.
 - `revoked` and `suspended` are set without delay once the provider establishes the status ([14.7](#147-credential-status)), and each change is recorded as a `context.credentialStatus` event ([8.1](#81-required-log-events)).
 
@@ -885,7 +890,8 @@ An assertion is judged by what it was drawn from. `assertion.basis` records that
 | `drawnFrom` | The kinds of material the assertion was drawn from. The set is open; the values above are defined. `entries` means other entries, which the asserting client SHOULD also name by `derivedFrom` relationships ([4.2.3](#423-relationships)). |
 | `task`, `setting`, `rationale` | Natural language. Each is optional. |
 
-- A `model-inferred` entry SHOULD carry `assertion.basis`. An entry of any other declaration type MAY.
+- A `model-inferred` entry SHOULD carry `assertion.basis`. An observation MUST NOT: it is the observation, not an assertion drawn from one. An entry of any other declaration type MAY.
+- An entry drawn from observations ([2.2](#22-entries)) SHOULD list `observation` in `drawnFrom` and SHOULD name them by `derivedFrom` relationships ([4.2.3](#423-relationships)).
 - `assertion.basis` MUST NOT identify any party other than the Context Subject, and MUST NOT carry an identifier of a client, a grant, a conversation, or a document. Who made the assertion, and where, is recorded in `record.provenance` ([3.5](#35-provenance-layers)), which is withheld from Context Clients ([7.4](#74-disclosures-to-context-clients)). The HCP Provider cannot check free text against this rule; the submitting HCP Client is responsible for it.
 
 ## 4.2.6 Permitted Purposes
@@ -955,11 +961,14 @@ v1 recorded neither the submitting client nor the grant. Where the HCP Provider 
 | `person-declared` | The Context Subject stated it |
 | `model-inferred` | A model derived it from the Context Subject's activity, without the Context Subject having stated it |
 | `issuer-attested` | A party other than the Context Subject and other than an inferring model asserted it — a credential issuer, an institutional integration, or an assessing platform |
+| `observed` | A recorder the Context Subject approved captured something they did or saw, and when it happened. Note that nothing is asserted about the Context Subject. |
 
 - `assertion.confidence` is required and non-null only for `model-inferred` entries. For `issuer-attested` entries the assurance is the proof of a credential that is the entry's content ([14](#14-vc-evidence-profile)), or otherwise the recorded provenance, not a confidence estimate.
 - Where `assertion.declarationType` is `model-inferred`, the model is identified as set out in 3.5. A confidence value is not interpretable without knowing what produced it, and a Context Subject deciding whether to accept a quarantined inference ([4.7.3](#473-resolution)) is entitled to know what made it. A `derivedFrom` relationship ([4.2.3](#423-relationships)) can name the entries an inference was drawn from, and `assertion.basis` what else it was drawn from, the task and the setting ([4.2.5](#425-basis)).
 - Confidence is its asserter's own estimate. Values from different asserters are not comparable: `high` from one model and `high` from another say nothing about each other. An HCP Provider MUST NOT use confidence values from different asserters as an input to relevance ordering ([7.3](#73-relevance-ordering)) or to standing ([4.7.1](#471-standing)).
 - `issuer-attested` is the expected value for an entry whose content is a credential, but it is not restricted to them. An entry captured from an institutional integration without a credential is `issuer-attested` even though nothing signs it; in that case `record.provenance.source` and `record.provenance.assertedBy` are the only evidence of the assertion, and implementations SHOULD NOT treat it as carrying the assurance a validated credential would.
+- An `observed` entry is an observation. It carries no confidence, basis or validity, has one version ([4.2.1](#421-mutability)), is in `activity` only ([4.5](#45-category-vocabulary)), and is not relevant to conflict resolution ([4.7](#47-conflicts)). Its content follows the observation form in the General Context Profile ([11.2](#112-content)). It is not `issuer-attested`, and 3.7 does not apply to it. A recorder captures observations under its own grant, and its assurance is set as for any write ([3.6](#36-asserter-assurance)).
+- A recorder is an HCP Client whose grant includes `write` on `activity`. One client MAY run several recorders, distinguished by `source` ([11.2](#112-content)).
 - A declaration type supplied by a caller does not by itself establish that the Context Subject made the assertion ([3.7](#37-statements-attributed-to-the-context-subject)). Confirmation is recorded separately from declaration type ([3.8](#38-confirmation)): a Context Subject can confirm an `issuer-attested` entry is about them without having asserted its content.
 
 **Conflicts involving issuer-attested entries.** An `issuer-attested` entry is never quarantined ([4.7](#47-conflicts)). Against an unconfirmed `model-inferred` entry it stands, and the inference is quarantined: an institution's record outranks a model's guess. Against the Context Subject's own declaration it is a real and consequential case — a measured result against what someone says about themselves — and which should prevail is not obvious. It depends on the domain, on what the claim is being used for, and on how much the Context Subject contests it. Neither entry is quarantined, and the conflict is never settled by the provider: it is surfaced to the Context Subject, who may withdraw their own entry or take the matter up with the issuer ([4.7](#47-conflicts)). A personal correction therefore never silently rewrites an attestation, and an attestation never silently overrides the person.
@@ -975,6 +984,8 @@ Categories are the primary unit of access control. Every HCP entry belongs to on
 - A disclosure lists only those of the entry's categories that the requesting grant covers ([7.4](#74-disclosures-to-context-clients)).
 
 An entry is in each of its categories. A requirement that applies to entries in a category applies to every entry that lists it, whatever its other categories ([16](#16-health-and-education-context-profiles)).
+
+`activity` holds observations only, and an observation is in `activity` only. Accepting observations is optional: an HCP Provider that accepts them lists `activity` in `supported_categories` ([19](#19-discovery-document)).
 
 The following categories are registered, as version 1 of the category registry ([A.1](#a1-registries)). The registry is versioned separately from this specification, and an implementation declares the registry version it uses in its discovery document as `category_registry` ([19](#19-discovery-document)). This vocabulary is provisional; it is drawn from the use cases and domains represented at the Global Memory Workshop and has not yet been pressure-tested across sectors. Cross-sector SME engagement is the intended mechanism for expanding and validating it ([P1](path-to-v2-final.md#p1-roadmap)).
 
@@ -998,6 +1009,14 @@ A custom category MUST declare a default sensitivity of Medium or High. Low is r
 | `location_context` | Geographic preferences and constraints | Medium |
 | `coordination_context` | Scheduling rules, availability, relationship constraints | Medium |
 
+Version 2 of the category registry adds one category, which holds observations ([4.4](#44-declaration-types)):
+
+| Category Slug | Description | Default Sensitivity |
+|------------------------------|----------------------------------------------------------|-------------------|
+| `activity` | What the Context Subject did or saw, as captured by recorders | High |
+
+`activity` is High because it is raw: the lowest level of human context.
+
 Sensitivity levels inform default sharing behavior but do not override the grants the Authorizing Principal has made.
 
 ## 4.6 Content Received Before a Grant
@@ -1006,7 +1025,7 @@ Content destined for an HCP instance that arrives before a grant authorizing its
 
 ## 4.7 Conflicts
 
-Core defines what happens when two entries conflict. Two entries conflict when a `contradicts` relationship links them ([4.2.3](#423-relationships)), whether an HCP Client, a Management Client, or the HCP Provider asserted it. How a provider finds conflicts itself is defined by the Memory Manager Profile ([15](#15-memory-manager-profile)). An HCP Provider that accepts `model-inferred` entries MUST conform to the Memory Manager Profile.
+Core defines what happens when two entries conflict. Two entries conflict when a `contradicts` relationship links them ([4.2.3](#423-relationships)), whether an HCP Client, a Management Client, or the HCP Provider asserted it. Observations cannot be in a conflict. How a provider finds conflicts itself is defined by the Memory Manager Profile ([15](#15-memory-manager-profile)). An HCP Provider that accepts `model-inferred` entries MUST conform to the Memory Manager Profile.
 
 What a conflict changes depends on the declaration types of the two entries:
 
@@ -1145,6 +1164,7 @@ No operations on stored entries other than the context operations are available 
 | `purpose` | Yes | A purpose code: one the grant approved for the categories queried ([6.1.5.2](#6152-purposes)) |
 | `purposeDescription` | No | Plain language statement of the task. Recorded in the audit log. |
 | `maxEntries` | No | Maximum entries to return. Default 5; subject to the ceiling in 7.2. |
+| `occurred` | No | `{ "start": date-time, "end": date-time }`. Only observations whose `occurredAt` falls within the range match ([11.2](#112-content)). |
 
 | Result field | Description |
 |----------------------|------------------------------------------------------------------|
@@ -1154,6 +1174,8 @@ No operations on stored entries other than the context operations are available 
 | `categoriesSearched` | The categories searched: those named in the request, or, where it named none, every category the grant can read for the purpose named |
 | `directives` | The directives that apply, where the requester is a Context Client ([6.4](#64-directives)) |
 | `timestamp` | Date-time of the response |
+
+A range is a filter, not a page: the bound in 7.2 applies, and a sequence of adjacent ranges against one category is the sweep 7.2 describes. With a range, the HCP Provider MAY order by time ([7.3](#73-relevance-ordering)).
 
 A query naming any category outside the grant's scopes, or a purpose the grant did not approve for those categories, MUST fail with not authorized ([5.5](#55-errors)). Query results are not paginated ([7.2](#72-quantity-bound)). Both bindings return `categoriesSearched`.
 
@@ -1199,7 +1221,7 @@ The entry is returned inside a result rather than bare, so that the minimization
 | `classification.categories` | Yes | One or more category slugs or custom category URIs, each one the grant authorizes the caller to write ([4.5](#45-category-vocabulary)) |
 | `assertion.basis` | No | What the assertion was drawn from ([4.2.5](#425-basis)) |
 | `assertion.permittedPurposes` | No | Purpose codes the entry may be used for ([4.2.6](#426-permitted-purposes)) |
-| `assertion.declarationType` | Yes | `person-declared`, `model-inferred`, or `issuer-attested` ([4.4](#44-declaration-types)) |
+| `assertion.declarationType` | Yes | `person-declared`, `model-inferred`, `issuer-attested`, or `observed` ([4.4](#44-declaration-types)) |
 | `classification.dimension` | No | Dimension within the entry's categories ([4.2](#42-entry)) |
 | `assertion.confidence` | Conditional | Required and non-null when `declarationType` is `model-inferred`; null or omitted otherwise |
 | `assertion.validUntil` | No | When the content stops holding ([4.2](#42-entry)) |
@@ -1223,6 +1245,7 @@ Requirements:
 - A write that omits or nulls `confidence` while declaring `model-inferred` MUST be rejected with invalid request ([5.5](#55-errors)). A write that supplies a non-null `confidence` while declaring anything other than `model-inferred` MUST be rejected the same way.
 - A write naming a `schema` the HCP Provider does not accept, or any category it does not hold, MUST be rejected with invalid request ([4.2](#42-entry), [4.5](#45-category-vocabulary)). A write naming a category the caller's grant does not authorize it to write MUST fail with not authorized ([5.5](#55-errors)).
 - An `issuer-attested` write is accepted only from an HCP Client authenticated as the issuer, or authorized by it; any other is rejected with not authorized ([3.7](#37-statements-attributed-to-the-context-subject)). A write whose content is a credential is `issuer-attested`.
+- An `observed` write MUST name `activity` only, and its content MUST be an observation ([11.2](#112-content)) without `basis`, `confidence` or `validUntil`. Any other write is rejected with invalid request. A write naming `activity` that does not declare `observed` is also rejected ([4.5](#45-category-vocabulary)).
 - Where the content is a credential, the client supplies it whole, including its proof, in an evidence item, and the HCP Provider MUST NOT modify it ([4.2.2](#422-evidence)).
 - Under end-to-end encrypted storage, the checks on content are made within the Context Subject's trust domain ([4.8](#48-encrypted-storage)).
 
@@ -1250,6 +1273,8 @@ Where `expectedVersion` is not the entry's current `record.version`, the revisio
 Result: the revised entry, with `record.version` incremented by 1, as a disclosure where the requester is a Context Client ([7.4](#74-disclosures-to-context-clients)), or the completion-only result ([5.6](#56-completion-and-response-disclosure)). The entry's `id`, and its `ref` under the grant, are unchanged by a revision.
 
 A Context Client MUST NOT revise an entry whose current version the Context Subject has rejected ([3.8](#38-confirmation)).
+
+A revision of an observation, or one declaring `observed`, MUST be rejected with invalid request ([4.2.1](#421-mutability)).
 
 ### 5.2.5 Withdraw
 
@@ -1613,6 +1638,8 @@ A detail in a grant's `access` MAY narrow its categories below category grain wi
 
 The contents of `narrowedTo` are implementation-defined. This specification fixes what a restriction means and guarantees, not a closed vocabulary of narrowing keys: pilots will discover which dimensions matter (entry identifiers, document facets, and others), and a premature vocabulary would be wrong in the same way a premature dimension vocabulary would be ([4.2](#42-entry)). A common set is registry work ([P1](path-to-v2-final.md#p1-roadmap)). A custom narrowing key is a URI ([A.3](#a3-extension-points)). An implementation narrowing by facet might write `"narrowedTo": { "documentType": ["prescription"] }`; both forms are conformant and both are legible to the person as less than the whole category.
 
+One key is registered: `sources`, for `activity`. It lists the observation sources the detail reaches ([11.2](#112-content)), so that a person can share their commits and meetings without their mail: `"narrowedTo": { "sources": ["git", "calendar"] }`.
+
 **Four rules govern the field. They are normative and independent of storage architecture.**
 
 - **Rule 1 — restrictions only narrow.** A restriction MUST NOT grant access beyond the categories and actions of the detail that carries it. The effective authority of a detail is the intersection of its categories, actions, and `narrowedTo`, never the union. A `narrowedTo` naming an entry outside the detail's categories has no widening effect and MUST be ignored for authorization.
@@ -1862,6 +1889,7 @@ An implementation MUST declare the method determining the final ordering in its 
 | `lexical` | Ordering derived from term or token overlap between query and entry |
 | `semantic` | Ordering derived from embedding or vector similarity |
 | `llm` | Ordering derived from a language model's judgment of relevance to the stated query and purpose |
+| `time` | Newest `occurredAt` first. Only for a query with an `occurred` range ([5.2.1](#521-query)) |
 | `none` | No ordering applied, because the request named a single entry ([5.2.2](#522-get-entry)) |
 
 Where an implementation combines methods, it declares the one determining the final ordering. Under end-to-end encrypted storage, the ordering is applied within the Context Subject's trust domain ([4.8](#48-encrypted-storage)).
@@ -2773,6 +2801,8 @@ For create, revise and withdraw, completion-only success ([5.6](#56-completion-a
             "description": "Natural language query describing the context or task." },
           "categories": { "type": "array", "items": { "type": "string" },
             "description": "Optional. Categories to search. Omitted means every category the grant can read for the purpose." },
+          "occurred": { "type": "object", "properties": { "start": { "type": "string", "format": "date-time" }, "end": { "type": "string", "format": "date-time" } },
+            "required": ["start", "end"], "description": "Optional. Only observations that happened in this range (11.2)." },
           "purpose": { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$",
             "description": "Purpose code: one of the purposes the person approved in the grant." },
           "purposeDescription": { "type": "string",
@@ -3031,6 +3061,49 @@ Requirements:
 
 - An entry whose `assertion.validUntil` has passed is `expired` ([4.2.4](#424-status)). It is not disclosed to a Context Client, and it remains visible to the Context Subject.
 - An entry with this content profile MAY carry evidence items whose `role` is `supports` ([4.2.2](#422-evidence)). It carries none whose `role` is `content`.
+
+**Observations.** The `value` of an observation ([4.4](#44-declaration-types)) is an object of this shape:
+
+**Template: `content.value` of an observation**
+
+    {
+      "occurredAt": "{date-time}",
+      "endedAt": "{date-time | null}",
+      "actor": "{subject | the other party, as the source names them}",
+      "action": "{visited | sent | received | committed | attended | edited | prompted | ...}",
+      "object": { "title": "{title}", "url": "{URL | null}" },
+      "text": "{one line a person can read}",
+      "fullText": "{the text of what was read, sent or received | null}",
+      "source": "{the kind of recorder: browser, mail, calendar, ...}"
+    }
+
+| Member | Required | Description |
+|---------------|----------|------------------------------------------------------------------|
+| `occurredAt` | Yes | When it happened, as the recorder observed it. Not `assertedAt` or `recordedAt`, and not later than the write. |
+| `endedAt` | No | When it ended, for something with a duration |
+| `actor` | Yes | `subject` where the Context Subject did it; otherwise the other party |
+| `action` | Yes | What was done. The set is open; the values above are defined. |
+| `object` | No | What it was done to |
+| `text` | Yes | One line a person can read |
+| `fullText` | No | The full text, where the recorder kept it |
+| `source` | Yes | The kind of recorder: `browser`, `mail`, `calendar`, `git`, and so on. Set by the recorder; a grant may narrow to sources ([6.1.5.1](#6151-narrowed-grants)). |
+
+**Example: an observation's `content`**
+
+    "content": {
+      "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+      "value": {
+        "occurredAt": "2026-12-14T14:19:37Z",
+        "actor": "subject",
+        "action": "committed",
+        "object": { "title": "billing-service", "url": null },
+        "text": "Retry failed invoice webhooks",
+        "source": "git"
+      },
+      "language": "en"
+    }
+
+An observation MAY name parties other than the Context Subject, as `actor` or in `text` and `fullText`. 4.2.5's rule against naming other parties applies to `basis`, which an observation does not carry.
 
 ## 11.3 Relationship
 
@@ -4043,7 +4116,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Registry | Values | Defined in | Open to new values |
 |------------------------------|------------------------------------------------------------------|--------------|------------------------------|
 | Conformance identifiers | One per Part, as listed | 1.7 | By later versions of this specification |
-| Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context` | 4.5 | By a new version of the category registry, versioned separately ([4.5](#45-category-vocabulary)). Custom categories are URIs and are not portable |
+| Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context`. Version 2 adds `activity`, which holds observations ([4.5](#45-category-vocabulary)) | 4.5 | By a new version of the category registry, versioned separately ([4.5](#45-category-vocabulary)). Custom categories are URIs and are not portable |
 | Declaration types | `person-declared`, `model-inferred`, `issuer-attested` | 4.4 | No |
 | Entry status | `active`, `deprecated`, `conflicted`, `expired`, `revoked`, `suspended`, `deleted` | 4.2, 4.2.4 | No |
 | Entry schemas | `https://hcp.example/spec/entry/2.0` | 4.2, 4.3 | By later versions of this specification |
@@ -4083,7 +4156,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Bindings | `http`, `mcp` | 1.5, 19 | By later versions of this specification |
 | MCP extension identifier | `example.hcp/hcp` | 10.2 | Changes with the permanent namespace |
 
-No vocabulary is registered for `classification.dimension` ([4.2](#42-entry)), `record.metadata` ([4.2](#42-entry)), the keys of a narrowed grant's `narrowedTo` ([6.1.5.1](#6151-narrowed-grants)), or `subject.relationship` ([11.3](#113-relationship)). Each is a candidate for a later registry ([P1](path-to-v2-final.md#p1-roadmap)).
+No vocabulary is registered for `classification.dimension` ([4.2](#42-entry)), `record.metadata` ([4.2](#42-entry)), the keys of a narrowed grant's `narrowedTo` other than `sources` ([6.1.5.1](#6151-narrowed-grants)), or `subject.relationship` ([11.3](#113-relationship)). Each is a candidate for a later registry ([P1](path-to-v2-final.md#p1-roadmap)).
 
 ## A.2 Published Artifacts
 

@@ -58,7 +58,8 @@
       "enum": [
         "person-declared",
         "model-inferred",
-        "issuer-attested"
+        "issuer-attested",
+        "observed"
       ],
       "description": "4.4"
     },

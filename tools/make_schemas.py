@@ -51,7 +51,7 @@ common_defs = {
     'purposeCode': {'type': 'string', 'format': 'uri', 'pattern': '^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$', 'description': 'A purpose code: an absolute URI (6.1.5.2).'},
     'purpose': obj({'code': c('purposeCode'), 'description': {'type': 'string', 'minLength': 1}}, ['code', 'description'],
                    description='A purpose with a description the person can read (6.1.5.2).'),
-    'declarationType': {'enum': ['person-declared', 'model-inferred', 'issuer-attested'], 'description': '4.4'},
+    'declarationType': {'enum': ['person-declared', 'model-inferred', 'issuer-attested', 'observed'], 'description': '4.4'},
     'assurance': {'enum': ['unverified', 'authenticated', 'cryptographically-verified'], 'description': '3.6'},
     'entryStatus': {'enum': ['active', 'deprecated', 'conflicted', 'expired', 'revoked', 'suspended', 'deleted'], 'description': '4.2.4'},
     'confidence': {'enum': ['high', 'medium', 'low', None], 'description': '4.2'},
@@ -274,7 +274,8 @@ def write_result(ordinary):
 TS = DT
 op('query-request', 'Query request', '5.2.1', {'type': 'object', 'properties': {
     'query': {'type': 'string', 'minLength': 1}, 'categories': arr(rc('category')), 'purpose': rc('purposeCode'),
-    'purposeDescription': S, 'maxEntries': {'type': 'integer', 'minimum': 1, 'default': 5}}, 'required': ['query', 'purpose']})
+    'purposeDescription': S, 'maxEntries': {'type': 'integer', 'minimum': 1, 'default': 5},
+    'occurred': obj({'start': DT, 'end': DT}, ['start', 'end'])}, 'required': ['query', 'purpose']})
 op('query-result', 'Query result', '5.2.1', {'type': 'object', 'properties': {
     'entries': arr(entry_or_disclosure, maxItems=20), 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'),
     'categoriesSearched': arr(rc('category')), 'timestamp': TS, **({'directives': arr(r('directive'))} if D3 else {})},
