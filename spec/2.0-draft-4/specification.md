@@ -1144,7 +1144,7 @@ No operations on stored entries other than the context operations are available 
 | `categories` | No | Categories to query. An entry matches where any of its categories is among them. Omitted means every category the grant can read for the purpose named. |
 | `purpose` | Yes | A purpose code: one the grant approved for the categories queried ([6.1.5.2](#6152-purposes)) |
 | `purposeDescription` | No | Plain language statement of the task. Recorded in the audit log. |
-| `maxEntries` | No | Maximum entries to return. Default 5; subject to the ceiling in 7.2. |
+| `maxEntries` | No | Maximum entries to return. Default 5; subject to the grant's ceiling ([7.2](#72-quantity-bound)). |
 
 | Result field | Description |
 |----------------------|------------------------------------------------------------------|
@@ -1559,6 +1559,7 @@ HCP defers to OAuth 2.0 for the authorization mechanism ([I9](introduction.md#i9
         }
       ],
       "scopes": ["hcp:{category}:{action}"],
+      "maxEntries": "{integer}",
       "grantType": "temporary | persistent",
       "issuedAt": "{date-time}",
       "expiresAt": "{date-time | null}",
@@ -1575,6 +1576,7 @@ HCP defers to OAuth 2.0 for the authorization mechanism ([I9](introduction.md#i9
 | `access` | What the grant authorizes: one or more authorization details, each naming `actions`, `categories`, and the `purposes` the person approved for them ([6.1.5.2](#6152-purposes)), and optionally `narrowedTo` ([6.1.5.1](#6151-narrowed-grants)). `provenance` is an action only alongside `read`: it adds provenance to what the client reads ([7.4.1](#741-provenance-on-request)). The type identifies the HCP authorization detail; under the OAuth Interop Profile it is an RFC 9396 authorization detail ([13.3](#133-grant-request)). |
 | `access[].onwardSharing` | Present only where the Authorizing Principal elected onward sharing for the detail ([6.1.4](#614-grant-distinction-temporary-vs-persistent)); it lets the client share under 3.12. A client asks for it by including the member in the detail it requests. It MAY be present only in a detail that includes `read` and all of whose categories have a default sensitivity of Low ([4.5](#45-category-vocabulary)); an Authorization Service MUST reject any other request for it with invalid request ([5.5](#55-errors)). `domains`, where present, limits it to organizations at those DNS domains, as the Authorizing Principal chose. `notTo` is set by the HCP Provider: each operator that a standing rule denies any of the detail's categories ([6.3](#63-standing-rules)), kept current as rules change. Any person-facing presentation of the grant ([18](#18-conformance-claims-and-packages)) MUST show it. |
 | `scopes` | Derived from `access`, in the form specified in 6.1.1, for display and for clients that use scope strings. It MUST NOT grant anything `access` does not. |
+| `maxEntries` | The most entries one query response under this grant may carry ([7.2](#72-quantity-bound)). Set by the Authorizing Principal when approving the grant. The Authorization Service MAY suggest a value; a client cannot set or change it. |
 | `grantType` | Per 6.1.4. |
 | `expiresAt` | For temporary grants, the absolute expiry required by 6.1.4; MUST NOT be null. For persistent grants, null. |
 | `status` | `expired` is set on lapse of `expiresAt`; `revoked` on revocation by the Authorizing Principal ([6.2.1](#621-revocation-by-the-authorizing-principal)). |
@@ -1647,10 +1649,10 @@ Authorization MUST NOT be inferred from authentication. The existence of an auth
 Where a redirect-based OAuth flow is used, this separation is structural: the Authorizing Principal leaves the client, authorizes, and returns. Where grants are obtained through another authenticated channel — an in-application session, a messaging interface, an LLM-mediated dialogue — the separation MUST be preserved explicitly:
 
 - The Authorizing Principal MUST perform an affirmative act to create a grant, distinct from any act by which they authenticated.
-- Before that act, the Authorizing Principal MUST be told which categories are requested, each as the HCP Provider describes it ([4.5](#45-category-vocabulary)), which actions are permitted on them, the purposes for which they are requested ([6.1.5.2](#6152-purposes)), the longest time a disclosed copy may be used ([7.6](#76-use-until)), whether the grant is temporary or persistent, when it expires, the HCP Client and its Client Operator ([3.2.8](#328-client-operator-and-provider-operator)), the Requesting Party where it differs from the Context Subject ([3.4](#34-the-grant-binds-the-actors)), and, where the client declared one, the record the law requires it to keep and that revoking will not remove what it has kept there ([6.2.5](#625-copies-kept-under-a-legal-obligation)). Where a standing rule excludes a requested category, they MUST be told so ([6.3](#63-standing-rules)). Where a detail includes `provenance`, they MUST be told, as a separate item, that the client will see which apps and organizations contributed each entry ([7.4.1](#741-provenance-on-request)). They MUST be told whether the client has claimed to follow their directives ([6.4](#64-directives)). Where the request asks for onward sharing, they MUST be told so, and it is elected as 6.1.4 requires.
+- Before that act, the Authorizing Principal MUST be told which categories are requested, each as the HCP Provider describes it ([4.5](#45-category-vocabulary)), which actions are permitted on them, the purposes for which they are requested ([6.1.5.2](#6152-purposes)), the longest time a disclosed copy may be used ([7.6](#76-use-until)), the most entries one query may return ([7.2](#72-quantity-bound)), whether the grant is temporary or persistent, when it expires, the HCP Client and its Client Operator ([3.2.8](#328-client-operator-and-provider-operator)), the Requesting Party where it differs from the Context Subject ([3.4](#34-the-grant-binds-the-actors)), and, where the client declared one, the record the law requires it to keep and that revoking will not remove what it has kept there ([6.2.5](#625-copies-kept-under-a-legal-obligation)). Where a standing rule excludes a requested category, they MUST be told so ([6.3](#63-standing-rules)). Where a detail includes `provenance`, they MUST be told, as a separate item, that the client will see which apps and organizations contributed each entry ([7.4.1](#741-provenance-on-request)). They MUST be told whether the client has claimed to follow their directives ([6.4](#64-directives)). Where the request asks for onward sharing, they MUST be told so, and it is elected as 6.1.4 requires.
 - The act MUST be recorded as a `grant.issued` event, carrying in detail the modality through which it was obtained and the strength of the authentication behind it, as `acr` (OpenID Connect Core 1.0).
 - Before a grant reaches a High-sensitivity category ([4.5](#45-category-vocabulary)), the Authorization Service SHOULD require more than a sign-on through a messaging application alone ([21.3](#213-grants)).
-- The categories, actions, or purposes of an existing grant MUST NOT be widened without a further affirmative act meeting the same requirements. A client requiring additional categories obtains a new grant or replaces the existing one.
+- The categories, actions, or purposes of an existing grant, or its `maxEntries`, MUST NOT be widened without a further affirmative act meeting the same requirements. A client requiring additional categories obtains a new grant or replaces the existing one.
 
 These requirements are the substance of what a redirect-based flow accomplishes structurally. An implementation that satisfies them through a different channel satisfies this section; an implementation that does not is non-conformant regardless of binding.
 
@@ -1843,11 +1845,11 @@ This holds regardless of the relevance of the entry to the stated query.
 
 ## 7.2 Quantity Bound
 
-A response MUST NOT contain more entries than the lesser of the requested `maxEntries` and a ceiling of 20. The ceiling applies to every binding.
+A response MUST NOT contain more entries than the lesser of the requested `maxEntries` and the grant's `maxEntries` ([6.1.5](#615-grant-representation)), which the Authorizing Principal sets when approving the grant. The ceiling applies to every binding.
 
 An implementation MUST NOT return additional entries in order to reach `maxEntries`. Where fewer entries meet the implementation's relevance criteria than were requested, fewer are returned. `maxEntries` is a ceiling, not a target.
 
-Query results are not paginated. `maxEntries` is a minimization control rather than a page size, and a cursor over a minimized result set would permit an authorized client to enumerate an entire category one page at a time — precisely what this section exists to prevent. Where a pilot finds the ceiling of 20 insufficient, the appropriate response is evidence toward raising it.
+Query results are not paginated. `maxEntries` is a minimization control rather than a page size, and a cursor over a minimized result set would permit an authorized client to enumerate an entire category one page at a time — precisely what this section exists to prevent. The person sets the ceiling for each client on its grant; a client cannot.
 
 The quantity bound is defeated if a Context Client issues a sequence of semantically rephrased queries to sweep a category a few entries at a time, assembling in aggregate what a single request may not return. A client that does so is acting adversarially toward the minimization contract, and an HCP Provider MAY treat a pattern of rephrased queries against one category and grant as a signal to rate-limit or to decline.
 
@@ -2221,7 +2223,7 @@ Clients MAY send an `HCP-Version` request header naming the protocol version the
       "maxEntries": 5
     }
 
-`maxEntries` defaults to 5 and is subject to the ceiling in 7.2.
+`maxEntries` defaults to 5 and is subject to the grant's ceiling ([7.2](#72-quantity-bound)).
 
 Response (200):
 
@@ -2778,7 +2780,7 @@ For create, revise and withdraw, completion-only success ([5.6](#56-completion-a
           "purposeDescription": { "type": "string",
             "description": "Optional. Plain language statement of the task. Logged to audit trail." },
           "maxEntries": { "type": "integer", "default": 5,
-            "description": "Maximum entries to return. Default: 5. Maximum: 20." }
+            "description": "Maximum entries to return. Default: 5. At most the grant's maxEntries (7.2)." }
         },
         "required": ["query", "purpose"]
       }

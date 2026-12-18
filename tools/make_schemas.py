@@ -187,10 +187,11 @@ schema('grant', 'HCP grant', 'The record of an authorization.', {
         'requestingParty': obj({'type': {'enum': ['person', 'organization']}, 'id': S, 'name': S}, ['type', 'id']),
         'access': arr(c('accessDetail'), minItems=1),
         'scopes': arr({'type': 'string', 'pattern': '^hcp:[^:]+(:[^:]+)*:(read|write)$'}),
+        'maxEntries': {'type': 'integer', 'minimum': 1},
         'grantType': {'enum': ['temporary', 'persistent']},
         'issuedAt': DT, 'expiresAt': nullable(DT),
         'status': {'enum': ['active', 'revoked', 'expired']}},
-    'required': ['grantId', 'subject', 'authorizingPrincipal', 'client', 'access', 'grantType', 'issuedAt', 'expiresAt', 'status'],
+    'required': ['grantId', 'subject', 'authorizingPrincipal', 'client', 'access', 'maxEntries', 'grantType', 'issuedAt', 'expiresAt', 'status'],
     'allOf': [{'if': {'properties': {'grantType': {'const': 'temporary'}}}, 'then': {'properties': {'expiresAt': DT}}},
               {'if': {'properties': {'grantType': {'const': 'persistent'}}}, 'then': {'properties': {'expiresAt': {'type': 'null'}}}}]}, '6.1.5')
 
@@ -276,7 +277,7 @@ op('query-request', 'Query request', '5.2.1', {'type': 'object', 'properties': {
     'query': {'type': 'string', 'minLength': 1}, 'categories': arr(rc('category')), 'purpose': rc('purposeCode'),
     'purposeDescription': S, 'maxEntries': {'type': 'integer', 'minimum': 1, 'default': 5}}, 'required': ['query', 'purpose']})
 op('query-result', 'Query result', '5.2.1', {'type': 'object', 'properties': {
-    'entries': arr(entry_or_disclosure, maxItems=20), 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'),
+    'entries': arr(entry_or_disclosure), 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'),
     'categoriesSearched': arr(rc('category')), 'timestamp': TS, **({'directives': arr(r('directive'))} if D3 else {})},
     'required': ['entries', 'retrievalId', 'minimization', 'categoriesSearched', 'timestamp']})
 named_entry = {'ref': {'type': 'string'}, 'entryId': rc('urnUuid')}

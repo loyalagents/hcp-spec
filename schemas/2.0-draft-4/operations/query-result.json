@@ -17,8 +17,7 @@
           }
         ],
         "description": "A disclosure where the requester is a Context Client (7.4); otherwise the entry."
-      },
-      "maxItems": 20
+      }
     },
     "retrievalId": {
       "$ref": "../common.json#/$defs/urnUuid"
