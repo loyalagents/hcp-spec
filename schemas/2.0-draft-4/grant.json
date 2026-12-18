@@ -106,6 +106,10 @@
         "pattern": "^hcp:[^:]+(:[^:]+)*:(read|write|provenance|policy)$"
       }
     },
+    "maxEntries": {
+      "type": "integer",
+      "minimum": 1
+    },
     "grantType": {
       "enum": [
         "temporary",
@@ -146,6 +150,7 @@
     "authorizingPrincipal",
     "client",
     "access",
+    "maxEntries",
     "grantType",
     "issuedAt",
     "expiresAt",
