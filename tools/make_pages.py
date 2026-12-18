@@ -15,7 +15,7 @@ import restructure
 PAGES = [
     ('introduction.md', 'Introduction', ['intro.md']),
     ('specification.md', 'Specification', ['s1.md', 's2.md'] + [f's{n}.md' for n in range(3, 21)] + ['s21.md', 'appa.md', 'refs.md']),
-    ('guides.md', 'Guides', ['g1.md', 'g2.md', 'g3.md', 'g4.md', 'g5.md']),
+    ('guides.md', 'Guides', ['g1.md', 'g2.md', 'g3.md', 'g4.md', 'g5.md', 'g6.md']),
     ('path-to-v2-final.md', 'Path to v2 Final', ['path.md']),
 ]
 FIGURES = {   # inserted after the paragraph that begins with the key, on the Introduction page
@@ -40,7 +40,9 @@ def main(src, out, version):
     texts = {}
     anchors = {}   # section number -> (page, anchor)
     for page, title, files in PAGES:
-        t = '\n'.join(strip_delta(open(os.path.join(src, f), encoding='utf-8').read()).rstrip('\n') for f in files) + '\n'
+        # a draft need not have every file: g6.md is new in Draft 4
+        t = '\n'.join(strip_delta(open(os.path.join(src, f), encoding='utf-8').read()).rstrip('\n') for f in files
+                      if os.path.exists(os.path.join(src, f))) + '\n'
         texts[page] = t
         for h in re.findall(r'^#{1,4} (.+)$', t, re.M):
             m = re.match(r'^(Appendix A|(?:[IGP]\d+|A|\d+)(?:\.\d+)*)\.? ', h)
