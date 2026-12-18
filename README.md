@@ -57,6 +57,7 @@ Technical follow-ups are tracked separately in [E2E confidentiality and delivery
 | `schemas/2.0-draft-4/`, `schemas/2.0-draft-3/`, `schemas/2.0-draft-2/` | JSON Schemas (2020-12) for the objects and Core operations the specification lists (Draft 3: A.2; Draft 2: 25.2), plus the audit event, the discovery document and HTTP problem details |
 | `tools/` | The build: the Word document, a redline between two drafts, the schemas, and the schema checks |
 | `template/` | The Word template the build uses (styles only) |
+| [docs/meetings/](docs/meetings/README.md) | Meeting notes and a simple template for HCP specification discussions |
 
 The source files are the editing inputs for both the reading pages and Word builds. See the artifact table above for available downloads.
 
