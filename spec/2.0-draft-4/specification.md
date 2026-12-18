@@ -593,6 +593,15 @@ The rule is deliberately strict. A handoff between two organizations' agents req
 - A directive whose `action` is `share` applies: under `deny` the client MUST NOT share, and under `ask-first` it MUST ask the Context Subject each time ([6.4](#64-directives)).
 - It MUST report each share to the HCP Provider ([5.2.8](#528-report-onward-sharing)).
 
+**Identifying the receiving organization.** To apply `domains` and `notTo`, and to report a share, the HCP Client identifies the organization it tells:
+
+- Where the organization serves, from its own registrable domain, a statement naming itself as the party to the task, such as a commerce profile, it is identified by that domain.
+- Otherwise, it is identified by the registrable domain of the endpoint the client sends to.
+
+A registrable domain is a public suffix, as the Public Suffix List defines it, plus one further label. A domain in `domains` or `notTo` is compared with the domain so identified. A host that serves many unrelated organizations, such as a platform's shared checkout endpoint, does not identify any one of them. A client that cannot identify the organization cannot match it against `domains` or `notTo`, and MUST NOT share with it under this section. This section does not require a statement to follow any particular protocol. The client reports how it identified each recipient ([5.2.8](#528-report-onward-sharing)).
+
+**A service provider in the same task.** A service provider that the receiving organization uses in the same task, such as a payment processor, is a separate organization. The client tells it only what that step needs. Where that draws on an entry disclosed with `onwardSharing`, it is a separate share: the service provider is identified, matched against `domains` and `notTo`, and reported on its own.
+
 The receiving organization is outside HCP. What it does with what it was told is beyond the protocol's reach ([21.1](#211-what-hcp-does-not-prevent), [21.4](#214-disclosure)).
 
 Context a Management Client exports at the Authorizing Principal's direction is not disclosed under a grant and is not subject to this section.
@@ -790,7 +799,7 @@ These rules are stated as behavior observable across a binding or in an export (
 - A change to a credential in `evidence` requires a new credential from its issuer. The HCP Provider MUST NOT alter a credential.
 - `subject` MUST NOT change.
 - The fields in `classification` and `record` MAY change without a new version, with one exception: `record.provenance` belongs to a version and is fixed when that version is recorded, apart from confirmation records appended to it ([3.8](#38-confirmation)). No credential's proof covers `classification` or `record`.
-- `classification.categories` determines which grants reach the entry. Adding, removing, or replacing a category moves the entry between authorization scopes, and is therefore a governance operation ([5.4](#54-governance-operations)): it MUST be performed only by a Management Client acting for the Authorizing Principal, and MUST be recorded as a `context.recategorized` event naming the prior and new categories in detail.
+- `classification.categories` determines which grants reach the entry. Adding, removing, or replacing a category moves the entry between authorization scopes, and is therefore a governance operation ([5.4](#54-governance-operations)): it MUST be performed only by a Management Client acting for the Authorizing Principal, and MUST be recorded as a `context.recategorized` event naming the prior and new categories in detail. The one exception is the mapping of a category that a new version of the category registry retires, which the HCP Provider applies and records in the same way ([4.5](#45-category-vocabulary)).
 - `classification.permittedPurposes` likewise changes only by a governance operation, recorded as a `context.restricted` event ([4.2.6](#426-permitted-purposes)).
 - `record.provenance` sits in `record` because it describes how this HCP Provider received each version, not what an issuer attested. Two providers holding the same credential will hold different provenance for it, and both are correct.
 
@@ -976,7 +985,7 @@ Categories are the primary unit of access control. Every HCP entry belongs to on
 
 An entry is in each of its categories. A requirement that applies to entries in a category applies to every entry that lists it, whatever its other categories ([16](#16-health-and-education-context-profiles)).
 
-The following categories are registered, as version 1 of the category registry ([A.1](#a1-registries)). The registry is versioned separately from this specification, and an implementation declares the registry version it uses in its discovery document as `category_registry` ([19](#19-discovery-document)). This vocabulary is provisional; it is drawn from the use cases and domains represented at the Global Memory Workshop and has not yet been pressure-tested across sectors. Cross-sector SME engagement is the intended mechanism for expanding and validating it ([P1](path-to-v2-final.md#p1-roadmap)).
+The following categories are registered, as version 2 of the category registry ([A.1](#a1-registries)). The registry is versioned separately from this specification, and an implementation declares the registry version it uses in its discovery document as `category_registry` ([19](#19-discovery-document)). This vocabulary is provisional; it is drawn from the use cases and domains represented at the Global Memory Workshop and has not yet been pressure-tested across sectors. Cross-sector SME engagement is the intended mechanism for expanding and validating it ([P1](path-to-v2-final.md#p1-roadmap)).
 
 Implementers may define custom categories. A custom category MUST be an absolute URI under a domain its definer controls, so that two definers cannot collide. Custom categories are not portable across HCP implementations without bilateral agreement.
 
@@ -993,12 +1002,20 @@ A custom category MUST declare a default sensitivity of Medium or High. Low is r
 | `health_context` | Medical conditions, accessibility needs, medications | High |
 | `education_learner_profile` | Mastery state, learning preferences, pacing | Medium |
 | `work_context` | Role, tools, professional preferences | Medium |
-| `purchase_history_preferences` | Shopping preferences, brand affinities | Low |
+| `shopping_preferences` | Stated shopping preferences: sizes, brands, materials, price ranges | Low |
+| `purchase_history` | Past purchases, and inferences drawn from them | Medium |
 | `values_and_ethics` | Stated ethical commitments, content boundaries | Medium |
 | `location_context` | Geographic preferences and constraints | Medium |
 | `coordination_context` | Scheduling rules, availability, relationship constraints | Medium |
 
 Sensitivity levels inform default sharing behavior but do not override the grants the Authorizing Principal has made.
+
+**Version 2 of the registry.** Version 1 registered `purchase_history_preferences` (Low). Version 2 replaces it with `shopping_preferences`, for preferences the person states, and `purchase_history`, for what they bought and what can be inferred from it. Purchases are a well-known route to sensitive inferences, such as a pregnancy, a health condition, a religion or a person's finances, and an inference drawn from purchases rarely carries the category it reveals ([G5.7](guides.md#g57-shopping-agents)). An HCP Provider that moves from version 1 to version 2:
+
+- Replaces `purchase_history_preferences` with `purchase_history` on each entry that carries it, the safer reading of the old category, and records a `context.recategorized` event for each ([4.2.1](#421-mutability)). The Authorizing Principal can move an entry that is a plain stated preference to `shopping_preferences`, as a governance operation ([5.4](#54-governance-operations)).
+- Replaces `purchase_history_preferences` in each authorization detail with both new categories, so that the grant reaches what it reached before. Where the detail carries `onwardSharing`, it becomes two details with the same actions, purposes and narrowing: one with `shopping_preferences` in place of the old category, which keeps `onwardSharing`, and one for `purchase_history` alone, without it ([6.1.5](#615-grant-representation)). Losing onward sharing for `purchase_history` narrows the grant, so it needs no new approval, but the Authorizing Principal MUST be told of it ([18.4](#184-person-facing-capabilities)). Each grant so changed is recorded as a `grant.narrowed` event ([8.1](#81-required-log-events)).
+- Applies the same mapping to an entry imported with the version 1 category ([5.4.3](#543-import)).
+- Refuses a new grant request that names `purchase_history_preferences`: with `invalid_scope` for a scope string ([13.3](#133-grant-request)), and with invalid request for an authorization detail ([5.5](#55-errors)). It does not map the request, because the client would not know that it had been given both new categories, and onward sharing for only one of them.
 
 ## 4.6 Content Received Before a Grant
 
@@ -1281,7 +1298,9 @@ An HCP Client that shares context with another organization under 3.12 MUST repo
 
 | Field | Required | Description |
 |---------------|----------|------------------------------------------------------------------|
-| `recipient` | Yes | The organization told: its DNS `domain`, and a `name` the person can recognize |
+| `recipient` | Yes | The organization told: its DNS `domain`, identified as 3.12 describes, and a `name` the person can recognize |
+| `recipient.identifiedBy` | Yes | `statement` where the organization was identified from a statement it serves from its own domain, `endpoint` where from the registrable domain of the endpoint ([3.12](#312-onward-disclosure)) |
+| `recipient.statement` | No | Where `identifiedBy` is `statement`: the URL of the statement the client relied on |
 | `refs` | Yes | The `ref` of each entry the client drew on ([7.4](#74-disclosures-to-context-clients)) |
 | `purpose` | Yes | The purpose code, one of the detail's purposes ([6.1.5.2](#6152-purposes)) |
 | `sharedAt` | Yes | When the client shared |
@@ -1400,7 +1419,7 @@ Requirements:
 - The HCP Provider MUST NOT reinstate as active any entry carrying `record.status: deleted`. It either preserves the status or omits the entry. The safeguard against deleted context resurfacing at another provider belongs on the reading side, not in what a person is permitted to see of their own data.
 - The HCP Provider MUST preserve each entry's `assertion.declarationType` and `record.provenance`, including its confirmation records, as exported. Assurance values remain the exporting provider's record, which `recordedByProvider` shows. Nothing is upgraded ([3.11](#311-actor-invariants), invariant 15).
 - An entry whose content is a credential is verified again under the VC Evidence Profile, with its status ([14.6](#146-ingest), [14.7](#147-credential-status)). One that fails is rejected as credential invalid ([5.5](#55-errors)). A supporting credential is verified again and its `verification` recorded anew ([14.8](#148-supporting-credentials)).
-- The HCP Provider MUST NOT silently re-categorize an imported entry: because `classification.categories` governs which grants reach the entry ([4.2.1](#421-mutability)), assigning a different category on import changes what the Authorizing Principal's existing and future grants mean. An entry with a category the provider does not hold is rejected, unless `categoryMap` replaces each such category. Each replacement is recorded as a `context.recategorized` event naming the prior and new categories, exactly as for any other change of categories ([4.2.1](#421-mutability)).
+- The HCP Provider MUST NOT silently re-categorize an imported entry: because `classification.categories` governs which grants reach the entry ([4.2.1](#421-mutability)), assigning a different category on import changes what the Authorizing Principal's existing and future grants mean. An entry with a category the provider does not hold is rejected, unless `categoryMap` replaces each such category, or the category registry maps it to one the provider holds ([4.5](#45-category-vocabulary)). Each replacement is recorded as a `context.recategorized` event naming the prior and new categories, exactly as for any other change of categories ([4.2.1](#421-mutability)).
 - Standing rules in the export are applied as the Context Subject's own ([6.3](#63-standing-rules)). Delegations in the export are not established; the Management Client shows them to the Context Subject as a record ([17.2](#172-delegations)).
 - The HCP Provider MUST append one `context.imported` event for each import other than a dry run, listing the entries and their outcomes ([8.1](#81-required-log-events)).
 
@@ -1573,7 +1592,7 @@ HCP defers to OAuth 2.0 for the authorization mechanism ([I9](introduction.md#i9
 | `client.legalRetention` | Present only where the client declared at registration that the law requires it to keep what it receives in a record ([6.2.5](#625-copies-kept-under-a-legal-obligation)) |
 | `client.claims` | The client conformance claims the client declared at registration ([18.1](#181-claims)). Absent where it declared none. |
 | `access` | What the grant authorizes: one or more authorization details, each naming `actions`, `categories`, and the `purposes` the person approved for them ([6.1.5.2](#6152-purposes)), and optionally `narrowedTo` ([6.1.5.1](#6151-narrowed-grants)). `provenance` is an action only alongside `read`: it adds provenance to what the client reads ([7.4.1](#741-provenance-on-request)). The type identifies the HCP authorization detail; under the OAuth Interop Profile it is an RFC 9396 authorization detail ([13.3](#133-grant-request)). |
-| `access[].onwardSharing` | Present only where the Authorizing Principal elected onward sharing for the detail ([6.1.4](#614-grant-distinction-temporary-vs-persistent)); it lets the client share under 3.12. A client asks for it by including the member in the detail it requests. It MAY be present only in a detail that includes `read` and all of whose categories have a default sensitivity of Low ([4.5](#45-category-vocabulary)); an Authorization Service MUST reject any other request for it with invalid request ([5.5](#55-errors)). `domains`, where present, limits it to organizations at those DNS domains, as the Authorizing Principal chose. `notTo` is set by the HCP Provider: each operator that a standing rule denies any of the detail's categories ([6.3](#63-standing-rules)), kept current as rules change. Any person-facing presentation of the grant ([18](#18-conformance-claims-and-packages)) MUST show it. |
+| `access[].onwardSharing` | Present only where the Authorizing Principal elected onward sharing for the detail ([6.1.4](#614-grant-distinction-temporary-vs-persistent)); it lets the client share under 3.12. A client asks for it by including the member in the detail it requests. It MAY be present only in a detail that includes `read` and all of whose categories have a default sensitivity of Low ([4.5](#45-category-vocabulary)); an Authorization Service MUST reject any other request for it with invalid request ([5.5](#55-errors)). `domains`, where present, limits it to organizations at those DNS domains, identified as 3.12 describes, as the Authorizing Principal chose. `notTo` is set by the HCP Provider: each operator that a standing rule denies any of the detail's categories ([6.3](#63-standing-rules)), kept current as rules change. Any person-facing presentation of the grant ([18](#18-conformance-claims-and-packages)) MUST show it. |
 | `scopes` | Derived from `access`, in the form specified in 6.1.1, for display and for clients that use scope strings. It MUST NOT grant anything `access` does not. |
 | `grantType` | Per 6.1.4. |
 | `expiresAt` | For temporary grants, the absolute expiry required by 6.1.4; MUST NOT be null. For persistent grants, null. |
@@ -1978,6 +1997,7 @@ The audit log is append-only, inspectable by the Context Subject, and required f
 | `grant.issued` | Any new grant |
 | `grant.revoked` | Any revocation |
 | `grant.expired` | Automatic expiry of a grant, without revocation by the Authorizing Principal, including at the end of a delegation ([17.6](#176-ending-a-delegation)) |
+| `grant.narrowed` | A change to an existing grant's details made by the HCP Provider when it moves to a new version of the category registry ([4.5](#45-category-vocabulary)) |
 | `delegation.established` | A delegation is established ([17.2](#172-delegations)) |
 | `delegation.ended` | A delegation ends ([17.6](#176-ending-a-delegation)) |
 | `rule.set` | A standing rule is set ([6.3](#63-standing-rules)) |
@@ -2053,12 +2073,13 @@ For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId`
 | `context.confirmed` | `disposition`, `version` |
 | `context.exported` | `options` ([5.4.1](#541-export)) |
 | `context.imported` | `outcomes`: each entry's `id` and outcome ([5.4.3](#543-import)) |
-| `context.shared` | `recipient` (`domain`, `name`), `entries` (each `id`), `purpose`, `sharedAt` as the client reported it, `permitted` ([5.2.8](#528-report-onward-sharing)). The event's `timestamp` is when the provider received the report. |
+| `context.shared` | `recipient` (`domain`, `name`, `identifiedBy`, and `statement` where reported), `entries` (each `id`), `purpose`, `sharedAt` as the client reported it, `permitted` ([5.2.8](#528-report-onward-sharing)). The event's `timestamp` is when the provider received the report. |
 | `context.expired` | `version`; `validUntil`, the validity that passed ([8.1](#81-required-log-events)) |
 | `context.credentialStatus` | `evidence` (the item's index), `role`, `status` (`revoked`, `suspended`, or `valid`), and `entryStatus`, the entry's status after the change |
 | `grant.issued` | `access`, `grantType`, `expiresAt`, `modality`, `acr` ([6.1.4](#614-grant-distinction-temporary-vs-persistent), [6.1.6](#616-authorization-is-distinct-from-authentication)); `delegation`, where a delegate authorized it ([17.4](#174-scope-and-grants-under-a-delegation)) |
 | `grant.revoked` | none |
 | `grant.expired` | `reason`: `expiresAt` or `delegation-ended` ([17.6](#176-ending-a-delegation)); `expiredAt`, the time at which the grant expired ([8.1](#81-required-log-events)) |
+| `grant.narrowed` | `priorAccess` and `access`, the grant's details before and after; `reason`: `category-registry`, with `registry`, the version moved to ([4.5](#45-category-vocabulary)) |
 | `delegation.established` | `delegationId`, `relationship`, `basis.method`, `basis.parent` (a sub-delegation), `scope` ([17.2](#172-delegations), [17.10](#1710-sub-delegation)) |
 | `delegation.ended` | `delegationId`, `reason` ([17.6](#176-ending-a-delegation)) |
 | `rule.set`, `rule.removed` | `ruleId`, `operators`, `requires`, `categories`, `setBy` ([6.3](#63-standing-rules)) |
@@ -2510,7 +2531,7 @@ The callers allowed are those for standing rules ([9.4.14](#9414-standing-rules)
 
 ### 9.4.16 Onward Sharing
 
-`POST /v2/shares`, with a Context Client's token for the grant under which it shared, reports one share ([5.2.8](#528-report-onward-sharing)). Here the client told an outfitter the person's shoe size, from a `general_preferences` entry:
+`POST /v2/shares`, with a Context Client's token for the grant under which it shared, reports one share ([5.2.8](#528-report-onward-sharing)). Here the client told an outfitter the person's shoe size, from a `general_preferences` entry. It identified the outfitter from a commerce profile the outfitter serves from its own domain:
 
 **Request: Context Client → HCP Provider (HTTP)**
 
@@ -2520,7 +2541,12 @@ The callers allowed are those for standing rules ([9.4.14](#9414-standing-rules)
     Content-Type: application/json
 
     {
-      "recipient": { "domain": "outfitters.example", "name": "Example Outfitters" },
+      "recipient": {
+        "domain": "outfitters.example",
+        "name": "Example Outfitters",
+        "identifiedBy": "statement",
+        "statement": "https://outfitters.example/.well-known/ucp"
+      },
       "refs": ["r_Q4mx7Lp2Wd9s"],
       "purpose": "https://purposes.example/product-recommendation",
       "sharedAt": "2026-10-27T13:10:00Z"
@@ -2942,7 +2968,16 @@ v1's `hardDelete` parameter is removed. Hard deletion is a governance operation 
       "inputSchema": {
         "type": "object",
         "properties": {
-          "recipient": { "type": "object", "properties": { "domain": { "type": "string" }, "name": { "type": "string" } }, "required": ["domain", "name"] },
+          "recipient": {
+            "type": "object",
+            "properties": {
+              "domain": { "type": "string", "description": "The organization's registrable domain, from a statement it serves or from the endpoint you called." },
+              "name": { "type": "string" },
+              "identifiedBy": { "enum": ["statement", "endpoint"] },
+              "statement": { "type": "string", "format": "uri", "description": "Where identifiedBy is statement: the URL of the statement you relied on." }
+            },
+            "required": ["domain", "name", "identifiedBy"]
+          },
           "refs": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "The ref of each entry you drew on." },
           "purpose": { "type": "string", "description": "The purpose code under which you shared." },
           "sharedAt": { "type": "string", "format": "date-time" }
@@ -3730,6 +3765,7 @@ Each capability below MUST be available through at least one modality the implem
 - The Authorizing Principal is told when a revocation notification could not be delivered, and when the client's copies stop being usable ([6.2.4](#624-when-notification-fails)).
 - The Authorizing Principal is told, before approving and at revocation, which client keeps copies under a declared legal obligation ([6.1.6](#616-authorization-is-distinct-from-authentication), [6.2.5](#625-copies-kept-under-a-legal-obligation)).
 - The Context Subject can set and remove standing rules, and is told when one excludes a requested category ([6.3](#63-standing-rules)).
+- The Authorizing Principal is told when a new version of the category registry narrows onward sharing on a grant ([4.5](#45-category-vocabulary)).
 - Authorization interactions make temporary access the default outcome, and electing persistence requires a separate affirmative act ([6.1.4](#614-grant-distinction-temporary-vs-persistent)).
 - Where a bounded audit durability window is declared, it is disclosed wherever the audit log is presented ([8.4](#84-durability)).
 - Under the Delegated Authorization Profile: the Context Subject and each delegate can read the delegations that name them ([17.2](#172-delegations)); the Context Subject can revoke any grant made for them ([17.5](#175-the-context-subjects-override)); the person is shown the summary of a delegated period at the age of majority ([17.6](#176-ending-a-delegation)), and is told wherever their audit log is presented that a former delegate can read part of it ([17.7](#177-audit-access)).
@@ -3804,12 +3840,12 @@ Conformance identifiers in the document are compared as exact strings and need n
       "supported_categories": [
         { "id": "general_preferences", "name": "General preferences",
           "description": "Communication style, formatting, language preferences",
-          "sensitivity": "low", "registry": "1" },
+          "sensitivity": "low", "registry": "2" },
         { "id": "https://clinic.example/categories/maternal-care", "name": "Maternal care",
           "description": "Antenatal and postnatal care plans and appointments",
           "sensitivity": "high", "definer": "https://clinic.example" }
       ],
-      "category_registry": "1",
+      "category_registry": "2",
       "accepts_entry_schemas": ["https://hcp.example/spec/entry/2.0"],
       "minimization_method": "semantic",
       "conflict_detection": "semantic",
@@ -4043,7 +4079,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Registry | Values | Defined in | Open to new values |
 |------------------------------|------------------------------------------------------------------|--------------|------------------------------|
 | Conformance identifiers | One per Part, as listed | 1.7 | By later versions of this specification |
-| Categories | Version 1: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `purchase_history_preferences`, `values_and_ethics`, `location_context`, `coordination_context` | 4.5 | By a new version of the category registry, versioned separately ([4.5](#45-category-vocabulary)). Custom categories are URIs and are not portable |
+| Categories | Version 2: `general_preferences`, `goals_and_constraints`, `health_context`, `education_learner_profile`, `work_context`, `shopping_preferences`, `purchase_history`, `values_and_ethics`, `location_context`, `coordination_context`. Version 1 had `purchase_history_preferences` in place of `shopping_preferences` and `purchase_history`; version 2 maps it to `purchase_history` | 4.5 | By a new version of the category registry, versioned separately ([4.5](#45-category-vocabulary)). Custom categories are URIs and are not portable |
 | Declaration types | `person-declared`, `model-inferred`, `issuer-attested` | 4.4 | No |
 | Entry status | `active`, `deprecated`, `conflicted`, `expired`, `revoked`, `suspended`, `deleted` | 4.2, 4.2.4 | No |
 | Entry schemas | `https://hcp.example/spec/entry/2.0` | 4.2, 4.3 | By later versions of this specification |
@@ -4064,7 +4100,7 @@ Each registry lists the values defined in this draft. The meaning of each value 
 | Asserter assurance | `unverified`, `authenticated`, `cryptographically-verified` | 3.6 | No |
 | Confirmation dispositions | `confirmed`, `rejected` | 3.8 | No |
 | Relevance methods | `lexical`, `semantic`, `llm`, `none` | 7.3 | Yes |
-| Audit event types | The 26 event types in 8.1 | 8.1 | No |
+| Audit event types | The 27 event types in 8.1 | 8.1 | No |
 | Audit integrity levels | `append-only`, `hash-chained`, `signed-checkpoints`, `anchored` | 8.7 | No |
 | Security event types | `https://hcp.example/spec/events/grant-revoked` | 9.9 | By later versions of this specification |
 | Initiator roles | `management-client`, `context-client`, `authorization-service`, `hcp-provider` | 3.9 | No |
@@ -4209,6 +4245,7 @@ A normative reference is one an implementation needs in order to conform. Where 
 | MCP 2026-07-28 | Model Context Protocol, revision 2026-07-28. https://modelcontextprotocol.io/specification/2026-07-28 | I3, I4, I6, I9, I10, I11, I12, 1.1, … |
 | Open Badges 3.0 | Open Badges Specification 3.0, 1EdTech. https://www.imsglobal.org/spec/ob/v3p0/ | I4, I9, I10, 1.3, 4.1, 14.4, 16.4, G2.1, … |
 | OpenID Connect Core 1.0 | OpenID Connect Core 1.0, OpenID Foundation. https://openid.net/specs/openid-connect-core-1_0.html | 6.1.6 |
+| Public Suffix List | Public Suffix List, Mozilla Foundation, as currently published. https://publicsuffix.org/ | 3.12 |
 
 ## Informative References
 

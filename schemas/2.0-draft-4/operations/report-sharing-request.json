@@ -15,12 +15,40 @@
         "name": {
           "type": "string",
           "minLength": 1
+        },
+        "identifiedBy": {
+          "enum": [
+            "statement",
+            "endpoint"
+          ],
+          "description": "How the organization was identified (3.12)."
+        },
+        "statement": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$",
+          "description": "Where identifiedBy is statement: the URL of the statement relied on (3.12)."
         }
       },
       "required": [
         "domain",
-        "name"
-      ]
+        "name",
+        "identifiedBy"
+      ],
+      "if": {
+        "properties": {
+          "identifiedBy": {
+            "const": "endpoint"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "statement"
+          ]
+        }
+      }
     },
     "refs": {
       "type": "array",
