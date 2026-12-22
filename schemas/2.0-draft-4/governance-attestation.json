@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hcp.example/schemas/2.0-draft-4/governance-attestation.json",
+  "title": "HCP governance attestation",
+  "description": "A Verifiable Credential stating that a Client Operator or Provider Operator is bound under a governance scheme. Defined in 6.5.1 of the HCP v2 specification (2.0-draft-4); where this schema and the text differ, the text governs.",
+  "type": "object",
+  "properties": {
+    "@context": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "VerifiableCredential"
+          }
+        },
+        {
+          "contains": {
+            "const": "HCPGovernanceAttestation"
+          }
+        }
+      ]
+    },
+    "issuer": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      ]
+    },
+    "validFrom": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "validUntil": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "credentialSubject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "client-operator",
+            "provider-operator"
+          ]
+        },
+        "scheme": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
+        },
+        "verification": {
+          "enum": [
+            "self-declared",
+            "independently-verified"
+          ]
+        },
+        "actsFor": {
+          "enum": [
+            "context-subject",
+            "requesting-party",
+            "organization"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "scheme",
+        "verification",
+        "actsFor"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "client-operator"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "actsFor": {
+                "enum": [
+                  "context-subject",
+                  "requesting-party"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "provider-operator"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "actsFor": {
+                "enum": [
+                  "context-subject",
+                  "organization"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "credentialStatus": {
+      "type": "object"
+    },
+    "proof": {}
+  },
+  "required": [
+    "@context",
+    "type",
+    "issuer",
+    "credentialSubject"
+  ],
+  "$comment": "Shape only. Whether an attestation is in force (securing, status, operator, recognized scheme, validity) is established as 6.5.3 sets out."
+}

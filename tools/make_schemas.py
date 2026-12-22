@@ -639,6 +639,48 @@ if D4:
     result['properties']['auditKept'] = {'type': 'boolean'}
     schemas['discovery']['properties']['max_document_bytes'] = {'type': 'integer', 'minimum': 1}
 
+# Draft 4 batch 4: governance attestations (#76, #77, #78).
+if D4:
+    schemas['common']['$defs']['governanceRecord'] = obj({
+        'id': {'type': 'string', 'minLength': 1}, 'scheme': URI,
+        'verification': {'enum': ['self-declared', 'independently-verified']},
+        'actsFor': {'enum': ['context-subject', 'requesting-party', 'organization']}},
+        ['id', 'scheme', 'verification', 'actsFor'],
+        description='A governance attestation in force, as recorded on a grant or an audit event (6.5.5).')
+    schema('governance-attestation', 'HCP governance attestation',
+           'A Verifiable Credential stating that a Client Operator or Provider Operator is bound under a governance scheme.', {
+        'type': 'object',
+        'properties': {
+            '@context': arr(S, minItems=1), 'id': {'type': 'string', 'minLength': 1},
+            'type': arr(S, allOf=[{'contains': {'const': 'VerifiableCredential'}}, {'contains': {'const': 'HCPGovernanceAttestation'}}]),
+            'issuer': {'anyOf': [{'type': 'string', 'minLength': 1}, obj({'id': {'type': 'string', 'minLength': 1}}, ['id'])]},
+            'validFrom': DT, 'validUntil': DT,
+            'credentialSubject': obj({
+                'id': {'type': 'string', 'minLength': 1}, 'role': {'enum': ['client-operator', 'provider-operator']}, 'scheme': URI,
+                'verification': {'enum': ['self-declared', 'independently-verified']},
+                'actsFor': {'enum': ['context-subject', 'requesting-party', 'organization']}},
+                ['id', 'role', 'scheme', 'verification', 'actsFor'],
+                allOf=[{'if': {'properties': {'role': {'const': 'client-operator'}}, 'required': ['role']},
+                        'then': {'properties': {'actsFor': {'enum': ['context-subject', 'requesting-party']}}}},
+                       {'if': {'properties': {'role': {'const': 'provider-operator'}}, 'required': ['role']},
+                        'then': {'properties': {'actsFor': {'enum': ['context-subject', 'organization']}}}}]),
+            'credentialStatus': {'type': 'object'}, 'proof': {}},
+        'required': ['@context', 'type', 'issuer', 'credentialSubject'],
+        '$comment': 'Shape only. Whether an attestation is in force (securing, status, operator, recognized scheme, validity) is established as 6.5.3 sets out.'}, '6.5.1')
+    gov_list = arr(c('governanceRecord'))
+    schemas['grant']['properties']['client']['properties']['governance'] = gov_list
+    rule = schemas['standing-rule']
+    rule['properties']['governance'] = obj({'schemes': arr(URI, minItems=1, uniqueItems=True), 'verification': {'const': 'independently-verified'}},
+                                           ['schemes'], additionalProperties=False)
+    rule['anyOf'] = [{'required': ['operators']}, {'required': ['requires']}, {'required': ['governance']}]
+    stored = schemas['audit-event']['$defs']['storedEvent']
+    stored['properties']['participants']['properties']['clientOperator']['properties']['governance'] = gov_list
+    disc = schemas['discovery']['properties']
+    disc['governance_attestations'] = obj({'schemes': arr(obj({'id': URI, 'name': {'type': 'string', 'minLength': 1}}, ['id', 'name']), minItems=1)},
+                                          ['schemes'])
+    disc['provider_operator'] = obj({'id': S, 'name': S, 'governance': arr(ref('governance-attestation'))}, ['id', 'name'])
+    schemas['operations/import-result']['anyOf'][0]['properties']['notApplied']['items']['properties']['reason']['enum'].append('not-evaluable')
+
 for name, s in schemas.items():
     p = os.path.join(OUT, name + '.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
     json.dump(s, open(p, 'w'), indent=2, ensure_ascii=False); open(p, 'a').write('\n')

@@ -160,7 +160,8 @@
               "reason": {
                 "enum": [
                   "out-of-scope",
-                  "category-mapped"
+                  "category-mapped",
+                  "not-evaluable"
                 ]
               }
             },
