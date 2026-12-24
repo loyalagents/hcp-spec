@@ -520,7 +520,7 @@ Attestation authorization permits terms on a newly attested version ([4.2.6](#42
 
 ## 3.8 Confirmation
 
-Confirming or rejecting an entry is a governance operation ([1.6](#16-context-plane-and-governance-plane)), performed by the Context Subject through a Management Client. The provider appends a confirmation record: the `disposition` (`confirmed` or `rejected`), `confirmedBy`, and `confirmedAt`.
+Confirming or rejecting an entry is a governance operation ([1.6](#16-context-plane-and-governance-plane)), performed by the Context Subject through a Management Client. A client that hears the Context Subject confirm or correct an inference in conversation writes what they said as a new `person-declared` entry that `supersedes` the inference ([4.2.3](#423-relationships)); G4 shows the flow. The provider appends a confirmation record: the `disposition` (`confirmed` or `rejected`), `confirmedBy`, and `confirmedAt`.
 
 - A confirmation does not change the entry's `declarationType` or its `assertedBy` ([3.11](#311-actor-invariants), invariant 12), and does not create a new version.
 - A confirmation applies to the version it was made on. A new version starts with no confirmations, so a revision never inherits the Context Subject's endorsement of earlier wording.
