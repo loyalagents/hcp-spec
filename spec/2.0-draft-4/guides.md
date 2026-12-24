@@ -226,6 +226,14 @@ In every modality, what the Authorizing Principal is told before they act is set
 
 Saying so does not change what is withheld; it lets the person understand why an application sees less than the grant's categories suggest.
 
+**Confirming an inference in conversation.** Confirming an entry is a governance operation ([3.8](specification.md#38-confirmation)), so a client cannot record the person's answer as a confirmation. It records what they said instead:
+
+- *Assistant:* "I noted you prefer morning meetings. Is that right?" *Person:* "Yes, mornings are better."
+- The client creates "Prefers meetings before noon" as a `person-declared` entry that `supersedes` its inference, where its grant lets it replace that entry ([4.2.6](specification.md#426-use-policy-and-permitted-purposes)). The inference becomes `deprecated` ([4.2.3](specification.md#423-relationships)).
+- Where the person corrects it ("only on Mondays"), the new entry states the correction.
+
+The new entry is `unverified` unless the Authorization Service obtained the person's confirmation when it was written ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). To give it standing in a conflict, the person confirms it through a Management Client ([3.8](specification.md#38-confirmation)).
+
 **A test across modalities.** Could a person who wanted temporary access end up with persistent access without having done something specifically to choose it? If so, the pattern does not satisfy 6.1.4, whatever its form.
 
 **Use-policy outcomes.** The rules in 4.2.6, with those on conflicts ([4.7](specification.md#47-conflicts)), issuer policy access ([5.2.9](specification.md#529-issuer-policy-access)), completion ([5.6](specification.md#56-completion-and-response-disclosure)) and delegated scope ([17.4](specification.md#174-scope-and-grants-under-a-delegation)), produce the following outcomes. They are worked cases, useful as tests; the requirements are those in the sections cited.
