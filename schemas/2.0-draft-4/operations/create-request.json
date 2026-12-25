@@ -57,6 +57,9 @@
             },
             "source": {
               "type": "string"
+            },
+            "sourceRef": {
+              "type": "string"
             }
           },
           "required": [

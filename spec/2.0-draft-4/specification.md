@@ -465,7 +465,7 @@ An entry's provenance records five separate facts, all in `record.provenance`, w
 
 Evidence is held in the entry's `evidence` ([4.2](#42-entry)), not in provenance. A credential there is either the entry's content or support for it ([4.2.2](#422-evidence)). Evidence never raises `assertedBy.assurance` by itself ([3.11](#311-actor-invariants), invariant 15); a credential that is the entry's content is recorded as `cryptographically-verified` only when its proof is validated ([14.6](#146-ingest)).
 
-`record.provenance.source` is retained. It is the submitting client's statement of where the assertion came from — a conversation, a document, direct input, an integration — and the provider records it as supplied without verifying it.
+`record.provenance.source` is retained. It is the submitting client's statement of where the assertion came from — a conversation, a document, direct input, an integration — and the provider records it as supplied without verifying it. `record.provenance.sourceRef`, where present, points to that origin: a reference meaningful to the Context Subject's own systems, such as a link to the conversation or document. Note that this is withheld from Context Clients ([7.4](#74-disclosures-to-context-clients)).
 
 Requirements:
 
@@ -738,6 +738,7 @@ Every HCP entry is a JSON document conforming to the following structure. It has
         },
         "assertedAt": "{date-time}",
         "source": "{conversation-id | document-id | person-input | integration}",
+        "sourceRef": "{reference | omitted}",
         "submittedByClient": {
           "id": "{client-identifier}",
           "name": "{client name}",
@@ -810,6 +811,7 @@ The fields required in `content` are defined by its content profile ([11](#11-ge
 | `record.deprecated` | Provider-maintained `true` marker retaining deprecation beneath another lifecycle status ([4.2.4](#424-status)). False and null are invalid. |
 | `record.relationships` | Relationships to other entries ([4.2.3](#423-relationships)). Absent or empty when there are none. |
 | `record.conversion` | Present only on an entry converted from v1 ([4.3](#43-one-form-and-conversion-from-v1)). |
+| `record.provenance.sourceRef` | Where the assertion came from, as a reference meaningful to the Context Subject's own systems ([3.5](#35-provenance-layers)). Withheld from Context Clients ([7.4](#74-disclosures-to-context-clients)). |
 | `record.metadata` | Optional. Object. Free-form key-value data an implementation attaches to the entry for its own purposes — internal identifiers, application tags, integration bookkeeping. Not part of the assertion and not interpreted by HCP. |
 
 `classification.dimension` is scoped within the entry's categories: the same string on two entries that share no category denotes two different dimensions and MUST NOT be treated as a match.
@@ -1229,7 +1231,7 @@ Resolution is an act of the Context Subject, performed through a Management Clie
 
 A delegated resolution requires scope for every entry whose status, deprecation or conflict state the act must change ([17.4](#174-scope-and-grants-under-a-delegation)). If any required effect is outside scope, the whole act MUST fail opaquely before any mutation; it MUST NOT apply only the in-scope part.
 
-Before the Context Subject resolves a conflict, the Management Client SHOULD show them, for each entry, its basis ([4.2.5](#425-basis)), declaration type ([4.4](#44-declaration-types)), standing ([4.7.1](#471-standing)), and permitted purposes ([4.2.6](#426-use-policy-and-permitted-purposes)), and any proposal with its rationale ([4.7.4](#474-proposals)). These are what a person needs to judge an inference, and what a proposal is required to say it weighed.
+Before the Context Subject resolves a conflict, the Management Client SHOULD show them, for each entry, its basis ([4.2.5](#425-basis)), its `sourceRef` where present ([3.5](#35-provenance-layers)), declaration type ([4.4](#44-declaration-types)), standing ([4.7.1](#471-standing)), and permitted purposes ([4.2.6](#426-use-policy-and-permitted-purposes)), and any proposal with its rationale ([4.7.4](#474-proposals)). These are what a person needs to judge an inference, and what a proposal is required to say it weighed.
 
 The acts are:
 
@@ -1395,6 +1397,7 @@ The entry is returned inside a result rather than bare, so that the minimization
 | `record.provenance.assertedBy.id` | Conditional | The Context Asserter. Required unless `declarationType` is `person-declared`, in which case the provider records the Context Subject, or the entry's content is a credential, in which case the provider takes it from the credential's issuer ([14.6](#146-ingest)). |
 | `record.provenance.assertedAt` | No | When the assertion was made. Omitted means the provider records `recordedAt`. |
 | `record.provenance.source` | Yes | Origin of the entry |
+| `record.provenance.sourceRef` | No | A reference to that origin meaningful to the Context Subject's own systems ([3.5](#35-provenance-layers)) |
 | `record.relationships` | No | Relationships to assert, each a `type` and a `target`: the target's `ref` for a Context Client, its `id` for a Management Client ([4.2.3](#423-relationships)). A superseding replacement preserves principal restrictions and requires the authority in 4.2.6. A `contradicts` relationship MAY carry a `proposal` ([4.7.4](#474-proposals)), naming its entry the same way. |
 
 The HCP Provider assigns everything else:
@@ -2218,7 +2221,7 @@ Where the requester is a Context Client, a response MUST carry each entry as a *
 | `onwardSharing` | True where the detail of the requesting grant that reaches the entry carries `onwardSharing` ([6.1.5](#615-grant-representation)), and every category of the entry, including those withheld, has a default sensitivity of Low ([4.5](#45-category-vocabulary)). Omitted otherwise. It is how the client knows what it may share under 3.12; it reveals of the withheld categories only that none is above Low. |
 | `relationships` | Only relationships whose target is disclosed in the same response, with the target named by its `ref` ([4.2.3](#423-relationships)) |
 
-Everything else in the entry is withheld: its `id` and `subject`, its status, and the rest of `record`, including the provenance fields that identify parties (`source`, `submittedByClient`, `authorizedUnder`, `assertedBy.id`, `confirmedBy`), `record.conversion`, and `record.metadata`. These fields describe the Context Subject's activity with other systems rather than the entry itself. Disclosing them tells one client which other clients a person uses and which of their conversations produced what, which no grant authorizes. A stable `id` would also let two clients that compare notes recognize the same entry, which a grant-scoped `ref` does not. What a client needs to judge an entry's standing, it receives in `standing` ([3.8](#38-confirmation)).
+Everything else in the entry is withheld: its `id` and `subject`, its status, and the rest of `record`, including the provenance fields that identify parties (`source`, `sourceRef`, `submittedByClient`, `authorizedUnder`, `assertedBy.id`, `confirmedBy`), `record.conversion`, and `record.metadata`. These fields describe the Context Subject's activity with other systems rather than the entry itself. Disclosing them tells one client which other clients a person uses and which of their conversations produced what, which no grant authorizes. A stable `id` would also let two clients that compare notes recognize the same entry, which a grant-scoped `ref` does not. What a client needs to judge an entry's standing, it receives in `standing` ([3.8](#38-confirmation)).
 
 A credential in `evidence` cannot be altered without breaking its proof ([4.2.2](#422-evidence)). Where it is secured with a mechanism that supports selective disclosure, the HCP Provider SHOULD disclose a derived credential revealing only the claims the request's purpose requires and those its issuer made mandatory ([14.9](#149-selective-disclosure)). Otherwise it is disclosed whole, and may carry identifiers of its own, such as the credential subject's identifier.
 
