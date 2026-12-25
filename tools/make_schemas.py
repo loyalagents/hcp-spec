@@ -315,6 +315,14 @@ op('revise-request', 'Revise request', '5.2.4, 9.4.4', {'type': 'object', 'prope
     '$comment': 'A revision does not change subject or classification (5.2.4). The HTTP Binding names the entry in the path (9.4.4).'})
 op('revise-result', 'Revise result', '5.2.4, 5.6' if D4 else '5.2.4', write_result(entry_or_disclosure))
 op('withdraw-request', 'Withdraw request', '5.2.5', {'type': 'object', 'properties': dict(named_entry, reason={'type': 'string', 'minLength': 1}, **({'purpose': rc('purposeCode')} if D4 else {})), 'required': ['reason'] + (['purpose'] if D4 else [])})
+if D4:
+    op('keep-both-request', 'Keep both request', '4.7.3, 5.4, 9.4.9', {'type': 'object', 'properties': {
+        'entries': arr(obj({'entryId': rc('urnUuid'), 'expectedVersion': {'type': 'integer', 'minimum': 1}}, ['entryId', 'expectedVersion']),
+                       minItems=2, maxItems=2)},
+        'required': ['entries']})
+    op('decline-proposal-request', 'Decline proposal request', '4.7.4, 5.4, 9.4.9', {'type': 'object', 'properties': {
+        'entries': arr(rc('urnUuid'), minItems=2, maxItems=2)},
+        'required': ['entries']})
 op('withdraw-result', 'Withdraw result', '5.2.5, 5.6, 9.4.5' if D4 else '5.2.5, 9.4.5', write_result({'type': 'object', 'properties': dict(named_entry, **{
     'status': {'const': 'deleted'}, 'hardDeleted': {'type': 'boolean'}, 'timestamp': TS}), 'required': ['status', 'timestamp'],
     ('oneOf' if D3 else 'anyOf'): [{'required': ['ref']}, {'required': ['entryId']}]}))
@@ -365,7 +373,7 @@ if D3:
 EVENTS = ['context.created', 'context.read', 'context.revised', 'context.recategorized', 'context.withdrawn', 'context.hardDeleted',
           'context.confirmed', 'context.exported', 'context.imported', 'context.expired', 'context.credentialStatus',
           'grant.issued', 'grant.revoked', 'grant.expired', *(['grant.narrowed'] if D4 else []), 'delegation.established', 'delegation.ended', 'rule.set', 'rule.removed',
-          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else []) + (['context.policyRead', 'revocation.notified'] if D4 else [])
+          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else []) + (['context.policyRead', 'revocation.notified', 'conflict.proposalDeclined'] if D4 else [])
 schema('audit-event', 'HCP audit event', 'One event in the Context Subject\'s audit log. Not listed in 25.2; offered for the conformance suite.', {
     'type': 'object',
     'properties': {

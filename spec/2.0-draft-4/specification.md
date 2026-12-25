@@ -89,7 +89,7 @@ HCP operations fall on one of two planes.
 | Plane | Operations | Who may call | Bindings |
 |-------------------|------------------------------------------------------------|---------------------------------|---------------------|
 | Context | Query, get an entry, create, revise, withdraw (soft delete only); an HCP Client reading or relinquishing its own grant, reporting onward sharing ([3.12](#312-onward-disclosure)), or issuer policy access ([5.2.9](#529-issuer-policy-access); HTTP only) | Any HCP Client holding a grant that covers the operation ([6](#6-authorization)) | HTTP and MCP |
-| Governance | List grants; revoke a grant; read the audit log; read the disclosure summary; export and import; hard delete; confirm or reject an entry ([3.8](#38-confirmation)); change an entry's categories ([4.5](#45-category-vocabulary)); inspect or update its principal rule ([5.4.4](#544-principal-policy-access)); set or remove a standing rule ([6.3](#63-standing-rules)); set or remove a directive ([6.4](#64-directives)) | A Management Client acting for the Authorizing Principal ([3.2.3](#323-hcp-client)) | HTTP; not MCP |
+| Governance | List grants; revoke a grant; read the audit log; read the disclosure summary; export and import; hard delete; confirm or reject an entry ([3.8](#38-confirmation)); keep both entries in a conflict ([4.7.3](#473-resolution)); decline a proposal ([4.7.4](#474-proposals)); change an entry's categories ([4.5](#45-category-vocabulary)); inspect or update its principal rule ([5.4.4](#544-principal-policy-access)); set or remove a standing rule ([6.3](#63-standing-rules)); set or remove a directive ([6.4](#64-directives)) | A Management Client acting for the Authorizing Principal ([3.2.3](#323-hcp-client)) | HTTP; not MCP |
 
 Core restricts governance operations to a Management Client acting for the Authorizing Principal ([6](#6-authorization)). Of this specification's two bindings, the HTTP Binding carries them and the MCP Binding carries none ([10](#10-mcp-binding)). A carriage outside both bindings ([1.5](#15-bindings-and-transports)) may carry them for a Management Client acting for the Authorizing Principal, with every Core rule applying; any other caller receives not authorized ([5.5](#55-errors)). A Management Client can also perform context operations.
 
@@ -1236,7 +1236,7 @@ The acts are:
 - **Rejecting an entry.** A rejection of the conflicted entry ([5.4](#54-governance-operations)). The provider appends a `rejected` confirmation record and sets the entry's `record.status` to `deleted`. Where the other entry is `conflicted` and has no other unresolved conflict, the provider MUST return it to `active`. It appends no confirmation record to it, because the person rejected one entry rather than accepting the other. An authoritative entry is unaffected.
 - **Accepting an entry.** A confirmation of an entry in an unresolved conflict ([5.4](#54-governance-operations)). The provider appends a `confirmed` confirmation record. The accepted entry MUST become `active` unless another unresolved conflict or lifecycle restriction prevents it ([4.2.4](#424-status)); acceptance MUST NOT clear retained deprecation. Where another entry in the conflict was authoritative, the provider MUST deprecate that entry, retaining deprecation beneath any higher-priority status ([4.2.4](#424-status)), unless it is `issuer-attested`: an attestation is never deprecated by the person's acceptance of another entry. In that case acceptance deprecates neither entry, and the remaining disagreement stays surfaced and is treated as a conflict that changed no status for the keeping-both and ended-resolution rules ([4.7](#47-conflicts)); each is active only where its other conflicts and lifecycle state permit ([4.4](#44-declaration-types), [4.7](#47-conflicts)). The entry's `declarationType` and `assertedBy` are unchanged ([3.8](#38-confirmation)). The prior state remains available through version history.
 - **Superseding both.** A revision of the entry the Context Subject wants to keep. The HCP Provider MUST re-evaluate the conflict against the revised entry ([4.2.3](#423-relationships)); where the revision no longer conflicts, any entry quarantined by it MUST return to `active`, subject to the lifecycle and other-conflict rule below.
-- **Keeping both.** Where the conflict changed no status ([4.7](#47-conflicts)), the Context Subject may close it and keep both entries as they are. The provider records the transition `dismissed` and keeps the `contradicts` relationship as history. The conflict is not surfaced again unless either entry is revised, when it is evaluated anew ([15.3](#153-re-evaluation)).
+- **Keeping both.** Where the conflict changed no status ([4.7](#47-conflicts)), the Context Subject may close it and keep both entries as they are, by the keep-both operation ([5.4](#54-governance-operations)). The provider records the transition `dismissed` and keeps the `contradicts` relationship as history. The conflict is not surfaced again unless either entry is revised, when it is evaluated anew ([15.3](#153-re-evaluation)).
 
 The HCP Provider MUST append a `conflict.resolved` event on any of these transitions. Confirmation outside an unresolved conflict remains governed by 5.4 and MUST NOT reapply the status effects of a previously resolved conflict.
 
@@ -1268,7 +1268,7 @@ A proposal says how its author would resolve a conflict, and why. It is carried 
 
 - The HCP Provider, under the Memory Manager Profile ([15](#15-memory-manager-profile)), MAY propose a resolution of a conflict it detected. An HCP Client MAY propose a resolution of a conflict it asserts, with the create or revise that asserts it ([5.2.3](#523-create), [5.2.4](#524-revise)). A relationship carries at most one proposal; a later one replaces it.
 - A proposal changes no status. The HCP Provider MUST NOT apply it. It MUST append a `conflict.proposed` event ([8.1](#81-required-log-events)) and surface the proposal with the conflict ([4.7.2](#472-consequences)).
-- The Context Subject accepts a proposal by performing the act it names, through a Management Client ([4.7.3](#473-resolution)). The act is theirs, and its `conflict.resolved` event records that it followed a proposal. A proposal the Context Subject declines is removed, and the conflict stays open.
+- The Context Subject accepts a proposal by performing the act it names, through a Management Client ([4.7.3](#473-resolution)). The act is theirs, and its `conflict.resolved` event records that it followed a proposal. A proposal the Context Subject declines, through the decline-proposal operation ([5.4](#54-governance-operations)), is removed, and the conflict stays open. The provider appends a `conflict.proposalDeclined` event ([8.1](#81-required-log-events)).
 
 A proposal is never disclosed to a Context Client ([7.4](#74-disclosures-to-context-clients)).
 
@@ -1536,12 +1536,14 @@ Governance operations are performed only by a Management Client acting for the A
 | Disclosure summary | Summarizes what each client has received | 8.6 |
 | Hard delete | Permanently removes an entry | 5.4.2 |
 | Confirm or reject | Appends a confirmation record to an entry's current version | 3.8, 4.7.3 |
+| Keep both | Closes a conflict that changed no status, keeping both entries | 4.7.3 |
+| Decline a proposal | Removes a proposal from a conflict; the conflict stays open | 4.7.4 |
 | Change categories | Sets an entry's categories | 4.2.1, 4.5 |
 | Principal policy access | Reads or updates a selected version's principal rule | 5.4.4 |
 | Set or remove a standing rule | Denies context to named Client Operators, or to clients without a claim, across all categories or within some | 6.3 |
 | Set or remove a directive | States what clients may do with context they receive, or on the person's behalf | 6.4 |
 
-Confirm or reject and change categories MUST carry `expectedVersion`, the `record.version` the Management Client showed the Context Subject. Where it is not the entry's current version, the operation MUST fail with version conflict ([5.5](#55-errors)) and change nothing, so that a person never confirms, rejects, or recategorizes a version they have not seen.
+Confirm or reject and change categories MUST carry `expectedVersion`, and keep both carries it for each entry, the `record.version` the Management Client showed the Context Subject. Where it is not the entry's current version, the operation MUST fail with version conflict ([5.5](#55-errors)) and change nothing, so that a person never confirms, rejects, or recategorizes a version they have not seen.
 
 ### 5.4.1 Export
 
@@ -2312,6 +2314,7 @@ The audit log is append-only, inspectable by the Context Subject, and required f
 | `directive.removed` | A directive is removed ([6.4](#64-directives)) |
 | `conflict.detected` | A conflict between two entries ([4.7](#47-conflicts)) |
 | `conflict.proposed` | A proposal is made for resolving a conflict ([4.7.4](#474-proposals)) |
+| `conflict.proposalDeclined` | The Context Subject declines a proposal; the conflict stays open ([4.7.4](#474-proposals)) |
 | `conflict.resolved` | A conflict is resolved: a conflicted entry leaves conflicted status through any transition in 4.7.3, an explicit authorized replacement settles the pair, or a conflict that changed no status ends ([4.7](#47-conflicts)) |
 | `revocation.notified` | Revocation notification sent to an HCP Client's notification endpoint ([6.2.3](#623-revocation-notification)) |
 
@@ -2365,7 +2368,7 @@ For `context.created`, `context.revised`, `context.withdrawn`, `context.policyRe
 
 `grantId` is the grant under which the operation was performed. For `grant.issued`, `grant.revoked`, `grant.expired`, `grant.narrowed` and `revocation.notified`, it is the grant the event concerns.
 
-For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId` identifies the conflicted entry and `relatedEntryId` identifies the authoritative entry ([4.7.1](#471-standing)). Where neither or both are authoritative, they identify the two entries. `relatedEntryId` is null for all other event types.
+For `conflict.detected`, `conflict.proposed`, `conflict.proposalDeclined`, and `conflict.resolved`, `entryId` identifies the conflicted entry and `relatedEntryId` identifies the authoritative entry ([4.7.1](#471-standing)). Where neither or both are authoritative, they identify the two entries. `relatedEntryId` is null for all other event types.
 
 `disclosed` is present on `context.read` and lists every entry disclosed by the retrieval: its stable `id`, the version disclosed, the `useUntil` it was given ([7.6](#76-use-until)), and `categories`, the categories the entry had when it was disclosed. It is also present on `context.created` and `context.revised` where the result disclosed the entry ([5.2.3](#523-create), [5.2.4](#524-revise)), rather than completion only ([5.6](#56-completion-and-response-disclosure)). Later recategorization does not change it. `provenance` is true where the disclosure carried provenance ([7.4.1](#741-provenance-on-request)), and omitted otherwise. Where a credential was disclosed in derived form, `revealed` names the evidence item by its index and lists the claims revealed ([14.9](#149-selective-disclosure)); it is omitted otherwise. The log names entries by their `id`, not by the `ref` the client received, because the log is the Context Subject's ([8.3](#83-access-to-the-audit-log)). The query text is not recorded: it can be as sensitive as the content it asks for.
 
@@ -2396,6 +2399,7 @@ For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId`
 | `directive.set`, `directive.removed` | `directiveId`, `action`, `effect`, `categories`, `operators`, `setBy` ([6.4](#64-directives)) |
 | `conflict.detected`, `conflict.resolved` | `transition` (resolved: `rejected`, `accepted`, or `superseded`, [4.7](#47-conflicts), [4.7.3](#473-resolution); `dismissed`, [4.7.3](#473-resolution); `ended`, [4.7](#47-conflicts); historical `asserter-superseded` records are preserved, but new replacement resolutions use `superseded`); `proposal` (resolved: true where the act followed a proposal, [4.7.4](#474-proposals)) |
 | `conflict.proposed` | `act`, `entry`, `weighed`, `proposedBy` ([4.7.4](#474-proposals)) |
+| `conflict.proposalDeclined` | `act`, `entry`, `proposedBy` of the proposal declined ([4.7.4](#474-proposals)) |
 | `revocation.notified` | `outcome` (`delivered` or `abandoned`), `attempts`, `lastUseUntil` ([6.2.4](#624-when-notification-fails)) |
 
 New `context.created`/`context.revised` events for replacements MUST record every `supersedes` target in `data.supersedes`, including already-deprecated targets and targets whose visible status is masked. These are stable entry IDs in the person's audit, not Context Client refs; 17.7 limits delegated disclosure.
@@ -2518,6 +2522,8 @@ The base URL is implementation-defined. An implementation exposing the HTTP Bind
 | Hard delete ([5.4.2](#542-hard-deletion)) | Governance | DELETE | `/v2/entries/{entryId}?hardDelete=true` |
 | Confirm or reject ([3.8](#38-confirmation)) | Governance | POST | `/v2/entries/{entryId}/confirmation` |
 | Change categories ([4.2.1](#421-mutability)) | Governance | PUT | `/v2/entries/{entryId}/categories` |
+| Keep both ([4.7.3](#473-resolution)) | Governance | POST | `/v2/conflicts/keep-both` |
+| Decline a proposal ([4.7.4](#474-proposals)) | Governance | POST | `/v2/conflicts/proposal-decline` |
 | Principal policy access ([5.4.4](#544-principal-policy-access)) | Governance | GET, PUT | `/v2/entries/{entryId}/purposes` |
 | Issuer policy access ([5.2.9](#529-issuer-policy-access)) | Context | GET, PUT | `/v2/entries/{entryId}/use-policy/issuer` |
 | Import ([5.4.3](#543-import)) | Governance | POST | `/v2/import` |
@@ -2809,6 +2815,10 @@ If the requested export cannot faithfully represent an otherwise-included entry 
     { "disposition": "confirmed", "expectedVersion": 2 }
 
 The HCP Provider appends the confirmation record to the entry's current version ([3.8](#38-confirmation)) and applies the status transitions in 4.7.3. Response (200): the entry.
+
+A Management Client keeps both entries in a conflict ([4.7.3](#473-resolution)) with `POST /v2/conflicts/keep-both` and a body naming both: `{ "entries": [ { "entryId": "…", "expectedVersion": 2 }, { "entryId": "…", "expectedVersion": 1 } ] }`. Response (204).
+
+A Management Client declines a proposal ([4.7.4](#474-proposals)) with `POST /v2/conflicts/proposal-decline` and a body naming the two entries: `{ "entries": [ "…", "…" ] }`. Response (204).
 
 ### 9.4.10 Change Categories and Principal Policy Access
 
