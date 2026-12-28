@@ -238,6 +238,12 @@ Saying so does not change what is withheld; it lets the person understand why an
 
 The new entry is `unverified` unless the Authorization Service obtained the person's confirmation when it was written ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). To give it standing in a conflict, the person confirms it through a Management Client ([3.8](specification.md#38-confirmation)).
 
+**Something another person said.** What a private person tells a client about the Context Subject is recorded only once the Context Subject states or confirms it ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). Sam's flatmate tells Sam's household assistant that Sam is away every second weekend. The assistant records nothing yet, and asks Sam:
+
+- *Assistant:* "I heard you're away every second weekend. Should I remember that?" *Sam:* "Yes, until June."
+- The client creates "Away every second weekend until June" as a `person-declared` entry. It is Sam's statement, `unverified` as in the pattern above.
+- Where Sam says no, or does not answer, nothing is recorded.
+
 **A test across modalities.** Could a person who wanted temporary access end up with persistent access without having done something specifically to choose it? If so, the pattern does not satisfy 6.1.4, whatever its form.
 
 **Use-policy outcomes.** The rules in 4.2.6, with those on conflicts ([4.7](specification.md#47-conflicts)), issuer policy access ([5.2.9](specification.md#529-issuer-policy-access)), completion ([5.6](specification.md#56-completion-and-response-disclosure)) and delegated scope ([17.4](specification.md#174-scope-and-grants-under-a-delegation)), produce the following outcomes. They are worked cases, useful as tests; the requirements are those in the sections cited.
@@ -279,7 +285,7 @@ A community health worker visits many households and records what she learns int
 
 - **One grant for each person.** Her application is a Context Client holding a separate grant from each person it serves, never one grant for all of them. Where the application is an institutional integration, it requests each token under the grant of the person it is serving ([13.2](specification.md#132-grant-types)).
 - **Approval from the person.** The person approves the grant, not the health worker. Where the person has a phone, approval can come by a messaging reply or a short code on their own handset ([G4](#g4-authorization-interaction-patterns)). Where the person has no device, a spoken disclosure and confirmation in the health worker's presence is a pattern this draft does not yet specify ([P1.4](path-to-v2-final.md#p14-later)); the identity questions in 21.3 apply to it with particular force.
-- **Whose statement it is.** What the person tells her is recorded as the person's statement, `unverified` until the person confirms it ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). What she observes is recorded with her as the asserter. A result the clinic stands behind is `issuer-attested`, written under an attestation authorization the clinic or the health ministry gave her application ([14.10](specification.md#1410-attestation-authorizations)).
+- **Whose statement it is.** What the person tells her is recorded as the person's statement, `unverified` until the person confirms it ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). What she observes or measures in her work is a statement of the clinic or the health ministry she works for. It is `issuer-attested`, with that institution as its asserter, and it is written under an attestation authorization the institution gave her application ([14.10](specification.md#1410-attestation-authorizations)), or by the institution itself. In `health_context` it carries a credential, unless the institution writes for itself ([16.5](specification.md#165-when-an-issuer-writes-for-itself)). What a neighbor or a relative tells her about the person is recorded only once the person confirms it ([3.7](specification.md#37-statements-attributed-to-the-context-subject)).
 - **Health inferences.** An inference her application makes is held back from other clients until the person confirms it ([16.2](specification.md#162-health-context-profile)).
 
 ## G5.2 Shared Devices
