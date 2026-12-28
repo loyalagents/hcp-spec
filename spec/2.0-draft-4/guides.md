@@ -187,7 +187,7 @@ For payloads inside health entries, established code systems such as HL7 FHIR re
 
 Nothing in this section is a conformance requirement, and an implementation satisfying 6.1.4 and 6.1.6 by other means is fully conformant. It exists because those sections state requirements as outcomes, and implementers reasonably ask what satisfying them looks like.
 
-In every modality, what the Authorizing Principal is told before they act is set by 6.1.6: the categories requested, the actions permitted, whether access is temporary or persistent, when it expires, the HCP Client and its Client Operator, and the Requesting Party where it differs from the Context Subject. The patterns below say "the disclosure" for this.
+In every modality, what the Authorizing Principal is told before they act is set by 6.1.6, and the patterns below say "the disclosure" for all of it: not only the categories, actions, duration, client and Client Operator, but also the purposes, the longest time a disclosed copy may be used, the entry ceiling, whether the client claims to follow directives, and every conditional notice that applies, such as declared legal retention, a standing rule's exclusion, provenance or policy access, a governance attestation, and onward sharing. The list in 6.1.6 is the complete one; a pattern that speaks or shows less does not satisfy it.
 
 **Graphical**
 
@@ -276,7 +276,7 @@ Several people may use one phone, and in some households one phone number serves
 
 - **Each person has their own context.** An HCP instance belongs to one person. On a shared device, each person signs in separately, and a Management Client acts only for the person who authenticated ([3.2.3](specification.md#323-hcp-client)).
 - **A phone number is not a person.** Sign-in through a messaging application identifies a number, not who is holding the phone ([21.3](specification.md#213-grants)). Before a grant reaches a category of High sensitivity, the Authorization Service asks for more than that sign-in ([6.1.6](specification.md#616-authorization-is-distinct-from-authentication)), such as a PIN the person alone knows.
-- **Prefer temporary grants.** A temporary grant ends with the interaction ([6.1.4](specification.md#614-grant-distinction-temporary-vs-persistent)), so a later user of the same phone does not inherit it. A deployment that offers persistent grants on shared phones explains what that means for whoever uses the phone next.
+- **Prefer temporary grants, and end them with the interaction.** A temporary grant ends at the absolute expiry fixed when it was approved ([6.1.4](specification.md#614-grant-distinction-temporary-vs-persistent)), which may be hours after the conversation that needed it. It limits how long access lasts, but it does not keep the next user of the phone out on its own: that takes separate sign-in and token storage for each person. A deployment that wants access to end with the interaction relinquishes the grant when the interaction ends ([5.2.7](specification.md#527-relinquish-own-grant)). One that offers persistent grants on shared phones explains what that means for whoever uses the phone next.
 - **Copies on the device.** A client that keeps disclosed context on the phone discards it at its use-until time ([7.6](specification.md#76-use-until)), and before then keeps it where another user of the phone cannot read it.
 
 ## G5.3 Low Connectivity

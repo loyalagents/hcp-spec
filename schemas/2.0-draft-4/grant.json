@@ -150,7 +150,6 @@
     "authorizingPrincipal",
     "client",
     "access",
-    "maxEntries",
     "grantType",
     "issuedAt",
     "expiresAt",
@@ -185,7 +184,15 @@
       "then": {
         "properties": {
           "expiresAt": {
-            "type": "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

@@ -206,7 +206,7 @@ This section is informative. It is a reader's map: each term is defined in the s
 | Authorization detail | One element of a grant's `access`: categories, actions, purposes, and any narrowing or onward sharing ([6.1.5](#615-grant-representation)) |
 | Action | `read`, `write` or `provenance` ([6.1.5](#615-grant-representation)) |
 | Purpose | A code naming what context may be used for; a grant names its purposes ([6.1.5.2](#6152-purposes)) |
-| Temporary grant, persistent grant | A grant that ends with the interaction, and one the Authorizing Principal elected to keep ([6.1.4](#614-grant-distinction-temporary-vs-persistent)) |
+| Temporary grant, persistent grant | A grant that ends at an absolute expiry fixed when it is approved, at most 24 hours later, and one the Authorizing Principal elected to keep, until they revoke it or until an end date they chose ([6.1.4](#614-grant-distinction-temporary-vs-persistent)) |
 | Narrowed grant | A grant whose `narrowedTo` limits it further than its categories ([6.1.5.1](#6151-narrowed-grants)) |
 | Onward sharing | The Authorizing Principal's election that a client may tell organizations it deals with what a task needs from Low-sensitivity context ([3.12](#312-onward-disclosure), [6.1.4](#614-grant-distinction-temporary-vs-persistent)) |
 | Context operation, governance operation | Operations on context under a grant, and operations that govern the instance, reserved to a Management Client ([1.6](#16-context-plane-and-governance-plane)) |
@@ -1819,7 +1819,8 @@ Every grant is classified as either temporary or persistent. Temporary is the de
 
 **Persistent grants:**
 
-- Remain active across interactions until explicitly revoked by the Authorizing Principal
+- Remain active across interactions until explicitly revoked by the Authorizing Principal, or until an end date they chose, where they chose one
+- MAY carry an absolute expiry, `expiresAt`, chosen by the Authorizing Principal as part of electing persistence, such as a week or 90 days. It is shown to them before the act and recorded in `grant.issued`. The 24-hour limit on temporary grants does not apply to it. On it, the grant expires as a temporary grant does, with a `grant.expired` event ([8.1](#81-required-log-events)).
 - Issue refresh tokens per the lifetimes in the OAuth Interop Profile ([13](#13-oauth-interop-profile))
 - MUST require an affirmative act by the Authorizing Principal to elect, as set out below
 
@@ -1877,7 +1878,7 @@ HCP defers to OAuth 2.0 for the authorization mechanism ([I9](introduction.md#i9
         }
       ],
       "scopes": ["hcp:{category}:{action}"],
-      "maxEntries": "{integer}",
+      "maxEntries": "{integer | omitted}",
       "grantType": "temporary | persistent",
       "issuedAt": "{date-time}",
       "expiresAt": "{date-time | null}",
@@ -1896,9 +1897,9 @@ HCP defers to OAuth 2.0 for the authorization mechanism ([I9](introduction.md#i9
 | `access` | What the grant authorizes: one or more authorization details, each naming `actions`, `categories`, and the `purposes` the person approved for them ([6.1.5.2](#6152-purposes)), and optionally `narrowedTo` ([6.1.5.1](#6151-narrowed-grants)). `provenance` is an action only alongside `read`: it adds provenance to what the client reads ([7.4.1](#741-provenance-on-request)). The type identifies the HCP authorization detail; under the OAuth Interop Profile it is an RFC 9396 authorization detail ([13.3](#133-grant-request)). |
 | `access[].onwardSharing` | Present only where the Authorizing Principal elected onward sharing for the detail ([6.1.4](#614-grant-distinction-temporary-vs-persistent)); it lets the client share under 3.12. A client asks for it by including the member in the detail it requests. It MAY be present only in a detail that includes `read` and all of whose categories have a default sensitivity of Low ([4.5](#45-category-vocabulary)); an Authorization Service MUST reject any other request for it with invalid request ([5.5](#55-errors)). `domains`, where present, limits it to organizations at those DNS domains, identified as 3.12 describes, as the Authorizing Principal chose. `notTo` is set by the HCP Provider: each operator that a standing rule denies any of the detail's categories ([6.3](#63-standing-rules)), kept current as rules change. Any person-facing presentation of the grant ([18](#18-conformance-claims-and-packages)) MUST show it. |
 | `scopes` | Derived from `access`, in the form specified in 6.1.1, for display and for clients that use scope strings. It MUST NOT grant anything `access` does not. |
-| `maxEntries` | The most entries one query response under this grant may carry ([7.2](#72-quantity-bound)). Set by the Authorizing Principal when approving the grant. The Authorization Service MAY suggest a value; a client cannot set or change it. |
+| `maxEntries` | The most entries one query response under this grant may carry ([7.2](#72-quantity-bound)). Optional: absent means 20. Set by the Authorizing Principal when approving the grant, lower or higher than 20, within any maximum the provider declares (`max_grant_entries`, [19.3](#193-members)). The Authorization Service MAY suggest a value; a client cannot set or change it. |
 | `grantType` | Per 6.1.4. |
-| `expiresAt` | For temporary grants, the absolute expiry required by 6.1.4; MUST NOT be null. For persistent grants, null. |
+| `expiresAt` | For temporary grants, the absolute expiry required by 6.1.4; MUST NOT be null. For persistent grants, the end date the Authorizing Principal chose ([6.1.4](#614-grant-distinction-temporary-vs-persistent)), or null where they chose none. |
 | `status` | `expired` is set on lapse of `expiresAt`; `revoked` on revocation by the Authorizing Principal ([6.2.1](#621-revocation-by-the-authorizing-principal)). |
 | `requestId` | The identifier of the request the grant answered, where that request carried one: for example a request the person decides later, through the provider ([6.1.6](#616-authorization-is-distinct-from-authentication), [13.7](#137-requests-decided-through-the-provider)). It lets a Management Client match an approval to the grant it produced. Absent otherwise. |
 
@@ -2260,11 +2261,11 @@ This holds regardless of the relevance of the entry to the stated query.
 
 ## 7.2 Quantity Bound
 
-A response MUST NOT contain more entries than the lesser of the requested `maxEntries` and the grant's `maxEntries` ([6.1.5](#615-grant-representation)), which the Authorizing Principal sets when approving the grant. The ceiling applies to every binding.
+A response MUST NOT contain more entries than the lesser of the requested `maxEntries` and the grant's ceiling: its `maxEntries` ([6.1.5](#615-grant-representation)), which the Authorizing Principal may set lower or higher than 20 when approving the grant, or 20 where the grant sets none. The ceiling applies to every binding.
 
 An implementation MUST NOT return additional entries in order to reach `maxEntries`. Where fewer entries meet the implementation's relevance criteria than were requested, fewer are returned. `maxEntries` is a ceiling, not a target.
 
-Query results are not paginated. `maxEntries` is a minimization control rather than a page size, and a cursor over a minimized result set would permit an authorized client to enumerate an entire category one page at a time — precisely what this section exists to prevent. The person sets the ceiling for each client on its grant; a client cannot.
+Query results are not paginated. `maxEntries` is a minimization control rather than a page size, and a cursor over a minimized result set would permit an authorized client to enumerate an entire category one page at a time — precisely what this section exists to prevent. The person sets the ceiling for each client on its grant; a client cannot. A ceiling of 20 applies where they set none, so that no grant reaches a whole category unless the person chose that knowingly: a higher ceiling is shown to them before they approve ([6.1.6](#616-authorization-is-distinct-from-authentication)), and raising it later needs a further approval.
 
 The quantity bound is defeated if a Context Client issues a sequence of semantically rephrased queries to sweep a category a few entries at a time, assembling in aggregate what a single request may not return. A client that does so is acting adversarially toward the minimization contract, and an HCP Provider MAY treat a pattern of rephrased queries against one category and grant as a signal to rate-limit or to decline.
 
@@ -4606,6 +4607,7 @@ The example is an Agent Interop implementation that also claims VC Evidence and 
 | `storage_encryption` | Required | How entry content is stored: `server`, readable by the provider, or `e2e`, encrypted under keys the provider does not hold ([4.8](#48-encrypted-storage)) |
 | `pagination` | Required where the HTTP Binding is exposed | Pagination of the audit log ([9.5](#95-pagination)) |
 | `governance_attestations` | Optional | Present where the provider supports governance attestations ([6.5.2](#652-support)): `schemes`, the schemes it recognizes, each with `id` and `name`. Absent means it does not support them. |
+| `max_grant_entries` | Optional | The highest `maxEntries` the provider allows on a grant ([6.1.5](#615-grant-representation), [7.2](#72-quantity-bound)). Absent means it sets no maximum. |
 | `max_document_bytes` | Optional | The largest export or import document, in bytes, the provider produces or accepts ([5.4.1](#541-export), [5.4.3](#543-import)). Absent means no declared limit. |
 | `problem_type_base` | Required where the HTTP Binding is exposed | The base of the problem types ([9.7](#97-errors)) |
 | `rate_limits` | Recommended | The rate limit policy ([9.8](#98-rate-limiting)) |
