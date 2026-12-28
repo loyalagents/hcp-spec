@@ -733,7 +733,7 @@ if D4:
         ('replacement/conflict composition', '4.7.2 MUST NOT additionally quarantine either entry because of that pair.'),
         ('retained-data safety', 'An upgrade MUST NOT discard retained data or silently widen its permitted uses.'),
         ('retained-rule control', 'Conversion MUST use the following mapping, preserving rule kinds and version associations'),
-        ('issuer operation boundary', 'These are context operations under a grant, carried by HTTP initially'),
+        ('issuer operation boundary', 'These are context operations under a grant; they do not authorize governance'),
         ('principal operation boundary', 'Only management authority for the Authorizing Principal or an authorized delegate'),
         ('policy approval', 'It MUST be separately and affirmatively approved; existing grants do not acquire it automatically.'),
         ('issuer HTTP address', '`{entryId}` MUST be a ref under the acting grant'),
