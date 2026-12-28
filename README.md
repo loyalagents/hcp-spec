@@ -42,7 +42,7 @@ We particularly welcome feedback on:
 | Changes and remaining work | [Draft changelog](spec/2.0-draft-4/path-to-v2-final.md#p3-changelog) and [roadmap](spec/2.0-draft-4/path-to-v2-final.md#p1-roadmap). |
 | Schema/example checks | Available through `make check`; their scope is described below. They do not test a running provider or certify conformance. |
 | Implementations | Projects are listed below with their own compatibility notes. This repository does not designate a validated Draft 3 reference implementation. |
-| Behavioral conformance suite | Planned in [section 20](spec/2.0-draft-3/specification.md#20-conformance-testing); not yet published here or linked as an available suite. |
+| Conformance suites | Two independent suites, neither part of HCP: [Turn.io's HCP conformance suite](https://github.com/turnhub/hcp-conformance-test-suite), for the HTTP and MCP Bindings, and [`dtgwg-conformance`](https://github.com/bmiller59/dtgwg-conformance), a draft proposal that tests HCP carried as Trust Tasks. See [section 20 of Draft 4](spec/2.0-draft-4/specification.md#20-conformance-testing). |
 
 Technical follow-ups are tracked separately in [E2E confidentiality and delivery (#22)](https://github.com/loyalagents/hcp-spec/issues/22) and [hard deletion and replay (#23)](https://github.com/loyalagents/hcp-spec/issues/23), building on [the existing investigation (#18)](https://github.com/loyalagents/hcp-spec/pull/18). These are open questions, not adopted protocol changes.
 
@@ -113,6 +113,8 @@ Requires Python 3.10 or later and `jsonschema` (4.18 or later). The tracked-chan
                    # (DRAFT=2.0-draft-2 for Draft 2; the default is the current draft)
     make docx      # build the Word document from the Markdown source
     make pages     # rebuild the four pages from the source (Draft 3 on)
+
+`make check` also tests two rules a grant's schema cannot express: that its scopes grant nothing its `access` does not, and that a temporary grant lasts at most 24 hours. To check a grant of your own, validate it against the schema and then run `python3 -I tools/check_grant.py GRANT.json`, which exits with status 1 if either rule fails.
 
 `tools/make_schemas.py` generates the schemas. Change it rather than editing the JSON by hand, then run `make check`.
 

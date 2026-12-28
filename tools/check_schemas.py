@@ -928,6 +928,66 @@ if D4:
     ok = v.is_valid(d2); d2['provider_operator']['processors'] = [{'id': 'https://model.example'}]
     check(ok and not v.is_valid(d2), 'discovery names the operators of the provider\'s processors, each with a name (#115)')
 
+# Draft 4 conformance and discovery batch (#70, #105, #106).
+if D4:
+    v = validator('discovery'); base_uri = 'https://hcp.example/spec/'
+    HTTP_ID, MCP_ID = base_uri + 'bindings/http/2.0', base_uri + 'bindings/mcp/2.0'
+    p_url = 'https://provider.example'
+    http_members = {k: p_url + '/v2/' + k.split('_')[0] for k in ('entries_endpoint', 'grants_endpoint', 'audit_endpoint',
+                    'export_endpoint', 'rules_endpoint', 'directives_endpoint')}
+    http_members.update(pagination={'audit': 'cursor'}, problem_type_base='https://hcp.example/problems/')
+    def disc(bindings, claims, **extra):
+        d = copy.deepcopy(discovery_ok)
+        d['bindings'] = bindings
+        d['conformsTo'] = [u for u in d['conformsTo'] if '/bindings/' not in u] + claims
+        if 'http' in bindings: d.update(http_members)
+        d.update(extra)
+        return d
+    for bindings, claims, ok, label in (
+            (['mcp'], [MCP_ID], True, 'MCP only'), (['http'], [HTTP_ID], True, 'HTTP only'),
+            (['http', 'mcp'], [HTTP_ID, MCP_ID], True, 'both bindings'),
+            (['mcp'], [], False, 'a missing MCP claim'), (['http', 'mcp'], [MCP_ID], False, 'a missing HTTP claim'),
+            (['mcp'], [HTTP_ID, MCP_ID], False, 'an extra HTTP claim'), (['http'], [HTTP_ID, MCP_ID], False, 'an extra MCP claim'),
+            (['mcp'], [HTTP_ID], False, 'the wrong claim')):
+        check(v.is_valid(disc(bindings, claims)) == ok, f'discovery {"accepts" if ok else "rejects"} {label} (#105)')
+    x = disc(['http'], [HTTP_ID]); del x['entries_endpoint']
+    check(not v.is_valid(x), 'discovery over HTTP still requires its endpoints (#105)')
+    dev = ex('19.5')
+    dev = json.loads(json.dumps(dev).replace('{base-url}', p_url).replace('{operator-identifier}', p_url + '/operator').replace('{organization name}', 'Provider'))
+    validate('discovery', dev, '19.5 provider in development (#70)')
+    for label, change in (('claims Core', {'conformsTo': [base_uri + 'core/2.0']}), ('has another status', {'status': 'beta'}),
+                          ('names an unknown operation', {'implements': ['search']}), ('names no operation', {'implements': []})):
+        check(not v.is_valid({**dev, **change}), f'discovery rejects a provider in development that {label} (#70)')
+    check(not v.is_valid({k: x for k, x in dev.items() if k != 'implements'}), 'a provider in development says what it implements (#70)')
+    check(not v.is_valid({k: x for k, x in dev.items() if k not in ('status', 'implements')}), 'an empty conformsTo needs the development status (#70)')
+    check(not v.is_valid({**discovery_ok, 'implements': ['query']}), 'implements appears only in development (#70)')
+    s19 = open(os.path.join(SRC, 's19.md'), encoding='utf-8').read().split('## 19.5 ', 1)[1]
+    names = {n for row in re.findall(r'^\| (?:Context|Governance) \([^|]*\| ([^|]*) \|', s19, re.M) for n in re.findall(r'`([^`]+)`', row)}
+    check(names == set(schemas[sid('discovery')]['properties']['implements']['items']['enum']), 'operation names in 19.5 match the schema (#70)')
+
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_grant
+    v = validator('grant')
+    def access(actions, categories):
+        return [{**grant['access'][0], 'actions': actions, 'categories': categories}]
+    temporary = {**grant, 'grantType': 'temporary', 'issuedAt': '2026-12-21T00:00:00Z', 'expiresAt': '2026-12-22T00:00:00Z',
+                 'access': access(['read'], ['general_preferences']), 'scopes': ['hcp:general_preferences:read']}
+    custom = 'https://clinic.example/categories/maternal-care'
+    for label, change, ok in (
+            ('at the 24-hour boundary', {}, True),
+            ('one second over', {'expiresAt': '2026-12-22T00:00:01Z'}, False),
+            ('at the boundary, across offsets', {'expiresAt': '2026-12-22T02:00:00+02:00'}, True),
+            ('one second over, across offsets', {'expiresAt': '2026-12-21T19:00:01-05:00'}, False),
+            ('with a scope for another category', {'scopes': ['hcp:health_context:read']}, False),
+            ('with a scope for a stronger action', {'scopes': ['hcp:general_preferences:write']}, False),
+            ('with fewer scopes than its access derives', {'access': access(['read', 'write'], ['general_preferences'])}, True),
+            ('with a custom category only in access', {'access': access(['read'], ['general_preferences', custom])}, True),
+            ('with a custom category in a scope', {'access': access(['read'], [custom]), 'scopes': [f'hcp:{custom}:read']}, False)):
+        g = {**temporary, **change}
+        check(v.is_valid(g), f'schema accepts a temporary grant {label} (#106)')
+        check((check_grant.problems(g) == []) == ok, f'grant check {"accepts" if ok else "rejects"} a temporary grant {label} (#106)')
+    check(check_grant.problems({**grant, 'expiresAt': '2027-01-27T00:00:00Z'}) == [], 'a persistent grant has no 24-hour limit (#106)')
+
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)
 print('ALL PASS' if not fails else f'{len(fails)} FAIL')

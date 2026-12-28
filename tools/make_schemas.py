@@ -699,6 +699,30 @@ if D4:
                                      'processors': arr(c('named'), minItems=1)}, ['id', 'name'])
     schemas['operations/import-result']['anyOf'][0]['properties']['notApplied']['items']['properties']['reason']['enum'].append('not-evaluable')
 
+# Draft 4 conformance and discovery batch (#70, #105).
+IMPLEMENTS = ['query', 'get-entry', 'create', 'revise', 'withdraw', 'read-own-grant', 'relinquish-own-grant', 'report-sharing', 'issuer-policy',
+              'list-grants', 'revoke-grant', 'read-audit-log', 'read-disclosure-summary', 'export', 'import', 'hard-delete', 'confirm-entry',
+              'keep-both', 'decline-proposal', 'change-categories', 'principal-policy', 'standing-rules', 'directives', 'delegations']
+if D4:
+    discovery = schemas['discovery']
+    discovery['properties']['status'] = {'const': 'development'}
+    discovery['properties']['implements'] = arr({'enum': IMPLEMENTS}, minItems=1, uniqueItems=True)
+    discovery['properties']['conformsTo'].pop('minItems')
+    # #105: each binding listed is claimed, and each binding claimed is listed (19.3).
+    agree = []
+    for binding in ('http', 'mcp'):
+        claimed = {'contains': {'const': f'https://hcp.example/spec/bindings/{binding}/2.0'}}
+        agree.append({'if': {'properties': {'bindings': {'contains': {'const': binding}}}},
+                      'then': {'properties': {'conformsTo': claimed}},
+                      'else': {'properties': {'conformsTo': {'not': claimed}}}})
+    # #70: a provider in development claims nothing, and gives only the members that apply (19.5).
+    claiming = {'required': discovery['required'], 'properties': {'implements': False, 'conformsTo': {'minItems': 1}},
+                'allOf': discovery['allOf'] + agree}
+    discovery['required'] = ['hcp_version', 'provider', 'provider_operator', 'conformsTo', 'bindings']
+    discovery['allOf'] = [{'if': {'required': ['status']},
+                           'then': {'required': ['implements'], 'properties': {'conformsTo': {'maxItems': 0}}},
+                           'else': claiming}]
+
 # Draft 4 grants batch (#96): the provider's maximum on a grant's entry ceiling.
 if D4:
     schemas['discovery']['properties']['max_grant_entries'] = {'type': 'integer', 'minimum': 1}

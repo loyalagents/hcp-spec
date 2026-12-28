@@ -10,7 +10,7 @@ HCP is a protocol, not a user experience pattern. How applications elicit contex
 
 ## G1.1 Recommended Sequence
 
-**Availability.** This repository does not currently designate a validated Draft 3 reference implementation or publish the behavioral suite named below. See the [artifact status](https://github.com/loyalagents/hcp-spec#drafts-and-available-artifacts) for available examples and implementation projects. Schema/example checks alone do not establish implementation conformance.
+**Availability.** This repository does not designate a validated reference implementation. Two independent test suites are available, and neither is part of HCP ([20.1](specification.md#201-suites-and-their-scope)). See the [artifact status](https://github.com/loyalagents/hcp-spec#drafts-and-available-artifacts) for available examples and implementation projects. Schema/example checks alone do not establish implementation conformance.
 
 1. Stand up an HCP Provider: the reference implementation or a conformant third-party implementation.
 2. Choose a package ([18.2](specification.md#182-packages)). If every HCP Client the pilot uses is operated by the Provider Operator, the First-Party package is available. If any client is operated by another organization, Provider Interop is required ([18.3](specification.md#183-when-provider-interop-is-required)).
@@ -18,7 +18,7 @@ HCP is a protocol, not a user experience pattern. How applications elicit contex
 4. Define the category scopes the pilot needs ([6.1.1](specification.md#611-scope-naming-convention)).
 5. Implement the bindings the package requires: the HTTP Binding, the MCP Binding, or both. MCP over stdio qualifies for First-Party only ([10.1](specification.md#101-scope)).
 6. If the pilot will accept `model-inferred` entries, implement the Memory Manager Profile ([4.7](specification.md#47-conflicts), [15](specification.md#15-memory-manager-profile)).
-7. Run the conformance test suite ([20](specification.md#20-conformance-testing)).
+7. Run a conformance suite that covers the binding or carriage the pilot uses, and check which draft it tests ([20](specification.md#20-conformance-testing)).
 8. Walk pilot participants through the authorization flow before data collection begins ([G4](#g4-authorization-interaction-patterns)).
 
 ## G1.2 What Pilots Should Record
@@ -515,7 +515,7 @@ The carriage claims nothing in `conformsTo`. A provider that serves HCP only thi
 
 Some declarations Core places in the discovery document then have nowhere to go: among them the relevance method ([7.3](specification.md#73-relevance-ordering), `minimization_method`), the keys that sign revocation notifications (`jwks_uri`), the Provider Operator and its processors ([3.2.4](specification.md#324-hcp-provider)), the categories held, and audit durability and integrity. Identifying a carriage, discovery for a provider reached only by its DID, and binding a discovery document to a DID are planned for a later draft ([P1](path-to-v2-final.md#p1-roadmap)).
 
-Conformance to HCP remains HCP's. The task specifications define the carriage, and say nothing about whether an implementation meets Core. Where a provider exposes a binding as well, the binding's claim and discovery document are unaffected by the carriage beside it.
+Conformance to HCP remains HCP's. The task specifications define the carriage, and say nothing about whether an implementation meets Core. Where a provider exposes a binding as well, the binding's claim and discovery document are unaffected by the carriage beside it. An independent suite, `dtgwg-conformance`, tests HCP carried this way ([20.1](specification.md#201-suites-and-their-scope)); its results are not HCP conformance claims.
 
 ## G6.11 What Stays the Same
 
