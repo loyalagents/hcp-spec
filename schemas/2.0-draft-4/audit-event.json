@@ -213,8 +213,7 @@
             },
             "required": [
               "entryId",
-              "version",
-              "useUntil"
+              "version"
             ]
           }
         },
@@ -351,6 +350,37 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "not": {
+              "properties": {
+                "participants": {
+                  "properties": {
+                    "initiator": {
+                      "properties": {
+                        "role": {
+                          "const": "management-client"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disclosed": {
+                "items": {
+                  "required": [
+                    "useUntil"
+                  ]
+                }
+              }
+            }
+          },
+          "$comment": "A new Management Client event omits useUntil (8.2). It is not forbidden, because history recorded under an earlier draft may carry it."
         }
       ]
     },

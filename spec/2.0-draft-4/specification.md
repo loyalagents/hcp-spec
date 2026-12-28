@@ -408,6 +408,7 @@ The Client Operator is the organization or person accountable for an HCP Client.
 - The Client Operator is the party that registered the client and answers for how it handles context. Where one organization publishes a client and another runs it, as with a plugin in an agent host, the Client Operator is the publisher where the plugin requests and holds its own grant, and the host where the host's own integration holds the grant for the plugins it runs ([10.5](#105-who-holds-the-grant)). A runtime that only carries a client is not its operator ([G5.7](guides.md#g57-plugins-in-an-agent-host)).
 - A person MAY be the Client Operator or the Provider Operator of a client or provider they run for themselves. A person who is both may claim the First-Party Profile ([12.1](#121-scope)).
 - Registration MAY be completed at the first approval, provided everything 6.1.6 lists is shown before the approving act. The client's name, and the Client Operator's identifier and name, MUST NOT come from the grant request: they come from an earlier registration, the HCP Provider's own configuration, or a client metadata document the provider fetched from the address the client identifier names ([21.7](#217-discovery-and-identity)). Declarations — `claims`, `legalRetention` and a notification endpoint — MAY come from the request; they are recorded and shown as the client's own declarations.
+- A client's registration metadata carries these declarations as `hcp_notification_endpoint`, the HTTPS URL that receives revocation notifications ([6.2.3](#623-revocation-notification), [9.9](#99-revocation-notification-delivery)); `hcp_legal_retention`, an object with `record`, `obligation` and `period` ([6.2.5](#625-copies-kept-under-a-legal-obligation)); and `hcp_claims`, a list of client conformance identifiers ([18.1](#181-claims)). A channel other than OAuth registration MAY carry them in its own form.
 - Where the client uses processors ([3.12](#312-onward-disclosure)), its registration MUST identify the operator of each, by an identifier and a name the person can recognize, as `hcp_processors`, a list of objects with `id` and `name`. Like the Client Operator's, these MUST NOT come from the grant request.
 - The discovery document MUST identify the Provider Operator ([19](#19-discovery-document)).
 - Either operator MAY hold a governance attestation: a credential stating that it is bound under a governance scheme, and in what capacity it acts ([6.5](#65-governance-attestations)).
@@ -887,7 +888,7 @@ Requirements:
 - The HCP Provider MUST NOT alter a credential, or any member of an evidence item other than `verification`.
 - The HCP Provider sets `verification` itself. It MUST NOT take it from a request, and MUST NOT emit it for a credential it has not verified.
 - An evidence item never raises `assertedBy.assurance` by itself, whatever its `verification` ([3.11](#311-actor-invariants), invariant 15). An entry is recorded as `cryptographically-verified` only under the VC Evidence Profile, when the credential that is its content passes validation ([14.6](#146-ingest)).
-- An HCP Provider that does not conform to the VC Evidence Profile ([14](#14-vc-evidence-profile)) MUST reject a write carrying an evidence item whose `role` is `content`. It MAY accept `supports` items, which it preserves and does not interpret.
+- An HCP Provider that does not conform to the VC Evidence Profile ([14](#14-vc-evidence-profile)) MUST reject with invalid request ([5.5](#55-errors)) a write carrying an evidence item whose `role` is `content`. It MAY accept `supports` items, which it preserves and does not interpret.
 - An evidence item of a `type` the HCP Provider does not recognize is preserved and not interpreted ([A.3](#a3-extension-points)).
 
 Under the VC Evidence Profile, a `supports` credential is verified on ingest and its status kept; a failure is recorded, not rejected ([14.8](#148-supporting-credentials)). An HCP Provider that does not conform to that profile records no `verification`.
@@ -1244,7 +1245,8 @@ For an entry this provider holds by import ([5.4.3](#543-import)), only what thi
 Subject to the explicit-replacement and already-deprecated-entry rules in 4.7, however a conflict is asserted, the following are required without variation:
 
 - Where one entry is authoritative and the other is not, the HCP Provider MUST set the entry that is not authoritative to `conflicted`, and the authoritative entry MUST remain active.
-- Where neither entry is authoritative — for instance, an `unverified` `person-declared` entry and a `model-inferred` entry — the HCP Provider MUST set both to `conflicted`, so that the Context Subject resolves the conflict ([3.7](#37-statements-attributed-to-the-context-subject)).
+- Where neither entry is authoritative — for instance, an `unverified` `person-declared` entry and a `model-inferred` entry — the HCP Provider MUST set both to `conflicted`, so that the Context Subject resolves the conflict ([3.7](#37-statements-attributed-to-the-context-subject)), except as the next item provides.
+- Where neither entry is authoritative, and a Context Client asserted the conflict against an entry it did not itself submit (`submittedByClient` on the target's current version, [3.5](#35-provenance-layers)), the HCP Provider MUST set only the asserting client's entry to `conflicted`. The other entry keeps its status. One client therefore cannot take another's entry out of use by asserting that the two conflict. The exception ends where the provider's own method also finds the conflict ([15.2](#152-candidates)); both entries are then set to `conflicted`.
 - The HCP Provider MUST NOT set an authoritative entry to `conflicted`.
 - Where both entries are authoritative, no status changes. Conflicts between two of the Context Subject's own statements, confirmed or declared, are surfaced to them, never settled ([4.7](#47-conflicts)).
 - The HCP Provider MUST append a `conflict.detected` event to the audit log, identifying both entries. This holds for every pair in 4.7, including those whose status does not change.
@@ -1262,7 +1264,7 @@ Before the Context Subject resolves a conflict, the Management Client SHOULD sho
 The acts are:
 
 - **Rejecting an entry.** A rejection of the conflicted entry ([5.4](#54-governance-operations)). The provider appends a `rejected` confirmation record and sets the entry's `record.status` to `deleted`. Where the other entry is `conflicted` and has no other unresolved conflict, the provider MUST return it to `active`, subject to the rules on return below. It appends no confirmation record to it, because the person rejected one entry rather than accepting the other. An authoritative entry is unaffected.
-- **Accepting an entry.** A confirmation of an entry in an unresolved conflict ([5.4](#54-governance-operations)). The provider appends a `confirmed` confirmation record. The accepted entry MUST become `active` unless another unresolved conflict or lifecycle restriction prevents it ([4.2.4](#424-status)); acceptance MUST NOT clear retained deprecation. Where another entry in the conflict was authoritative, the provider MUST deprecate that entry, retaining deprecation beneath any higher-priority status ([4.2.4](#424-status)), unless it is `issuer-attested`: an attestation is never deprecated by the person's acceptance of another entry. In that case acceptance deprecates neither entry, and the remaining disagreement stays surfaced and is treated as a conflict that changed no status for the keeping-both and ended-resolution rules ([4.7](#47-conflicts)); each is active only where its other conflicts and lifecycle state permit ([4.4](#44-declaration-types), [4.7](#47-conflicts)). The entry's `declarationType` and `assertedBy` are unchanged ([3.8](#38-confirmation)). The prior state remains available through version history.
+- **Accepting an entry.** A confirmation of an entry in an unresolved conflict ([5.4](#54-governance-operations)). The provider appends a `confirmed` confirmation record. The accepted entry MUST become `active` unless another unresolved conflict or lifecycle restriction prevents it ([4.2.4](#424-status)); acceptance MUST NOT clear retained deprecation. Where the other entry is still `active` and is not authoritative, because only the asserting client's entry was quarantined ([4.7.2](#472-consequences)), the provider MUST set it to `conflicted`. Where another entry in the conflict was authoritative, the provider MUST deprecate that entry, retaining deprecation beneath any higher-priority status ([4.2.4](#424-status)), unless it is `issuer-attested`: an attestation is never deprecated by the person's acceptance of another entry. In that case acceptance deprecates neither entry, and the remaining disagreement stays surfaced and is treated as a conflict that changed no status for the keeping-both and ended-resolution rules ([4.7](#47-conflicts)); each is active only where its other conflicts and lifecycle state permit ([4.4](#44-declaration-types), [4.7](#47-conflicts)). The entry's `declarationType` and `assertedBy` are unchanged ([3.8](#38-confirmation)). The prior state remains available through version history.
 - **Superseding both.** A revision of the entry the Context Subject wants to keep. The HCP Provider MUST re-evaluate the conflict against the revised entry ([4.2.3](#423-relationships)); where the revision no longer conflicts, any entry quarantined by it MUST return to `active`, subject to the lifecycle and other-conflict rule below.
 - **Keeping both.** Where the conflict changed no status ([4.7](#47-conflicts)), the Context Subject may close it and keep both entries as they are, by the keep-both operation ([5.4](#54-governance-operations)). Where the two entries have no open conflict of that kind, the operation MUST fail with not authorized ([5.5](#55-errors)). The provider records the transition `dismissed` and keeps the `contradicts` relationship as history. The conflict is not surfaced again unless either entry is revised, when it is evaluated anew ([15.3](#153-re-evaluation)).
 
@@ -1834,7 +1836,7 @@ Examples:
 
 Wildcards are not permitted. Each scope MUST be explicitly named.
 
-Scope strings are a compact view of a grant's `access` ([6.1.5](#615-grant-representation)): each names a registered category and an action that a detail in `access` covers. A custom category ([4.5](#45-category-vocabulary)) is a URI, and its colons would make a scope string ambiguous, so custom categories appear only in `access`, never in a scope string.
+Scope strings are a compact view of a grant's `access` ([6.1.5](#615-grant-representation)): each names a registered category and an action that a detail in `access` covers. The action is `read`, `write`, `provenance` or `policy`. As in `access`, `provenance` is valid only alongside `read` for the same category. A custom category ([4.5](#45-category-vocabulary)) is a URI, and its colons would make a scope string ambiguous, so custom categories appear only in `access`, never in a scope string.
 
 ### 6.1.2 How Grants Are Obtained
 
@@ -2146,7 +2148,7 @@ A grant governs one client. A standing rule governs every grant: "never give my 
 |--------------|------------------------------------------------------------------|
 | `ruleId` | Stable for the life of the rule |
 | `effect` | `deny`, the only effect in this draft. A standing rule never widens access. |
-| `operators` | The Client Operators ([3.2.8](#328-client-operator-and-provider-operator)) the rule applies to. Absent means every operator, and is allowed only with `requires` or `governance`. A DNS domain matches every operator whose identifier's host is that domain or a subdomain of it; any other value matches one operator identifier exactly. |
+| `operators` | The Client Operators ([3.2.8](#328-client-operator-and-provider-operator)) the rule applies to. Absent means every operator, and is allowed only with `requires` or `governance`; a rule with none of the three fails with invalid request ([5.5](#55-errors)). A DNS domain matches every operator whose identifier's host is that domain or a subdomain of it; any other value matches one operator identifier exactly. |
 | `requires` | Client conformance claims ([18.1](#181-claims)). Where present, the rule denies only clients of the named operators that do not make every claim listed: "only apps that follow my directives may read my health context." |
 | `governance` | The governance attestation the named operators must hold: under one of `schemes`, and, where `verification` is given, `independently-verified` ([6.5.6](#656-standing-rules-that-require-an-attestation)) |
 | `categories` | The categories the rule applies to. Absent means every category, held now or later: the rule applies across all of the person's context. |
@@ -2156,7 +2158,7 @@ A grant governs one client. A standing rule governs every grant: "never give my 
 Requirements:
 
 - The Context Subject sets and removes standing rules through a Management Client, as a governance operation ([5.4](#54-governance-operations)). The HCP Provider appends `rule.set` or `rule.removed` ([8.1](#81-required-log-events)).
-- The HCP Provider MUST NOT issue a grant whose `access` reaches a category a standing rule denies to that grant's Client Operator. Before the approving act, the Authorizing Principal is told which requested categories a rule excludes ([6.1.6](#616-authorization-is-distinct-from-authentication)). The rule can be overridden only by removing it, which is a separate act.
+- The HCP Provider MUST NOT issue a grant whose `access` reaches a category a standing rule denies to that grant's Client Operator. A request that cannot be granted for this reason fails with not authorized ([5.5](#55-errors)). Before the approving act, the Authorizing Principal is told which requested categories a rule excludes ([6.1.6](#616-authorization-is-distinct-from-authentication)). The rule can be overridden only by removing it, which is a separate act.
 - An operator that a standing rule denies any category of a detail carrying `onwardSharing` is listed in that detail's `notTo`, on every grant, from the moment the rule is set ([6.1.5](#615-grant-representation)). A client cannot share with it under 3.12.
 - A rule that denies a category to a named operator, without `requires` or `governance`, also denies it to every client whose grant lists that operator in `client.processors` ([3.12](#312-onward-disclosure)), because the client would pass the context to it. The Authorizing Principal is told so at approval, as for any other category a rule excludes.
 - A standing rule reaches an entry through any of its categories. Where a rule denies a Client Operator any category of an entry, the entry is withheld from that operator's clients, whichever category a request names ([4.5](#45-category-vocabulary), [7.1](#71-category-and-purpose-bound)).
@@ -2511,7 +2513,7 @@ For `context.created`, `context.revised`, `context.withdrawn`, `context.policyRe
 
 For `conflict.detected`, `conflict.proposed`, `conflict.proposalDeclined`, and `conflict.resolved`, `entryId` identifies the conflicted entry and `relatedEntryId` identifies the authoritative entry ([4.7.1](#471-standing)). Where neither or both are authoritative, they identify the two entries. `relatedEntryId` is null for all other event types.
 
-`disclosed` is present on `context.read` and lists every entry disclosed by the retrieval: its stable `id`, the version disclosed, the `useUntil` it was given ([7.6](#76-use-until)), and `categories`, the categories the entry had when it was disclosed. It is also present on `context.created` and `context.revised` where the result disclosed the entry ([5.2.3](#523-create), [5.2.4](#524-revise)), rather than completion only ([5.6](#56-completion-and-response-disclosure)). Later recategorization does not change it. `provenance` is true where the disclosure carried provenance ([7.4.1](#741-provenance-on-request)), and omitted otherwise. Where a credential was disclosed in derived form, `revealed` names the evidence item by its index and lists the claims revealed ([14.9](#149-selective-disclosure)); it is omitted otherwise. The log names entries by their `id`, not by the `ref` the client received, because the log is the Context Subject's ([8.3](#83-access-to-the-audit-log)). The query text is not recorded: it can be as sensitive as the content it asks for.
+`disclosed` is present on `context.read` and lists every entry disclosed by the retrieval: its stable `id`, the version disclosed, the `useUntil` it was given ([7.6](#76-use-until)), and `categories`, the categories the entry had when it was disclosed. Where the read or write was a Management Client's, `useUntil` is omitted, because it receives the entry itself and not a disclosure ([7.4](#74-disclosures-to-context-clients)). It is also present on `context.created` and `context.revised` where the result disclosed the entry ([5.2.3](#523-create), [5.2.4](#524-revise)), rather than completion only ([5.6](#56-completion-and-response-disclosure)). Later recategorization does not change it. `provenance` is true where the disclosure carried provenance ([7.4.1](#741-provenance-on-request)), and omitted otherwise. Where a credential was disclosed in derived form, `revealed` names the evidence item by its index and lists the claims revealed ([14.9](#149-selective-disclosure)); it is omitted otherwise. The log names entries by their `id`, not by the `ref` the client received, because the log is the Context Subject's ([8.3](#83-access-to-the-audit-log)). The query text MUST NOT be recorded: it can be as sensitive as the content it asks for.
 
 `data` replaces v1's free-text `detail`. Its members are fixed by event type, so that the log can be filtered, tested, and presented in any language. Where this specification says that an event records something in detail, it is recorded in `data`.
 
@@ -2538,7 +2540,7 @@ For `conflict.detected`, `conflict.proposed`, `conflict.proposalDeclined`, and `
 | `delegation.ended` | `delegationId`, `reason` ([17.6](#176-ending-a-delegation)) |
 | `rule.set`, `rule.removed` | `ruleId`, `operators`, `requires`, `categories`, `setBy` ([6.3](#63-standing-rules)) |
 | `directive.set`, `directive.removed` | `directiveId`, `action`, `effect`, `categories`, `operators`, `setBy` ([6.4](#64-directives)) |
-| `conflict.detected`, `conflict.resolved` | `transition` (resolved: `rejected`, `accepted`, or `superseded`, [4.7](#47-conflicts), [4.7.3](#473-resolution); `dismissed`, [4.7.3](#473-resolution); `ended`, [4.7](#47-conflicts); historical `asserter-superseded` records are preserved, but new replacement resolutions use `superseded`); `proposal` (resolved: true where the act followed a proposal, [4.7.4](#474-proposals)) |
+| `conflict.detected`, `conflict.resolved` | `transition` (resolved: `rejected`, `accepted`, or `superseded`, [4.7](#47-conflicts), [4.7.3](#473-resolution); `dismissed`, [4.7.3](#473-resolution); `ended`, [4.7](#47-conflicts), [15.3](#153-re-evaluation); historical `asserter-superseded` records are preserved, but new replacement resolutions use `superseded`); `proposal` (resolved: true where the act followed a proposal, [4.7.4](#474-proposals)) |
 | `conflict.proposed` | `act`, `entry`, `weighed`, `proposedBy` ([4.7.4](#474-proposals)) |
 | `conflict.proposalDeclined` | `proposalEventId`, the `eventId` of the `conflict.proposed` event for the proposal declined; its `act`, `entry` and `proposedBy` ([4.7.4](#474-proposals)) |
 | `revocation.notified` | `outcome` (`delivered` or `abandoned`), `attempts`, `lastUseUntil` ([6.2.4](#624-when-notification-fails)) |
@@ -2676,13 +2678,15 @@ The base URL is implementation-defined. An implementation exposing the HTTP Bind
 | Remove directive ([6.4](#64-directives)) | Governance | DELETE | `/v2/directives/{directiveId}` |
 | Relinquish or end delegation ([17.6](#176-ending-a-delegation)) | Governance | DELETE | `/v2/delegations/{delegationId}`, with a delegate's Management Client token, or the Context Subject's for an appointed delegation |
 
+Where the discovery document has a member for an endpoint ([19.3](#193-members)), its value locates the endpoint. Any other endpoint is at the path above, relative to the provider's base URL, `provider`.
+
 Where the caller is a Context Client, `{entryId}` in a path is the entry's `ref` ([7.4](#74-disclosures-to-context-clients)).
 
 A request to a governance endpoint from anything other than a Management Client acting for the Authorizing Principal, or under the Delegated Authorization Profile for the Context Subject or a delegate ([17](#17-delegated-authorization-profile)), MUST fail with not authorized ([6.1.9](#619-governance-operations)).
 
 ## 9.3 General Requirements
 
-All requests MUST include an access token in the Authorization header: a Bearer token, or a sender-constrained token such as one bound by DPoP (RFC 9449). The token response's `token_type` tells the client which it holds. An HCP Provider MAY require sender-constrained tokens; where it does, it says so in its protected resource metadata, as `dpop_bound_access_tokens_required` (RFC 9728). An HCP Provider MAY bind a token to the client it was issued to, and refuse it with unauthenticated ([5.5](#55-errors)) when any other presents it. A client identifier MAY be a DID. Successful responses are `application/ld+json`. Error responses are `application/problem+json` ([9.7](#97-errors)).
+All requests MUST include an access token in the Authorization header: a Bearer token, or a sender-constrained token such as one bound by DPoP (RFC 9449). The token response's `token_type` tells the client which it holds. An HCP Provider MAY require sender-constrained tokens; where it does, it says so in its protected resource metadata, as `dpop_bound_access_tokens_required` (RFC 9728). An HCP Provider MAY bind a token to the client it was issued to, and refuse it with unauthenticated ([5.5](#55-errors)) when any other presents it. A client identifier MAY be a DID. Successful responses with a body are `application/ld+json`. A client SHOULD accept `application/json` as equivalent, because reading a response needs no JSON-LD processing ([4.1.1](#411-processing-requirements)). Error responses are `application/problem+json` ([9.7](#97-errors)).
 
 **Protocol version.** Every response, including error responses and responses with no body, MUST carry an `HCP-Version` header whose value matches the `hcp_version` published in the implementation's discovery document. Responses do not carry an `hcp_version` member in the body.
 
@@ -2718,7 +2722,7 @@ Response (200):
 
     HTTP/1.1 200 OK
     HCP-Version: 2.0-draft-4
-    Content-Type: application/json
+    Content-Type: application/ld+json
 
     {
       "entries": [ ],
@@ -2750,7 +2754,7 @@ Response (200), shown for a General Context entry disclosed to a Context Client 
 
     HTTP/1.1 200 OK
     HCP-Version: 2.0-draft-4
-    Content-Type: application/json
+    Content-Type: application/ld+json
 
     {
       "entry": {
@@ -3133,7 +3137,7 @@ Response (200): one outcome per entry, or, only for a successfully committed non
 
     HTTP/1.1 200 OK
     HCP-Version: 2.0-draft-4
-    Content-Type: application/json
+    Content-Type: application/ld+json
 
     {
       "outcomes": [
@@ -3431,6 +3435,8 @@ An HCP Provider exposing the MCP Binding identifies itself in its `server/discov
       }
     }
 
+The provider SHOULD answer `server/discover` without authorization, so that a host can identify it before the person is asked to approve anything. The response discloses nothing about any person.
+
 The extension identifier uses the placeholder namespace ([1.7](#17-conformance-identifiers)) and will change with it. A client determines the HCP protocol version from the discovery document ([19](#19-discovery-document)). Tool results do not carry it.
 
 This replaces v1's MCP server manifest (v1 Appendix B) and the discovery document's `mcp_manifest_endpoint`, which duplicated what `server/discover` and `tools/list` already provide.
@@ -3452,9 +3458,11 @@ These tools accept the flattened arguments they advertise, not Core `assertion` 
 | `hcp_withdrawEntry` | Withdraw ([5.2.5](#525-withdraw)) |
 | `hcp_reportSharing` | Report onward sharing ([5.2.8](#528-report-onward-sharing)) |
 
+The tools serve a Context Client. They name an entry only by its `ref`, so software that also acts as a Management Client calls them under a Context Client's grant ([3.2.3](#323-hcp-client)), and manages the person's context through the HTTP Binding or the person-facing capabilities required by 18.
+
 Requirements for every tool:
 
-- Each tool's `inputSchema` and `outputSchema` reference the Core schemas for its operation ([Appendix A](#appendix-a-registries-and-published-artifacts)). A tool MAY expose a subset of the operation's fields ([1.5](#15-bindings-and-transports)).
+- Each tool's `inputSchema` and `outputSchema` reference the Core schemas for its operation ([Appendix A](#appendix-a-registries-and-published-artifacts)). A tool MAY expose a subset of the operation's fields ([1.5](#15-bindings-and-transports)), but MUST expose each field Core requires a Context Client to supply, unless the binding or the provider fixes its value, as they do for `schema` and `subject` on create.
 - Results are returned in `structuredContent`, conforming to the tool's `outputSchema`. For compatibility, the serialized JSON is also returned in a text content block.
 - An HCP Provider MAY limit the tools returned by `tools/list` to those the presented grant permits. MCP allows the list to vary by the authorization on the request.
 - A tool call is authorized by the grant presented with it, and the HCP Provider enforces that grant independently of any decision by the MCP host ([3.11](#311-actor-invariants), invariant 10).
@@ -3745,6 +3753,8 @@ v1's `hardDelete` parameter is removed. Hard deletion is a governance operation 
       }
     }
 
+The operation has no result ([5.2.8](#528-report-onward-sharing)), so a successful call returns an empty object, `{}`, as `structuredContent`, and the same text in the text content block.
+
 Under the MCP Binding the host holds the grant, so the host reports what it shared, whichever model drafted the words ([10.5](#105-who-holds-the-grant)).
 
 ## 10.4 Errors
@@ -3753,9 +3763,11 @@ MCP distinguishes protocol errors from tool execution errors. The MCP Binding us
 
 - A request that MCP itself cannot accept — an unknown tool, or a request that fails MCP's own `tools/call` schema — is a protocol error, returned as a JSON-RPC error.
 - Every Core error ([5.5](#55-errors)), including invalid request, is returned as a tool execution error, except as the two items on HTTP below state: a result with `isError: true` whose `structuredContent` carries the error's code ([5.5](#55-errors)) as `type` and a human-readable `detail`, with the same text in a text content block. Each tool's `outputSchema` admits this error object as an alternative to the operation's result.
-- Over Streamable HTTP, a request with missing, invalid, or expired authorization is rejected at the HTTP layer with status 401, as MCP's authorization requires. This is how the binding reports unauthenticated.
-- Over Streamable HTTP, a not authorized denial that follows from the request alone — a category, action, or purpose the grant does not cover — is rejected at the HTTP layer with status 403 and a `WWW-Authenticate` challenge with error `insufficient_scope`, as MCP's authorization recommends. The challenge's `scope` names the scopes the request needs. A challenge cannot name a purpose, so where the denial is for purpose alone, its `error_description` names the purpose code the request used. The MCP host, which holds the grant ([10.5](#105-who-holds-the-grant)), can then ask the Authorizing Principal for a new or wider grant ([6.1.6](#616-authorization-is-distinct-from-authentication)), requesting the purpose with authorization details ([13.3](#133-grant-request)).
+- Over Streamable HTTP, a request with missing, invalid, or expired authorization MUST be rejected at the HTTP layer with status 401, as MCP's authorization requires. This is how the binding reports unauthenticated.
+- Over Streamable HTTP, a not authorized denial that follows from the request alone — a category, action, or purpose the grant does not cover — MUST be rejected at the HTTP layer with status 403 and a `WWW-Authenticate` challenge with error `insufficient_scope`, as MCP's authorization recommends. The challenge's `scope` names the scopes the request needs. It names registered categories only, because a custom category has no scope string ([6.1.1](#611-scope-naming-convention)), and it is omitted where it would name nothing. The `error_description` names what `scope` cannot: a custom category, or, where the denial is for purpose alone, the purpose code the request used. The MCP host, which holds the grant ([10.5](#105-who-holds-the-grant)), can then ask the Authorizing Principal for a new or wider grant ([6.1.6](#616-authorization-is-distinct-from-authentication)), requesting the purpose with authorization details ([13.3](#133-grant-request)).
 - A not authorized denial that depends on what is stored — an entry outside the grant, or one that does not exist — is returned as a tool execution error carrying `scope-denied`. It never produces a challenge, because a challenge would show that the entry exists ([5.2.2](#522-get-entry)).
+
+A First-Party provider that accepts tokens from its own channel ([10.1](#101-scope)) sends these challenges without `resource_metadata`, because it offers no OAuth flow for a host to follow. A new grant is obtained through that channel ([12.2](#122-requirements)).
 
 In particular, a revise, withdrawal or superseding replacement denied because a stored target has an uncovered category MUST use that opaque tool error, not an `insufficient_scope` challenge naming the hidden category. Stored issuer-integrity failures and the issuer-attested target exclusion in 10.3.4 use the same mapping. A denial evident from explicitly requested categories, actions or purposes retains the request-only challenge rule above.
 
@@ -4269,13 +4281,13 @@ Which entry is set to `conflicted` once a conflict is asserted depends on standi
 
 ## 15.3 Re-evaluation
 
-Detection runs on every write, including a revision. Where a revision of an entry in a conflict means the method no longer finds the conflict, the HCP Provider removes the `contradicts` relationship it asserted, and the resolution rule in 4.7.3 applies: only an entry currently quarantined by that conflict may return to `active`, subject to other unresolved conflicts and lifecycle precedence; a deprecated target is not reactivated, and a `conflict.resolved` event is appended.
+Detection runs on every write, including a revision. Where a revision of an entry in a conflict means the method no longer finds the conflict, the HCP Provider removes the `contradicts` relationship it asserted, and the resolution rule in 4.7.3 applies: only an entry currently quarantined by that conflict may return to `active`, subject to other unresolved conflicts and lifecycle precedence; a deprecated target is not reactivated, and a `conflict.resolved` event is appended, with the transition `ended`, or `superseded` where the revision is the Context Subject's act of resolving the conflict ([4.7.3](#473-resolution)).
 
 **Return to active status.** An entry can become `active` without being written to: the Context Subject accepts it, the other entry in its conflict is rejected, withdrawn or revised ([4.7.3](#473-resolution)), or the suspension of its credential is lifted ([4.2.4](#424-status)). By whatever route an entry becomes `active`, the HCP Provider MUST evaluate it against its candidates ([15.2](#152-candidates)) before disclosing it to a Context Client. Until the evaluation is complete, including after a restart, the provider MUST NOT disclose it. A contradiction found is recorded, and its consequences follow ([4.7.2](#472-consequences)), as for one found on a write.
 
 **What evaluation leaves alone.**
 
-- A conflict that is already recorded and unresolved is not recorded a second time.
+- A conflict that is already recorded and unresolved is not recorded a second time. Where a Context Client asserted it and the provider's method now finds it as well, the consequences in 4.7.2 for a conflict the provider found apply.
 - Where the Context Subject has kept both entries, or accepted one over the other, evaluation MUST NOT reopen the conflict between them until either is revised. The person may still change their mind ([4.7.3](#473-resolution)).
 - An entry is not newer because it was evaluated, or returned to `active`, later than another. Where the order of two entries from the same asserter matters, as when a proposal weighs `recency` ([4.7.4](#474-proposals)), it is the order of their `assertedAt` ([3.5](#35-provenance-layers)).
 # 16. Health and Education Context Profiles
@@ -4523,7 +4535,7 @@ An implementation states what it conforms to as a `conformsTo` list of conforman
 
 - An implementation claiming any HCP conformance MUST list Core, and MUST list every binding and every profile it claims.
 - An implementation MUST NOT list an identifier unless it satisfies every requirement of that Part. A binding or profile is claimed whole.
-- An implementation that accepts `model-inferred` entries MUST list the Memory Manager Profile ([4.7](#47-conflicts)).
+- An implementation that accepts `model-inferred` entries MUST list the Memory Manager Profile ([4.7](#47-conflicts)). One that does not list it refuses a `model-inferred` write with invalid request ([5.5](#55-errors)).
 - An implementation that accepts `issuer-attested` entries in `health_context` MUST list the Health Context Profile, and one that accepts them in `education_learner_profile` MUST list the Education Context Profile. Either requires listing the VC Evidence Profile ([16.1](#161-scope)).
 - An implementation that issues a grant whose Authorizing Principal is not the Context Subject MUST list the Delegated Authorization Profile ([17.1](#171-scope)).
 
@@ -4840,6 +4852,7 @@ HCP's protections are therefore of two kinds: limits that the provider enforces,
 - **False attribution.** A client can claim that the person said something they did not. Such an entry is recorded as `unverified` until the person confirms it, and has no standing in a conflict ([3.7](#37-statements-attributed-to-the-context-subject), [4.7.1](#471-standing)).
 - **Inferences presented as facts.** A model's guess is labelled `model-inferred`, carries the asserter's own confidence and, ideally, its basis ([4.2.5](#425-basis)). It cannot outrank the person or an attestation ([4.7](#47-conflicts)). In health it is withheld until confirmed ([16.2](#162-health-context-profile)).
 - **Institutional records.** An attestation is never quarantined or deprecated by a conflict or by the person's acceptance of another entry ([4.4](#44-declaration-types), [4.7.3](#473-resolution)). The person's correction therefore cannot silently rewrite it, and it cannot silently override the person.
+- **Conflicts used to suppress.** A client can assert that its entry contradicts another. Where neither has standing, only the asserting client's entry is quarantined, so the assertion alone cannot hide what another client recorded ([4.7.2](#472-consequences)). Two risks remain. A client can write an entry that really does contradict another, and the provider's method then quarantines both until the person acts. And an entry under dispute stays in use until then. The log names the client that wrote or asserted, and the person can revoke its grant. A fuller remedy is under consideration ([P1.4](path-to-v2-final.md#p14-later)).
 - **Proposals that steer.** A proposal for resolving a conflict comes with its author's reasons and changes nothing until the person acts ([4.7.4](#474-proposals)). A provider or client that proposes the same outcome every time can still steer a person who accepts by habit. The audit log records who proposed what, and pilots report how often proposals were accepted ([G1.2](guides.md#g12-what-pilots-should-record)).
 - **What a basis reveals.** `assertion.basis` is free text written by a client, and it is disclosed with the entry. The rule that it identifies no one but the person cannot be checked by the provider ([4.2.5](#425-basis)).
 - **Export integrity.** An export is not yet signed. A receiving provider cannot tell whether it was altered on the way ([P1.4](path-to-v2-final.md#p14-later)).
