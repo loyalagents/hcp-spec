@@ -88,7 +88,7 @@ HCP operations fall on one of two planes.
 
 | Plane | Operations | Who may call | Bindings |
 |-------------------|------------------------------------------------------------|---------------------------------|---------------------|
-| Context | Query, get an entry, create, revise, withdraw (soft delete only); an HCP Client reading or relinquishing its own grant, reporting onward sharing ([3.12](#312-onward-disclosure)), or issuer policy access ([5.2.9](#529-issuer-policy-access); HTTP only) | Any HCP Client holding a grant that covers the operation ([6](#6-authorization)) | HTTP and MCP |
+| Context | Query, get an entry, create, revise, withdraw (soft delete only); an HCP Client reading or relinquishing its own grant, reporting onward sharing ([3.12](#312-onward-disclosure)), or issuer policy access ([5.2.9](#529-issuer-policy-access); HTTP, not MCP) | Any HCP Client holding a grant that covers the operation ([6](#6-authorization)) | HTTP and MCP |
 | Governance | List grants; revoke a grant; read the audit log; read the disclosure summary; export and import; hard delete; confirm or reject an entry ([3.8](#38-confirmation)); keep both entries in a conflict ([4.7.3](#473-resolution)); decline a proposal ([4.7.4](#474-proposals)); change an entry's categories ([4.5](#45-category-vocabulary)); inspect or update its principal rule ([5.4.4](#544-principal-policy-access)); set or remove a standing rule ([6.3](#63-standing-rules)); set or remove a directive ([6.4](#64-directives)) | A Management Client acting for the Authorizing Principal ([3.2.3](#323-hcp-client)) | HTTP; not MCP |
 
 Core restricts governance operations to a Management Client acting for the Authorizing Principal ([6](#6-authorization)). Of this specification's two bindings, the HTTP Binding carries them and the MCP Binding carries none ([10](#10-mcp-binding)). A carriage outside both bindings ([1.5](#15-bindings-and-transports)) may carry them for a Management Client acting for the Authorizing Principal, with every Core rule applying; any other caller receives not authorized ([5.5](#55-errors)). A Management Client can also perform context operations.
@@ -97,7 +97,7 @@ The planes divide operations, not events. Operations on both planes produce audi
 
 A binding is not a modality. The person-facing capabilities required by 18 can be offered through any modality the implementation supports, including natural language in an LLM-mediated interface. Where that interface is an HCP Client, it reaches governance operations as a Management Client over the HTTP Binding. A provider whose only binding is MCP, permitted under the First-Party package ([18](#18-conformance-claims-and-packages)), offers those capabilities through its own person-facing interface rather than through an HCP binding.
 
-Issuer policy access ([5.2.9](#529-issuer-policy-access)) is a context-plane operation under an explicitly approved policy grant, carried by HTTP. Principal policy access ([5.4.4](#544-principal-policy-access)) remains governance; the issuer action is not an exception to management-only governance ([6.1.9](#619-governance-operations)).
+Issuer policy access ([5.2.9](#529-issuer-policy-access)) is a context-plane operation under an explicitly approved policy grant, carried, of the two bindings, by HTTP only. A carriage outside both bindings may carry it with every Core rule applying, including the issuer binding 5.2.9 requires. Principal policy access ([5.4.4](#544-principal-policy-access)) remains governance; the issuer action is not an exception to management-only governance ([6.1.9](#619-governance-operations)).
 
 ## 1.7 Conformance Identifiers
 
@@ -1482,6 +1482,8 @@ Result: the revised entry, with `record.version` incremented by 1, as a disclosu
 
 A Context Client MUST NOT revise an entry whose current version the Context Subject has rejected ([3.8](#38-confirmation)). Such a revision fails with not authorized ([5.5](#55-errors)) and changes nothing.
 
+An entry that is `deleted` cannot be revised by any caller, whatever `ref` or `expectedVersion` the request carries: the revision MUST fail with not authorized ([5.5](#55-errors)) and change nothing. An entry in any other state that is not `active` may be revised where the write is otherwise authorized. That is how expired content is renewed, a revoked credential replaced, or a deprecated entry brought back ([4.2.4](#424-status)).
+
 ### 5.2.5 Withdraw
 
 | Request field | Required | Description |
@@ -1498,7 +1500,7 @@ Result: the `ref` or `entryId` named, `status` (`deleted`), and `timestamp`, or 
 
 ### 5.2.6 Read Own Grant
 
-An HCP Client MAY read the grant under which it acts ([6.1.5](#615-grant-representation)). It receives that grant only, with the directives that apply to it ([6.4](#64-directives)). The result has two members: `grant`, the grant object ([6.1.5](#615-grant-representation)), and `directives`, the directives that apply to it, an empty list where none applies. Where the grant is narrowed to particular entries ([6.1.5.1](#6151-narrowed-grants)), a Context Client receives their `ref`s, never their `id`s. Reading it discloses nothing the client was not already told at authorization time, and no audit event is required.
+An HCP Client MAY read the grant under which it acts ([6.1.5](#615-grant-representation)). It receives that grant only, with the directives that apply to it ([6.4](#64-directives)). The result has two members: `grant`, the grant object ([6.1.5](#615-grant-representation)), and `directives`, the directives that apply to it, an empty list where none applies. A directive applies to a grant where its `operators` match the client's Client Operator or are absent, and its `categories` are absent or include a category in the grant's `access`. Where the grant is narrowed to particular entries ([6.1.5.1](#6151-narrowed-grants)), a Context Client receives their `ref`s, never their `id`s. Reading it discloses nothing the client was not already told at authorization time, and no audit event is required.
 
 ### 5.2.7 Relinquish Own Grant
 
@@ -1531,7 +1533,7 @@ Result: none. The HTTP Binding responds 204, with no body ([9.4.16](#9416-onward
 
 ### 5.2.9 Issuer Policy Access
 
-Read and directly update the issuer rule of a selected content version. These are context operations under a grant, carried by HTTP initially; they do not authorize governance.
+Read and directly update the issuer rule of a selected content version. These are context operations under a grant; they do not authorize governance. Of the two bindings, only HTTP carries them; a carriage outside both may carry them, as 1.6 allows.
 
 Both requests carry `ref` and `purpose`. Read optionally carries `version` (omitted means current). Update requires `version`, `rule` equal to `issuer`, `expectedVersion` (the observed latest content version), `expectedRuleToken`, and `permittedPurposes`, a distinct-purpose array that narrows the rule.
 
@@ -2909,7 +2911,7 @@ Hard deletion of the same entry, later:
 | `client` | An HCP Client identifier: events the client initiated, and events under a grant issued to it |
 | `category` | Events any of whose `categories` is the one named |
 | `eventType` | Events of that type ([8.1](#81-required-log-events)) |
-| `from`, `to` | Date-times, both inclusive, compared with each event's `timestamp` |
+| `from`, `to` | Date-times, both inclusive, compared with each event's `timestamp` as the provider reports it, even where it stores a finer time. A bound taken from a reported timestamp therefore finds that event. |
 
 Response (200): `events`, the events, oldest first in the order they were appended, each in the form the caller may read ([8.2](#82-log-entry-structure), [17.7](#177-audit-access)), and `nextCursor` ([9.5](#95-pagination)).
 
@@ -3150,7 +3152,7 @@ The import itself repeats the request with `dryRun` false and `"subjects": ["did
 
 ### 9.4.12 Disclosure Summary
 
-`GET /v2/disclosures`, with the optional query parameters `client`, `category`, `from`, and `to`, each taking one value. `from` and `to` are both inclusive, compared with the time of each disclosure. Response (200): a `clients` array, one member per HCP Client, each carrying the members in 8.6. It MAY be paginated per 9.5.
+`GET /v2/disclosures`, with the optional query parameters `client`, `category`, `from`, and `to`, each taking one value. `from` and `to` are both inclusive, compared with the time of each disclosure as the audit log reports it ([9.4.7](#947-audit-log)). Response (200): a `clients` array, one member per HCP Client, each carrying the members in 8.6. It MAY be paginated per 9.5.
 
 ### 9.4.13 Delegations
 
@@ -3406,7 +3408,9 @@ The MCP Binding carries context operations only. It carries no governance operat
 The MCP Binding runs over either of MCP's transports:
 
 - **stdio.** Qualifies for the First-Party package only ([18](#18-conformance-claims-and-packages)). Credentials are obtained from the environment, as MCP specifies for stdio.
-- **Streamable HTTP.** Required for the Agent Interop package ([18](#18-conformance-claims-and-packages)). MCP's authorization, in which the server is an OAuth resource server, is mapped onto the OAuth Interop Profile ([13](#13-oauth-interop-profile)).
+- **Streamable HTTP.** Required for the Agent Interop package ([18](#18-conformance-claims-and-packages)), and open to a First-Party provider ([18.2](#182-packages)). Under the OAuth Interop Profile, MCP's authorization, in which the server is an OAuth resource server, is mapped onto that profile ([13.5](#135-mcp-authorization)).
+
+A First-Party provider MAY serve MCP over Streamable HTTP with access tokens issued through its own channel ([12.2](#122-requirements)). Each token MUST be issued for that provider, be sent in the `Authorization` header of every request, and stay within the lifetimes of 13.4. MCP recommends its OAuth-based authorization over HTTP but does not require it. A host that relies on it to obtain a token cannot connect to such a provider, which accepts only first-party clients in any case.
 
 ## 10.2 Identifying an HCP Server
 
@@ -3779,7 +3783,7 @@ A grant authorizes an HCP Client ([6.1.8](#618-client-attribution-and-authority)
 - The access token MUST NOT enter the model's context, and MUST NOT be returned as tool content ([3.11](#311-actor-invariants), invariant 14).
 - A host's permission to call a tool does not substitute for the grant, and a grant does not oblige a host to call a tool ([3.11](#311-actor-invariants), invariant 10).
 - Where the client claims to follow directives, the host applies them ([6.4](#64-directives)). Placing a directive in the model's context is not following it.
-- A local stdio bridge to a remote HCP Provider is an HCP Client in its own right. It holds the token, calls the provider over the HTTP Binding, has its own Client Operator ([3.2.8](#328-client-operator-and-provider-operator)), and is bound by every rule for HCP Clients, including onward disclosure ([3.12](#312-onward-disclosure)).
+- A local stdio bridge to a remote HCP Provider is an HCP Client in its own right. It holds the credentials, calls the provider over the HTTP Binding or another carriage ([1.5](#15-bindings-and-transports)), has its own Client Operator ([3.2.8](#328-client-operator-and-provider-operator)), and is bound by every rule for HCP Clients, including onward disclosure ([3.12](#312-onward-disclosure)).
 # Part III — Profiles
 
 A profile adds stricter rules to Core for a domain, a security posture, an evidence type, or a deployment pattern ([1.2](#12-layers)). Each profile in this Part has its own conformance identifier ([1.7](#17-conformance-identifiers)), and an implementation conforms to a profile only by listing that identifier in `conformsTo` ([19](#19-discovery-document)). Claiming a profile requires conforming to Core. Which profiles each package requires is set out in 18.
@@ -3961,7 +3965,7 @@ Tokens issued under this profile MUST NOT exceed the maximum lifetimes above. Th
 
 ## 13.5 MCP Authorization
 
-Where the MCP Binding runs over Streamable HTTP ([10.1](#101-scope)), MCP's authorization is mapped onto this profile:
+Where an implementation claiming this profile runs the MCP Binding over Streamable HTTP ([10.1](#101-scope)), MCP's authorization is mapped onto this profile:
 
 - The HCP Provider, as MCP server, is the OAuth resource server, and the Authorization Service is the authorization server MCP's authorization names.
 - The scopes requested are those named per 6.1.1, and a grant obtained this way is a grant in every respect of 6.
