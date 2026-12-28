@@ -25,7 +25,32 @@
         "governance": {
           "type": "array",
           "items": {
-            "$ref": "governance-attestation.json"
+            "if": {
+              "properties": {
+                "type": {
+                  "anyOf": [
+                    {
+                      "const": "EnvelopedVerifiableCredential"
+                    },
+                    {
+                      "type": "array",
+                      "contains": {
+                        "const": "EnvelopedVerifiableCredential"
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "$ref": "common.json#/$defs/envelopedCredential"
+            },
+            "else": {
+              "$ref": "governance-attestation.json"
+            }
           }
         },
         "processors": {

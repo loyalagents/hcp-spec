@@ -173,40 +173,65 @@
       "description": "A record the client keeps under a declared legal obligation (6.2.5)."
     },
     "credential": {
-      "type": "object",
-      "properties": {
-        "@context": {
-          "type": [
-            "array",
-            "string"
-          ]
+      "description": "A W3C Verifiable Credential, held whole as its issuer secured it (4.2.2, 14.2). Its own data model governs its contents.",
+      "if": {
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "const": "EnvelopedVerifiableCredential"
+              },
+              {
+                "type": "array",
+                "contains": {
+                  "const": "EnvelopedVerifiableCredential"
+                }
+              }
+            ]
+          }
         },
-        "type": {
-          "type": [
-            "array",
-            "string"
-          ]
-        },
-        "issuer": {
-          "type": [
-            "string",
-            "object"
-          ]
-        },
-        "credentialSubject": {
-          "type": [
-            "object",
-            "array"
-          ]
-        }
+        "required": [
+          "type"
+        ]
       },
-      "required": [
-        "@context",
-        "type",
-        "issuer",
-        "credentialSubject"
-      ],
-      "description": "A W3C Verifiable Credential, held whole as its issuer secured it (4.2.2, 14.2). Its own data model governs its contents."
+      "then": {
+        "$ref": "common.json#/$defs/envelopedCredential"
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": [
+              "array",
+              "string"
+            ]
+          },
+          "type": {
+            "type": [
+              "array",
+              "string"
+            ]
+          },
+          "issuer": {
+            "type": [
+              "string",
+              "object"
+            ]
+          },
+          "credentialSubject": {
+            "type": [
+              "object",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "issuer",
+          "credentialSubject"
+        ]
+      }
     },
     "verification": {
       "type": "object",
@@ -642,6 +667,47 @@
         "actsFor"
       ],
       "description": "A governance attestation in force, as recorded on a grant or an audit event (6.5.5)."
+    },
+    "envelopedCredential": {
+      "type": "object",
+      "properties": {
+        "@context": {
+          "anyOf": [
+            {
+              "const": "https://www.w3.org/ns/credentials/v2"
+            },
+            {
+              "type": "array",
+              "contains": {
+                "const": "https://www.w3.org/ns/credentials/v2"
+              }
+            }
+          ]
+        },
+        "type": {
+          "anyOf": [
+            {
+              "const": "EnvelopedVerifiableCredential"
+            },
+            {
+              "type": "array",
+              "contains": {
+                "const": "EnvelopedVerifiableCredential"
+              }
+            }
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^data:[^,]+,.+$"
+        }
+      },
+      "required": [
+        "@context",
+        "type",
+        "id"
+      ],
+      "description": "An enveloped credential (14.2): `id` is a data URL containing the secured credential. The schema checks the wrapper only. The proof, issuer, subject and dates inside are verified as 14.6 sets out."
     }
   }
 }
