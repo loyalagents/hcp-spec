@@ -12,9 +12,13 @@
       },
       "minItems": 2,
       "maxItems": 2
+    },
+    "proposalEventId": {
+      "$ref": "../common.json#/$defs/urnUuid"
     }
   },
   "required": [
-    "entries"
+    "entries",
+    "proposalEventId"
   ]
 }

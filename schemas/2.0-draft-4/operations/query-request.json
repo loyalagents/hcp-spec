@@ -29,7 +29,7 @@
     }
   },
   "required": [
-    "query",
-    "purpose"
-  ]
+    "query"
+  ],
+  "$comment": "A Context Client must name a purpose. The schema cannot tell the caller's capacity, so it leaves purpose optional for a Management Client's management read; the text governs (5.2.1)."
 }

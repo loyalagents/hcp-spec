@@ -901,6 +901,20 @@ if D4:
     check(v.is_valid({**grant, 'maxEntries': 35}) and not v.is_valid({**grant, 'maxEntries': 0}), 'a grant may set a ceiling above 20, never below 1 (#96)')
     check(v.is_valid({**grant, 'expiresAt': '2027-01-27T00:00:00Z'}), 'a persistent grant may carry an end date (#69)')
 
+# Draft 4 conflicts batch (#64).
+if D4:
+    keep, decline = ex('9.4.9', 1), ex('9.4.9', 2)
+    validate('operations/keep-both-request', keep, '9.4.9 keep both request')
+    validate('operations/decline-proposal-request', decline, '9.4.9 decline proposal request')
+    v = validator('operations/keep-both-request')
+    check(not v.is_valid({'entries': keep['entries'][:1]}), 'keep both names two entries (#64)')
+    check(not v.is_valid({'entries': [{'entryId': x['entryId']} for x in keep['entries']]}), 'keep both requires expectedVersion for each entry (#64)')
+    v = validator('operations/decline-proposal-request')
+    check(not v.is_valid({'entries': decline['entries']}), 'a decline names the proposal it declines (#64)')
+    # #54: a management read may name no purpose; the text requires one of a Context Client.
+    check(validator('operations/query-request').is_valid({'query': 'conflicted entries'}) and validator('operations/get-entry-request').is_valid({'entryId': keep['entries'][0]['entryId']}),
+          'a management read may omit purpose (#54)')
+
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)
 print('ALL PASS' if not fails else f'{len(fails)} FAIL')
