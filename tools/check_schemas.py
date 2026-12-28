@@ -994,6 +994,28 @@ if D4:
         check((check_grant.problems(g) == []) == ok, f'grant check {"accepts" if ok else "rejects"} a temporary grant {label} (#106)')
     check(check_grant.problems({**grant, 'expiresAt': '2027-01-27T00:00:00Z'}) == [], 'a persistent grant has no 24-hour limit (#106)')
 
+# Draft 4 (#17): enveloped and ordinary credentials.
+if D4:
+    v = validator('common', '#/$defs/credential')
+    v2 = 'https://www.w3.org/ns/credentials/v2'
+    envelope = {'@context': v2, 'type': 'EnvelopedVerifiableCredential', 'id': 'data:application/vc+jwt,header.payload.signature'}
+    ordinary = {'@context': [v2], 'type': ['VerifiableCredential'], 'issuer': 'https://issuer.example', 'credentialSubject': {'id': 'subject-1'}}
+    outer = {'issuer': 'https://issuer.example', 'credentialSubject': {'id': 'subject-1'}}
+    def without(x, k): return {a: b for a, b in x.items() if a != k}
+    for label, x, ok in (
+            ('an envelope', envelope, True), ('an envelope with list-valued type and context', {**envelope, '@context': [v2], 'type': ['EnvelopedVerifiableCredential']}, True),
+            ('an envelope with no @context', without(envelope, '@context'), False), ('an envelope with another @context', {**envelope, '@context': 'https://other.example'}, False),
+            ('an envelope with no id', without(envelope, 'id'), False), ('an envelope whose id is not a data URL', {**envelope, 'id': 'https://issuer.example/vc/1'}, False),
+            ('an envelope with no id but outer issuer and subject', {**without(envelope, 'id'), **outer}, False),
+            ('an envelope listed among other types, with no id', {**ordinary, 'type': ['VerifiableCredential', 'EnvelopedVerifiableCredential']}, False),
+            ('an ordinary credential', ordinary, True), ('an ordinary credential with no issuer', without(ordinary, 'issuer'), False),
+            ('an ordinary credential with no subject', without(ordinary, 'credentialSubject'), False)):
+        check(v.is_valid(x) == ok, f'credential schema {"accepts" if ok else "rejects"} {label} (#17)')
+    check(validator('common', '#/$defs/evidenceItem').is_valid({'role': 'content', 'type': 'verifiable-credential', 'credential': envelope}), 'an evidence item may hold an envelope (#17)')
+    d = copy.deepcopy(discovery_ok); d['provider_operator']['governance'] = [envelope, attestation | {'credentialSubject': {**attestation['credentialSubject'], 'role': 'provider-operator'}}]
+    ok = validator('discovery').is_valid(d); d['provider_operator']['governance'] = [without(envelope, 'id')]
+    check(ok and not validator('discovery').is_valid(d), 'discovery may publish a governance attestation in either form (#17)')
+
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)
 print('ALL PASS' if not fails else f'{len(fails)} FAIL')

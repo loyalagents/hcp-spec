@@ -708,6 +708,23 @@ if D4:
         'then': {'properties': {'disclosed': {'items': {'required': ['useUntil']}}}},
         '$comment': 'A new Management Client event omits useUntil (8.2). It is not forbidden, because history recorded under an earlier draft may carry it.'})
 
+# Draft 4 (#17): the EnvelopedVerifiableCredential form (14.2, 14.5). What it secures is inside the data URL, out of a schema's reach.
+if D4:
+    common = schemas['common']['$defs']
+    ENVELOPED = 'EnvelopedVerifiableCredential'
+    is_enveloped = {'properties': {'type': {'anyOf': [{'const': ENVELOPED}, {'type': 'array', 'contains': {'const': ENVELOPED}}]}}, 'required': ['type']}
+    vc_context = 'https://www.w3.org/ns/credentials/v2'
+    common['envelopedCredential'] = obj({
+        '@context': {'anyOf': [{'const': vc_context}, {'type': 'array', 'contains': {'const': vc_context}}]},
+        'type': {'anyOf': [{'const': ENVELOPED}, {'type': 'array', 'contains': {'const': ENVELOPED}}]},
+        'id': {'type': 'string', 'pattern': '^data:[^,]+,.+$'}}, ['@context', 'type', 'id'],
+        description='An enveloped credential (14.2): `id` is a data URL containing the secured credential. The schema checks the wrapper only. The proof, issuer, subject and dates inside are verified as 14.6 sets out.')
+    plain = common['credential']
+    common['credential'] = {'description': plain.pop('description'), 'if': is_enveloped, 'then': c('envelopedCredential'), 'else': plain}
+    # A governance attestation is secured the same way (6.5.3), so discovery may publish one enveloped.
+    disc_gov = schemas['discovery']['properties']['provider_operator']['properties']['governance']
+    disc_gov['items'] = {'if': is_enveloped, 'then': c('envelopedCredential'), 'else': disc_gov['items']}
+
 # Draft 4 conformance and discovery batch (#70, #105).
 IMPLEMENTS = ['query', 'get-entry', 'create', 'revise', 'withdraw', 'read-own-grant', 'relinquish-own-grant', 'report-sharing', 'issuer-policy',
               'list-grants', 'revoke-grant', 'read-audit-log', 'read-disclosure-summary', 'export', 'import', 'hard-delete', 'confirm-entry',
