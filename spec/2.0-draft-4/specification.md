@@ -4527,6 +4527,8 @@ An implementation states what it conforms to as a `conformsTo` list of conforman
 - An implementation that accepts `issuer-attested` entries in `health_context` MUST list the Health Context Profile, and one that accepts them in `education_learner_profile` MUST list the Education Context Profile. Either requires listing the VC Evidence Profile ([16.1](#161-scope)).
 - An implementation that issues a grant whose Authorizing Principal is not the Context Subject MUST list the Delegated Authorization Profile ([17.1](#171-scope)).
 
+An implementation that does not yet meet every requirement of Core claims nothing. It can describe itself as in development instead ([19.5](#195-implementations-in-development)).
+
 The `conformsTo` list is authoritative. A client determines what an implementation supports from that list, whatever is claimed for the implementation elsewhere ([12.2](#122-requirements)).
 
 In this draft a claim is made for an HCP Provider, together with the Authorization Service where the two are deployed together ([3.2.5](#325-authorization-service)), with one exception. An HCP Client MAY claim to follow directives ([6.4](#64-directives)), with the client conformance identifier in 1.7, declared at registration and recorded on its grants ([6.1.5](#615-grant-representation)). It is the only client claim in this draft. Requirements this specification places on HCP Clients, such as the actor invariants ([3.11](#311-actor-invariants)) and onward disclosure ([3.12](#312-onward-disclosure)), apply to every client wherever they are stated, whether or not it makes a claim. A governance attestation ([6.5](#65-governance-attestations)) is not a conformance claim: it states that an operator is bound under a scheme, not that its client meets a Part of this specification. Further client claims, and attestation of them, are later work ([P1.4](path-to-v2-final.md#p14-later)).
@@ -4605,7 +4607,7 @@ HCP is a protocol, not a user experience pattern, and implementations are free t
 
 ## 19.1 Publication
 
-Every implementation claiming HCP conformance MUST publish a discovery document, as JSON.
+Every implementation claiming HCP conformance MUST publish a discovery document, as JSON. An implementation in development MAY publish one that says so ([19.5](#195-implementations-in-development)).
 
 - An implementation exposing the HTTP Binding publishes it at `/.well-known/hcp-configuration` relative to its base URL ([9.1](#91-scope)).
 - An implementation whose only binding is MCP publishes it at an HTTPS URL, and names that URL in the `discovery` setting of its MCP extension ([10.2](#102-identifying-an-hcp-server)).
@@ -4681,8 +4683,10 @@ The example is an Agent Interop implementation that also claims VC Evidence and 
 | `hcp_version` | Required | The protocol version, `2.0-draft-4` for this draft. Every HTTP response carries it in the `HCP-Version` header ([9.3](#93-general-requirements)). |
 | `provider` | Required | The HCP Provider's base URL. Named so that "issuer" refers only to a credential issuer ([3.2.6](#326-context-asserter)). |
 | `provider_operator` | Required | The Provider Operator: an identifier and a name the person can recognize ([3.2.8](#328-client-operator-and-provider-operator)), and optionally `governance`, a list of its governance attestations ([6.5.7](#657-the-provider-operators-attestation)). `processors` names the operator of each model or similar service that another organization runs for the provider ([3.2.4](#324-hcp-provider)), each with an `id` and a `name` the person can recognize. It is required where the provider uses any; its absence states that it uses none. |
-| `conformsTo` | Required | The conformance claims ([18.1](#181-claims)) |
-| `bindings` | Required | The bindings exposed: `http`, `mcp`, or both ([1.5](#15-bindings-and-transports)). Each binding listed here has its identifier in `conformsTo`, and each binding claimed there is listed here. |
+| `conformsTo` | Required | The conformance claims ([18.1](#181-claims)). Empty where `status` is `development`. |
+| `status` | Present only in development | `development`, the only value: the provider makes no conformance claim ([19.5](#195-implementations-in-development)) |
+| `implements` | Required with `status`; omitted otherwise | The operations a provider in development offers ([19.5](#195-implementations-in-development)) |
+| `bindings` | Required | The bindings exposed: `http`, `mcp`, or both ([1.5](#15-bindings-and-transports)). Each binding listed here has its identifier in `conformsTo`, and each binding claimed there is listed here. A provider in development lists the bindings it is building on, and claims none ([19.5](#195-implementations-in-development)). |
 | `protected_resource_metadata` | Required under the OAuth Interop Profile ([13](#13-oauth-interop-profile)) | The URL of the provider's OAuth 2.0 Protected Resource Metadata (RFC 9728), which names its Authorization Service ([13.5](#135-mcp-authorization)) |
 | `entries_endpoint`, `grants_endpoint`, `audit_endpoint`, `export_endpoint` | Required where the HTTP Binding is exposed | The HTTP Binding's endpoints ([9.2](#92-endpoints)) |
 | `mcp_endpoint` | Required where the MCP Binding runs over Streamable HTTP | The MCP endpoint ([10.1](#101-scope)) |
@@ -4734,37 +4738,85 @@ The example is an Agent Interop implementation that also claims VC Evidence and 
 | — | `shares_endpoint` added ([9.4.16](#9416-onward-sharing)) |
 
 The member name `storage_encryption` is reserved for the declaration of end-to-end encrypted storage that v1 placed on record ([P1](path-to-v2-final.md#p1-roadmap)).
+
+## 19.5 Implementations in Development
+
+An implementation that offers some of HCP but does not yet meet every requirement of Core cannot list Core, and so can claim nothing ([18.1](#181-claims)). It MAY publish a discovery document that says so:
+
+**Response body: HCP Provider in development → any client (discovery, HTTP)**
+
+    {
+      "hcp_version": "2.0-draft-4",
+      "provider": "{base-url}",
+      "provider_operator": { "id": "{operator-identifier}", "name": "{organization name}" },
+      "status": "development",
+      "conformsTo": [],
+      "implements": ["query", "get-entry", "create", "list-grants", "revoke-grant"],
+      "bindings": ["http"],
+      "entries_endpoint": "{base-url}/v2/entries",
+      "grants_endpoint": "{base-url}/v2/grants"
+    }
+
+- `status` MUST be `development`, and `conformsTo` MUST be empty.
+- `implements` MUST list the operations the provider offers, by the names below. It describes; it claims nothing, and it does not say that an operation meets its requirements.
+- `hcp_version`, `provider`, `provider_operator`, `conformsTo`, `bindings`, `status` and `implements` are required. Any other member of 19.3 is given where it applies to what the provider offers.
+- An HCP Client MUST NOT treat the provider as conforming to any Part, whatever `implements` lists.
+- A Management Client SHOULD tell the Context Subject that the provider is in development and claims no conformance, before they place their own context in it.
+- An implementation that meets Core and is still building a binding or profile does not use `status`. It claims what it meets, and leaves out what it does not.
+
+| Plane | Names used in `implements` |
+|------------|------------------------------------------------------------------------|
+| Context ([5.2](#52-context-operations)) | `query`, `get-entry`, `create`, `revise`, `withdraw`, `read-own-grant`, `relinquish-own-grant`, `report-sharing`, `issuer-policy` |
+| Governance ([5.4](#54-governance-operations)) | `list-grants`, `revoke-grant`, `read-audit-log`, `read-disclosure-summary`, `export`, `import`, `hard-delete`, `confirm-entry`, `keep-both`, `decline-proposal`, `change-categories`, `principal-policy`, `standing-rules`, `directives`, `delegations` |
 # 20. Conformance Testing
 
-This section describes the HCP Conformance Test Suite. It places no requirement on implementations beyond those in the sections it cites.
+This section describes how implementations are tested. It places no requirement on implementations beyond those in the sections it cites.
 
-## 20.1 Scope of the Suite
+## 20.1 Suites and Their Scope
 
-The suite, to be published alongside this specification, will provide:
+Two suites test implementations of HCP. Each is developed independently, and neither is part of this specification.
+
+| Suite | What it tests | Status and licence |
+|----------------------|--------------------------------------------------|--------------------------------------|
+| HCP conformance suite, Turn.io | An HCP Provider over the HTTP Binding, and over the MCP Binding on Streamable HTTP. It covers the First-Party package and the Memory Manager Profile, and includes a reference implementation to test itself against. | Published; its v2 checks follow `2.0-draft-3`. AGPL-3.0. |
+| Trust Tasks conformance suite (`dtgwg-conformance`) | HCP carried as Trust Tasks ([G6](guides.md#g6-carrying-hcp-as-trust-task-documents)), outside both bindings: the tasks' payloads, a provider's behavior, and sequences of tasks between parties, through an adapter for each platform. | A draft proposal to the Trust over IP Decentralized Trust Graph Working Group, which has not adopted it. Its HCP tests follow task specifications written from `2.0-draft-3`. Apache-2.0. |
+
+Their status is as of December 2026. Each suite's own documentation says what it covers and what it does not.
+
+- Where a suite and this specification differ, this specification governs.
+- A suite's result is evidence about what it tested, on the version it tested. It is not a conformance claim, which only the implementation makes ([18.1](#181-claims)), and passing a suite does not show that an implementation meets requirements the suite does not test.
+
+Between them, suites are expected to provide the tests below. Neither suite covers the whole list today.
 
 - Automated schema validation of entries against the published JSON Schema ([4.1.1](#411-processing-requirements), [Appendix A](#appendix-a-registries-and-published-artifacts)), and of credentials under the VC Evidence Profile ([14](#14-vc-evidence-profile)).
 - Grant semantics tests — category scoping, temporary-by-default, expiry bounds, revocation propagation, and the prohibition on silent scope expansion — applicable to all implementations, verified against the grant representation in 6.1.5.
 - An OAuth 2.0 grant flow test harness, applicable to implementations claiming the OAuth Interop Profile ([13](#13-oauth-interop-profile)).
-- Minimization tests: out-of-scope entries are not returned ([7.1](#71-category-and-purpose-bound)); the quantity bound holds and results are not padded, verified against seeded fixtures in which the number of matching entries is known ([7.2](#72-quantity-bound)); the declared relevance method matches the discovery document ([7.3](#73-relevance-ordering)); redacted fields are absent from responses to a Context Client and reported in `redactedFields` ([7.4](#74-disclosures-to-context-clients), [7.5](#75-reporting)).
+- Minimization tests: out-of-scope entries are not returned ([7.1](#71-category-and-purpose-bound)); the quantity bound holds and results are not padded, verified against seeded fixtures in which the number of matching entries is known ([7.2](#72-quantity-bound)); the declared relevance method matches the discovery document ([7.3](#73-relevance-ordering)); fields withheld from a Context Client are absent from its disclosures ([7.4](#74-disclosures-to-context-clients)); and the minimization report names the method, `none` for get entry, and gives no count or other measure of what was withheld ([7.5](#75-reporting)).
 - Audit log completeness tests ([8.1](#81-required-log-events)), including the participants each event names ([3.9](#39-audit-participants)).
 - Revocation propagation tests ([6.2](#62-revocation)).
 - Provenance tests: fields the HCP Provider sets are not taken from a request, and assurance is never recorded higher than was established (3.5–3.7).
 - Governance plane tests: every governance operation fails with not authorized for a Context Client, and the MCP Binding carries none ([6.1.9](#619-governance-operations), [10.1](#101-scope)).
 - Binding tests: each claimed binding maps the Core operations and errors as specified ([9](#9-http-binding), [10](#10-mcp-binding)).
 
-The suite exercises a materially larger surface than the June 2026 draft of v1 implied: v1 entries converted on import ([4.3](#43-one-form-and-conversion-from-v1)); grant semantics verified against a grant representation that includes narrowed grants ([6.1.5](#615-grant-representation), [6.1.5.1](#6151-narrowed-grants)); a four-part minimization contract requiring seeded fixtures ([7](#7-disclosure-and-minimization)); conflict outcomes in Core ([4.7](#47-conflicts)) and conflict detection, including dimension normalization, under the Memory Manager Profile ([15](#15-memory-manager-profile)); three declaration types and three assurance values ([4.4](#44-declaration-types), [3.6](#36-asserter-assurance)); one mandatory securing mechanism among three, and credential status against seeded status lists ([14.5](#145-securing-credentials), [14.7](#147-credential-status)); and two bindings ([9](#9-http-binding), [10](#10-mcp-binding)).
+This is a materially larger surface than the June 2026 draft of v1 implied: v1 entries converted on import ([4.3](#43-one-form-and-conversion-from-v1)); grant semantics verified against a grant representation that includes narrowed grants ([6.1.5](#615-grant-representation), [6.1.5.1](#6151-narrowed-grants)); a four-part minimization contract requiring seeded fixtures ([7](#7-disclosure-and-minimization)); conflict outcomes in Core ([4.7](#47-conflicts)) and conflict detection, including dimension normalization, under the Memory Manager Profile ([15](#15-memory-manager-profile)); three declaration types and three assurance values ([4.4](#44-declaration-types), [3.6](#36-asserter-assurance)); one mandatory securing mechanism among three, and credential status against seeded status lists ([14.5](#145-securing-credentials), [14.7](#147-credential-status)); and two bindings ([9](#9-http-binding), [10](#10-mcp-binding)).
 
-Schema validation is the suite's first function, so the suite depends on the entry JSON Schema being published ([Appendix A](#appendix-a-registries-and-published-artifacts)).
+The published schemas ([Appendix A](#appendix-a-registries-and-published-artifacts)) support the first item. They do not replace the others: most requirements concern behavior, which a schema cannot express.
 
 ## 20.2 Test Hook for First-Party Implementations
 
-An implementation claiming the First-Party Authorization Profile still requires a means for the suite to obtain a credential and trigger grant creation ([12.2](#122-requirements)). The suite specification defines a test hook for this purpose.
+An implementation claiming the First-Party Authorization Profile still requires a means for a suite to obtain a credential and trigger grant creation ([12.2](#122-requirements)). A test hook for this purpose lets a suite:
+
+- create a test person with an empty HCP instance, and obtain a credential for a Management Client acting for them;
+- create a grant for a named client and Client Operator, with given `access` ([6.1.5](#615-grant-representation)), grant type and duration, and obtain that client's credential;
+- remove the test person, and everything held for them, at the end of a run.
+
+Turn.io's suite defines such a hook as three HTTP calls, in its `docs/HOOK.md`. This specification does not define another. An implementation refuses through the hook what it would refuse through its own channel, such as a grant a standing rule denies, and records the hook as the modality in `grant.issued` ([6.1.6](#616-authorization-is-distinct-from-authentication)).
 
 A grant created through the hook is not created by an act of the Authorizing Principal. A deployment holding any real person's context therefore cannot offer the hook without failing 6.1.6.
 
 ## 20.3 Pilots
 
-Pilot implementations are expected to run the test suite before integration with field pilots ([G1](guides.md#g1-pilot-onboarding)).
+Pilot implementations are expected to run a suite that covers the binding or carriage they use before integration with field pilots ([G1](guides.md#g1-pilot-onboarding)).
 # Part V — Security and Privacy Considerations
 
 This Part is informative. It explains what the Specification protects against and what it leaves to others.
@@ -4939,9 +4991,9 @@ Identifiers use the placeholder namespace ([1.7](#17-conformance-identifiers)). 
 
 | Artifact | Identifier | Needed for | Notes |
 |----------------------------|-------------------------------------------|----------------------------------------------|---------------------------------------------------|
-| Entry JSON Schema | https://hcp.example/schemas/2.0-draft-4/entry.json | Validating entries ([4.1.1](#411-processing-requirements), [11.1](#111-scope)) | The suite's first function depends on it ([20](#20-conformance-testing)) |
+| Entry JSON Schema | https://hcp.example/schemas/2.0-draft-4/entry.json | Validating entries ([4.1.1](#411-processing-requirements), [11.1](#111-scope)) | Supports schema validation in a conformance suite ([20.1](#201-suites-and-their-scope)) |
 | Core schemas | https://hcp.example/schemas/2.0-draft-4/ | The MCP tools' `inputSchema` and `outputSchema` ([10.3](#103-tools)) | Schemas for applicable requests and results ([5](#5-operations-and-errors)) |
-| Audit event, discovery and governance attestation schemas | https://hcp.example/schemas/2.0-draft-4/audit-event.json, .../discovery.json, .../governance-attestation.json | Testing stored audit events and authorized summary views ([8.2](#82-log-entry-structure), [17.7](#177-audit-access)), and the discovery document ([19](#19-discovery-document)) | Schema alternatives do not establish disclosure authority; used by the conformance suite ([20](#20-conformance-testing)) |
+| Audit event, discovery and governance attestation schemas | https://hcp.example/schemas/2.0-draft-4/audit-event.json, .../discovery.json, .../governance-attestation.json | Testing stored audit events and authorized summary views ([8.2](#82-log-entry-structure), [17.7](#177-audit-access)), and the discovery document ([19](#19-discovery-document)) | Schema alternatives do not establish disclosure authority; available to conformance suites ([20.1](#201-suites-and-their-scope)) |
 | Problem-type namespace | https://hcp.example/problems/ | HTTP error responses ([9.7](#97-errors)) | The type names are normative here and testable without the namespace resolving |
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry ([4.2](#42-entry)) | Not a processing requirement ([4.1.1](#411-processing-requirements)) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims ([18.1](#181-claims)) | Compared as exact strings; need not resolve ([1.7](#17-conformance-identifiers)) |
@@ -5115,6 +5167,8 @@ A normative reference is one an implementation needs in order to conform. Where 
 | Trust Tasks | Trust Tasks framework specification, Working Draft, Trust over IP Foundation, Decentralized Trust Graph Working Group. https://github.com/trustoverip/dtgwg-trust-tasks-spec; registry at https://trusttasks.org/ | G6 |
 | TSP | Trust Spanning Protocol (TSP) Specification, Trust over IP Foundation. https://trustoverip.github.io/tswg-tsp-specification/ | G6 |
 | DIDComm Messaging v2.1 | DIDComm Messaging Specification v2.1, Decentralized Identity Foundation. https://identity.foundation/didcomm-messaging/spec/v2.1/ | G6 |
+| HCP conformance suite (Turn.io) | HCP conformance suite, Turn.io. https://github.com/turnhub/hcp-conformance-test-suite; test hook in https://github.com/turnhub/hcp-conformance-test-suite/blob/main/docs/HOOK.md | 20.1, 20.2 |
+| Trust Tasks conformance suite | dtgwg-conformance, draft proposal to the Trust over IP Decentralized Trust Graph Working Group. https://github.com/bmiller59/dtgwg-conformance | 20.1, G6.10 |
 
 ---
 

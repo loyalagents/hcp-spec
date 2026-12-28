@@ -41,7 +41,7 @@ A normative reference is one an implementation needs in order to conform. Where 
 
 ## Informative References
 
-Δ CHANGED (v2-draft-4) --- Adds Portable Web Spaces and DIF's Delegated Authority Evaluations (#30, #31), and Trust Tasks, TSP and DIDComm Messaging v2.1, cited from G6 (#83).
+Δ CHANGED (v2-draft-4) --- Adds Portable Web Spaces and DIF's Delegated Authority Evaluations (#30, #31), and Trust Tasks, TSP and DIDComm Messaging v2.1, cited from G6 (#83). Two conformance suites (#65).
 
 | Reference | Title | Cited in |
 |----------------|------------------------------------------------------------|----------------|
@@ -67,3 +67,5 @@ A normative reference is one an implementation needs in order to conform. Where 
 | Trust Tasks | Trust Tasks framework specification, Working Draft, Trust over IP Foundation, Decentralized Trust Graph Working Group. https://github.com/trustoverip/dtgwg-trust-tasks-spec; registry at https://trusttasks.org/ | G6 |
 | TSP | Trust Spanning Protocol (TSP) Specification, Trust over IP Foundation. https://trustoverip.github.io/tswg-tsp-specification/ | G6 |
 | DIDComm Messaging v2.1 | DIDComm Messaging Specification v2.1, Decentralized Identity Foundation. https://identity.foundation/didcomm-messaging/spec/v2.1/ | G6 |
+| HCP conformance suite (Turn.io) | HCP conformance suite, Turn.io. https://github.com/turnhub/hcp-conformance-test-suite; test hook in https://github.com/turnhub/hcp-conformance-test-suite/blob/main/docs/HOOK.md | 20.1, 20.2 |
+| Trust Tasks conformance suite | dtgwg-conformance, draft proposal to the Trust over IP Decentralized Trust Graph Working Group. https://github.com/bmiller59/dtgwg-conformance | 20.1, G6.10 |

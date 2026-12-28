@@ -47,8 +47,7 @@
         "type": "string",
         "format": "uri",
         "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
-      },
-      "minItems": 1
+      }
     },
     "bindings": {
       "type": "array",
@@ -326,6 +325,42 @@
         "schemes"
       ]
     },
+    "status": {
+      "const": "development"
+    },
+    "implements": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "query",
+          "get-entry",
+          "create",
+          "revise",
+          "withdraw",
+          "read-own-grant",
+          "relinquish-own-grant",
+          "report-sharing",
+          "issuer-policy",
+          "list-grants",
+          "revoke-grant",
+          "read-audit-log",
+          "read-disclosure-summary",
+          "export",
+          "import",
+          "hard-delete",
+          "confirm-entry",
+          "keep-both",
+          "decline-proposal",
+          "change-categories",
+          "principal-policy",
+          "standing-rules",
+          "directives",
+          "delegations"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
     "max_grant_entries": {
       "type": "integer",
       "minimum": 1
@@ -336,105 +371,201 @@
     "provider",
     "provider_operator",
     "conformsTo",
-    "bindings",
-    "jwks_uri",
-    "supported_categories",
-    "category_registry",
-    "accepts_entry_schemas",
-    "minimization_method",
-    "audit_durability",
-    "audit_integrity",
-    "storage_encryption"
+    "bindings"
   ],
   "allOf": [
     {
       "if": {
-        "properties": {
-          "bindings": {
-            "contains": {
-              "const": "http"
-            }
-          }
-        }
+        "required": [
+          "status"
+        ]
       },
       "then": {
         "required": [
-          "entries_endpoint",
-          "grants_endpoint",
-          "audit_endpoint",
-          "export_endpoint",
-          "rules_endpoint",
-          "pagination",
-          "problem_type_base",
-          "directives_endpoint"
-        ]
-      }
-    },
-    {
-      "if": {
+          "implements"
+        ],
         "properties": {
           "conformsTo": {
-            "contains": {
-              "const": "https://hcp.example/spec/profiles/vc-evidence/2.0"
-            }
+            "maxItems": 0
           }
         }
       },
-      "then": {
+      "else": {
         "required": [
-          "vc_securing",
-          "credential_status_interval"
-        ]
-      }
-    },
-    {
-      "if": {
+          "hcp_version",
+          "provider",
+          "provider_operator",
+          "conformsTo",
+          "bindings",
+          "jwks_uri",
+          "supported_categories",
+          "category_registry",
+          "accepts_entry_schemas",
+          "minimization_method",
+          "audit_durability",
+          "audit_integrity",
+          "storage_encryption"
+        ],
         "properties": {
+          "implements": false,
           "conformsTo": {
-            "contains": {
-              "const": "https://hcp.example/spec/profiles/memory-manager/2.0"
+            "minItems": 1
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "bindings": {
+                  "contains": {
+                    "const": "http"
+                  }
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "entries_endpoint",
+                "grants_endpoint",
+                "audit_endpoint",
+                "export_endpoint",
+                "rules_endpoint",
+                "pagination",
+                "problem_type_base",
+                "directives_endpoint"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "conformsTo": {
+                  "contains": {
+                    "const": "https://hcp.example/spec/profiles/vc-evidence/2.0"
+                  }
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "vc_securing",
+                "credential_status_interval"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "conformsTo": {
+                  "contains": {
+                    "const": "https://hcp.example/spec/profiles/memory-manager/2.0"
+                  }
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "conflict_detection"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "conformsTo": {
+                  "contains": {
+                    "const": "https://hcp.example/spec/profiles/oauth-interop/2.0"
+                  }
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "protected_resource_metadata"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "conformsTo": {
+                  "contains": {
+                    "const": "https://hcp.example/spec/profiles/health-context/2.0"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "credential_status_interval": {
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "bindings": {
+                  "contains": {
+                    "const": "http"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "conformsTo": {
+                  "contains": {
+                    "const": "https://hcp.example/spec/bindings/http/2.0"
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "conformsTo": {
+                  "not": {
+                    "contains": {
+                      "const": "https://hcp.example/spec/bindings/http/2.0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "bindings": {
+                  "contains": {
+                    "const": "mcp"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "conformsTo": {
+                  "contains": {
+                    "const": "https://hcp.example/spec/bindings/mcp/2.0"
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "conformsTo": {
+                  "not": {
+                    "contains": {
+                      "const": "https://hcp.example/spec/bindings/mcp/2.0"
+                    }
+                  }
+                }
+              }
             }
           }
-        }
-      },
-      "then": {
-        "required": [
-          "conflict_detection"
         ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "conformsTo": {
-            "contains": {
-              "const": "https://hcp.example/spec/profiles/oauth-interop/2.0"
-            }
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "protected_resource_metadata"
-        ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "conformsTo": {
-            "contains": {
-              "const": "https://hcp.example/spec/profiles/health-context/2.0"
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "credential_status_interval": {
-            "maximum": 3600
-          }
-        }
       }
     }
   ]

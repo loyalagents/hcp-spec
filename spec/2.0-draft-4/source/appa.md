@@ -56,15 +56,15 @@ No vocabulary is registered for `classification.dimension` (4.2), `record.metada
 
 ## A.2 Published Artifacts
 
-Δ CHANGED (v2-draft-4) --- Draft 4 schema identifiers and completion-only results; policy operations, import envelopes and the distinct stored-event validation target (#49, #38). Results of hard deletion, reading the audit log and listing grants (#60, #61). The governance attestation schema (#76). Requests for keeping both entries and declining a proposal (#64).
+Δ CHANGED (v2-draft-4) --- Draft 4 schema identifiers and completion-only results; policy operations, import envelopes and the distinct stored-event validation target (#49, #38). Results of hard deletion, reading the audit log and listing grants (#60, #61). The governance attestation schema (#76). Requests for keeping both entries and declining a proposal (#64). Refers to independent conformance suites (#65).
 
 Identifiers use the placeholder namespace (1.7). Dates are given in each draft's memo, not here.
 
 | Artifact | Identifier | Needed for | Notes |
 |----------------------------|-------------------------------------------|----------------------------------------------|---------------------------------------------------|
-| Entry JSON Schema | https://hcp.example/schemas/2.0-draft-4/entry.json | Validating entries (4.1.1, 11.1) | The suite's first function depends on it (20) |
+| Entry JSON Schema | https://hcp.example/schemas/2.0-draft-4/entry.json | Validating entries (4.1.1, 11.1) | Supports schema validation in a conformance suite (20.1) |
 | Core schemas | https://hcp.example/schemas/2.0-draft-4/ | The MCP tools' `inputSchema` and `outputSchema` (10.3) | Schemas for applicable requests and results (5) |
-| Audit event, discovery and governance attestation schemas | https://hcp.example/schemas/2.0-draft-4/audit-event.json, .../discovery.json, .../governance-attestation.json | Testing stored audit events and authorized summary views (8.2, 17.7), and the discovery document (19) | Schema alternatives do not establish disclosure authority; used by the conformance suite (20) |
+| Audit event, discovery and governance attestation schemas | https://hcp.example/schemas/2.0-draft-4/audit-event.json, .../discovery.json, .../governance-attestation.json | Testing stored audit events and authorized summary views (8.2, 17.7), and the discovery document (19) | Schema alternatives do not establish disclosure authority; available to conformance suites (20.1) |
 | Problem-type namespace | https://hcp.example/problems/ | HTTP error responses (9.7) | The type names are normative here and testable without the namespace resolving |
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry (4.2) | Not a processing requirement (4.1.1) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims (18.1) | Compared as exact strings; need not resolve (1.7) |
