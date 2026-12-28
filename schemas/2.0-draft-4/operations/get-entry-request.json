@@ -22,8 +22,5 @@
       "minimum": 1
     }
   },
-  "required": [
-    "purpose"
-  ],
-  "$comment": "The HTTP Binding carries ref or entryId in the path (9.4.2); the MCP tool carries ref (10.3.2)."
+  "$comment": "The HTTP Binding carries ref or entryId in the path (9.4.2); the MCP tool carries ref (10.3.2). A Context Client must name a purpose. The schema cannot tell the caller's capacity, so it leaves purpose optional for a Management Client's management read; the text governs (5.2.1)."
 }

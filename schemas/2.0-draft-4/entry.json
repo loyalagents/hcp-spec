@@ -237,6 +237,9 @@
                   "proposedAt": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "eventId": {
+                    "$ref": "common.json#/$defs/urnUuid"
                   }
                 },
                 "required": [

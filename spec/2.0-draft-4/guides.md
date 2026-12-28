@@ -226,6 +226,14 @@ In every modality, what the Authorizing Principal is told before they act is set
 
 Saying so does not change what is withheld; it lets the person understand why an application sees less than the grant's categories suggest.
 
+**Confirming an inference in conversation.** Confirming an entry is a governance operation ([3.8](specification.md#38-confirmation)), so a client cannot record the person's answer as a confirmation. It records what they said instead:
+
+- *Assistant:* "I noted you prefer morning meetings. Is that right?" *Person:* "Yes, mornings are better."
+- The client creates "Prefers meetings before noon" as a `person-declared` entry that `supersedes` its inference, where its grant lets it replace that entry ([4.2.6](specification.md#426-use-policy-and-permitted-purposes)). The inference becomes `deprecated` ([4.2.3](specification.md#423-relationships)).
+- Where the person corrects it ("only on Mondays"), the new entry states the correction.
+
+The new entry is `unverified` unless the Authorization Service obtained the person's confirmation when it was written ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). To give it standing in a conflict, the person confirms it through a Management Client ([3.8](specification.md#38-confirmation)).
+
 **A test across modalities.** Could a person who wanted temporary access end up with persistent access without having done something specifically to choose it? If so, the pattern does not satisfy 6.1.4, whatever its form.
 
 **Use-policy outcomes.** The rules in 4.2.6, with those on conflicts ([4.7](specification.md#47-conflicts)), issuer policy access ([5.2.9](specification.md#529-issuer-policy-access)), completion ([5.6](specification.md#56-completion-and-response-disclosure)) and delegated scope ([17.4](specification.md#174-scope-and-grants-under-a-delegation)), produce the following outcomes. They are worked cases, useful as tests; the requirements are those in the sections cited.
@@ -373,6 +381,8 @@ The table lists the latest version of each task when this guide was written. Eve
 | Disclosure summary ([8.6](specification.md#86-disclosure-summary)) | Governance | `hcp/disclosures/summary/0.2` | `client`, `category`, `from`, `to`, `cursor`, `limit` | `clients`, `nextCursor` |
 | Hard delete ([5.4.2](specification.md#542-hard-deletion)) | Governance | `hcp/entries/hard-delete/0.1` | `entryId` | `entryId`, `hardDeleted`, `respondedAt` |
 | Confirm or reject ([3.8](specification.md#38-confirmation)) | Governance | `hcp/entries/confirm/0.1` | `entryId`, `disposition`, `expectedVersion` | `entry` |
+| Keep both ([4.7.3](specification.md#473-resolution)) | Governance | No task yet | `entries`, each an `entryId` and `expectedVersion` | Empty |
+| Decline a proposal ([4.7.4](specification.md#474-proposals)) | Governance | No task yet | `entries`, `proposalEventId` | Empty |
 | Change categories ([4.2.1](specification.md#421-mutability)) | Governance | `hcp/entries/set-categories/0.1` | `entryId`, `categories`, `expectedVersion` | `entry` |
 | Restrict purposes (Draft 3, [4.2.6](specification.md#426-use-policy-and-permitted-purposes)) | Governance | `hcp/entries/restrict-purposes/0.1` | `entryId`, `permittedPurposes`, `expectedVersion` | `entry` |
 | List standing rules ([6.3](specification.md#63-standing-rules)) | Governance | `hcp/rules/list/0.1` | Nothing else | `rules` |
@@ -385,7 +395,7 @@ The table lists the latest version of each task when this guide was written. Eve
 | Relinquish or end a delegation ([17.6](specification.md#176-ending-a-delegation)) | Governance | `hcp/delegations/end/0.1` | `delegationId` | Empty |
 | Revocation notification ([6.2.3](specification.md#623-revocation-notification)) | Provider to client | `hcp/grants/revoked/0.1` | `noticeId`, `grantId`, `revokedAt`, `reason` | Empty |
 
-The family's tasks carry 2.0-draft-3. Draft 4 replaces the purpose restriction of 4.2.6 with versioned use policy: principal policy access ([5.4.4](specification.md#544-principal-policy-access)) and issuer policy access ([5.2.9](specification.md#529-issuer-policy-access)) have no task yet, and `hcp/entries/restrict-purposes` corresponds to no Draft 4 operation.
+The family's tasks carry 2.0-draft-3. Draft 4 replaces the purpose restriction of 4.2.6 with versioned use policy: principal policy access ([5.4.4](specification.md#544-principal-policy-access)) and issuer policy access ([5.2.9](specification.md#529-issuer-policy-access)) have no task yet, and `hcp/entries/restrict-purposes` corresponds to no Draft 4 operation. Keeping both entries in a conflict and declining a proposal are new operations in Draft 4, and the family defines no task for them yet; the table shows the fields a task would carry.
 
 The family also has tasks that carry no HCP operation, and so declare none: a grant request and the person's election of persistence ([G6.4](#g64-parties-and-authentication)), token renewal, and the chunked transfer of an export or import too large for one document ([G6.9](#g69-transports)). They meet requirements HCP states as outcomes, and are not part of this mapping.
 

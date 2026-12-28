@@ -3,7 +3,7 @@
   "$id": "https://hcp.example/schemas/2.0-draft-4/audit-event.json",
   "title": "HCP audit event",
   "description": "One event in the Context Subject's audit log. Not listed in 25.2; offered for the conformance suite. Defined in 8.2 of the HCP v2 specification (2.0-draft-4); where this schema and the text differ, the text governs.",
-  "$comment": "eventType values: context.created, context.read, context.revised, context.recategorized, context.withdrawn, context.hardDeleted, context.confirmed, context.exported, context.imported, context.expired, context.credentialStatus, grant.issued, grant.revoked, grant.expired, grant.narrowed, delegation.established, delegation.ended, rule.set, rule.removed, conflict.detected, conflict.resolved, context.restricted, conflict.proposed, directive.set, directive.removed, context.shared, context.policyRead, revocation.notified (8.1). Left open here so that the event types of a later draft do not fail validation.",
+  "$comment": "eventType values: context.created, context.read, context.revised, context.recategorized, context.withdrawn, context.hardDeleted, context.confirmed, context.exported, context.imported, context.expired, context.credentialStatus, grant.issued, grant.revoked, grant.expired, grant.narrowed, delegation.established, delegation.ended, rule.set, rule.removed, conflict.detected, conflict.resolved, context.restricted, conflict.proposed, directive.set, directive.removed, context.shared, context.policyRead, revocation.notified, conflict.proposalDeclined (8.1). Left open here so that the event types of a later draft do not fail validation.",
   "$defs": {
     "storedEvent": {
       "type": "object",

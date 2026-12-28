@@ -89,7 +89,7 @@ HCP operations fall on one of two planes.
 | Plane | Operations | Who may call | Bindings |
 |-------------------|------------------------------------------------------------|---------------------------------|---------------------|
 | Context | Query, get an entry, create, revise, withdraw (soft delete only); an HCP Client reading or relinquishing its own grant, reporting onward sharing ([3.12](#312-onward-disclosure)), or issuer policy access ([5.2.9](#529-issuer-policy-access); HTTP only) | Any HCP Client holding a grant that covers the operation ([6](#6-authorization)) | HTTP and MCP |
-| Governance | List grants; revoke a grant; read the audit log; read the disclosure summary; export and import; hard delete; confirm or reject an entry ([3.8](#38-confirmation)); change an entry's categories ([4.5](#45-category-vocabulary)); inspect or update its principal rule ([5.4.4](#544-principal-policy-access)); set or remove a standing rule ([6.3](#63-standing-rules)); set or remove a directive ([6.4](#64-directives)) | A Management Client acting for the Authorizing Principal ([3.2.3](#323-hcp-client)) | HTTP; not MCP |
+| Governance | List grants; revoke a grant; read the audit log; read the disclosure summary; export and import; hard delete; confirm or reject an entry ([3.8](#38-confirmation)); keep both entries in a conflict ([4.7.3](#473-resolution)); decline a proposal ([4.7.4](#474-proposals)); change an entry's categories ([4.5](#45-category-vocabulary)); inspect or update its principal rule ([5.4.4](#544-principal-policy-access)); set or remove a standing rule ([6.3](#63-standing-rules)); set or remove a directive ([6.4](#64-directives)) | A Management Client acting for the Authorizing Principal ([3.2.3](#323-hcp-client)) | HTTP; not MCP |
 
 Core restricts governance operations to a Management Client acting for the Authorizing Principal ([6](#6-authorization)). Of this specification's two bindings, the HTTP Binding carries them and the MCP Binding carries none ([10](#10-mcp-binding)). A carriage outside both bindings ([1.5](#15-bindings-and-transports)) may carry them for a Management Client acting for the Authorizing Principal, with every Core rule applying; any other caller receives not authorized ([5.5](#55-errors)). A Management Client can also perform context operations.
 
@@ -522,6 +522,8 @@ Attestation authorization permits terms on a newly attested version ([4.2.6](#42
 ## 3.8 Confirmation
 
 Confirming or rejecting an entry is a governance operation ([1.6](#16-context-plane-and-governance-plane)), performed by the Context Subject through a Management Client. The provider appends a confirmation record: the `disposition` (`confirmed` or `rejected`), `confirmedBy`, and `confirmedAt`.
+
+A client that hears the Context Subject confirm or correct an inference in conversation writes what they said as a new `person-declared` entry that `supersedes` the inference ([4.2.3](#423-relationships)); G4 shows the flow.
 
 - A confirmation does not change the entry's `declarationType` or its `assertedBy` ([3.11](#311-actor-invariants), invariant 12), and does not create a new version.
 - A confirmation applies to the version it was made on. A new version starts with no confirmations, so a revision never inherits the Context Subject's endorsement of earlier wording.
@@ -1234,14 +1236,20 @@ Before the Context Subject resolves a conflict, the Management Client SHOULD sho
 
 The acts are:
 
-- **Rejecting an entry.** A rejection of the conflicted entry ([5.4](#54-governance-operations)). The provider appends a `rejected` confirmation record and sets the entry's `record.status` to `deleted`. Where the other entry is `conflicted` and has no other unresolved conflict, the provider MUST return it to `active`. It appends no confirmation record to it, because the person rejected one entry rather than accepting the other. An authoritative entry is unaffected.
+- **Rejecting an entry.** A rejection of the conflicted entry ([5.4](#54-governance-operations)). The provider appends a `rejected` confirmation record and sets the entry's `record.status` to `deleted`. Where the other entry is `conflicted` and has no other unresolved conflict, the provider MUST return it to `active`, subject to the rules on return below. It appends no confirmation record to it, because the person rejected one entry rather than accepting the other. An authoritative entry is unaffected.
 - **Accepting an entry.** A confirmation of an entry in an unresolved conflict ([5.4](#54-governance-operations)). The provider appends a `confirmed` confirmation record. The accepted entry MUST become `active` unless another unresolved conflict or lifecycle restriction prevents it ([4.2.4](#424-status)); acceptance MUST NOT clear retained deprecation. Where another entry in the conflict was authoritative, the provider MUST deprecate that entry, retaining deprecation beneath any higher-priority status ([4.2.4](#424-status)), unless it is `issuer-attested`: an attestation is never deprecated by the person's acceptance of another entry. In that case acceptance deprecates neither entry, and the remaining disagreement stays surfaced and is treated as a conflict that changed no status for the keeping-both and ended-resolution rules ([4.7](#47-conflicts)); each is active only where its other conflicts and lifecycle state permit ([4.4](#44-declaration-types), [4.7](#47-conflicts)). The entry's `declarationType` and `assertedBy` are unchanged ([3.8](#38-confirmation)). The prior state remains available through version history.
 - **Superseding both.** A revision of the entry the Context Subject wants to keep. The HCP Provider MUST re-evaluate the conflict against the revised entry ([4.2.3](#423-relationships)); where the revision no longer conflicts, any entry quarantined by it MUST return to `active`, subject to the lifecycle and other-conflict rule below.
-- **Keeping both.** Where the conflict changed no status ([4.7](#47-conflicts)), the Context Subject may close it and keep both entries as they are. The provider records the transition `dismissed` and keeps the `contradicts` relationship as history. The conflict is not surfaced again unless either entry is revised, when it is evaluated anew ([15.3](#153-re-evaluation)).
+- **Keeping both.** Where the conflict changed no status ([4.7](#47-conflicts)), the Context Subject may close it and keep both entries as they are, by the keep-both operation ([5.4](#54-governance-operations)). Where the two entries have no open conflict of that kind, the operation MUST fail with not authorized ([5.5](#55-errors)). The provider records the transition `dismissed` and keeps the `contradicts` relationship as history. The conflict is not surfaced again unless either entry is revised, when it is evaluated anew ([15.3](#153-re-evaluation)).
 
-The HCP Provider MUST append a `conflict.resolved` event on any of these transitions. Confirmation outside an unresolved conflict remains governed by 5.4 and MUST NOT reapply the status effects of a previously resolved conflict.
+The HCP Provider MUST append a `conflict.resolved` event on any of these transitions. Confirmation outside an unresolved conflict remains governed by 5.4 and MUST NOT reapply the status effects of a previously resolved conflict, except where the Context Subject confirms an entry they had passed over, below.
 
 Automatic return to `active` after a conflict ends is permitted only when it is currently `conflicted`, no other unresolved conflict keeps it quarantined, and lifecycle precedence ([4.2.4](#424-status)) permits it. Removing or re-evaluating a contradiction, or revising or withdrawing a replacement, MUST NOT reactivate a target deprecated by that replacement. A later authorized revision of the target itself follows 4.2.4.
+
+Further rules govern a return to `active`:
+
+- Under the Memory Manager Profile, the provider evaluates the entry again before it is disclosed ([15.3](#153-re-evaluation)). A contradiction found then is an unresolved conflict like any other.
+- Where the Context Subject accepted one entry over another, the entry they passed over MUST NOT return to `active` because a different conflict ends. It stays `conflicted` until one of the two is revised, when the pair is evaluated anew, or until another act in this section or a withdrawal changes its status.
+- The Context Subject may change their mind. Where they confirm an entry they had passed over, and it is still `conflicted` on that account, the confirmation has the effects of accepting it, with its `conflict.resolved` event: it becomes `active` and the entry they first accepted is deprecated, under the same conditions and exceptions as **Accepting an entry** above. Confirming the first entry again changes no status.
 
 Where an authoritative entry is deleted while a conflict is outstanding, the conflicted entry MUST remain conflicted. It does not become authoritative by the removal of what it contradicted.
 
@@ -1257,7 +1265,8 @@ A proposal says how its author would resolve a conflict, and why. It is carried 
       "rationale": "{why, in words the Context Subject can read}",
       "weighed": ["basis | declarationType | standing | permittedPurposes | recency | confidence"],
       "proposedBy": { "role": "{role}", "id": "{identifier}" },
-      "proposedAt": "{date-time}"
+      "proposedAt": "{date-time}",
+      "eventId": "urn:uuid:{uuid}"
     }
 
 | Member | Rule |
@@ -1266,10 +1275,13 @@ A proposal says how its author would resolve a conflict, and why. It is carried 
 | `rationale` | Why, in natural language |
 | `weighed` | What the proposal considered. The set is open; the values above are defined. `confidence` may be weighed only between entries of the same asserter ([4.4](#44-declaration-types)). |
 | `proposedBy`, `proposedAt` | Set by the HCP Provider, never taken from a request |
+| `eventId` | The `eventId` of the proposal's `conflict.proposed` event ([8.1](#81-required-log-events)). Set by the HCP Provider, never taken from a request. It identifies the proposal when the Context Subject declines it. |
 
 - The HCP Provider, under the Memory Manager Profile ([15](#15-memory-manager-profile)), MAY propose a resolution of a conflict it detected. An HCP Client MAY propose a resolution of a conflict it asserts, with the create or revise that asserts it ([5.2.3](#523-create), [5.2.4](#524-revise)). A relationship carries at most one proposal; a later one replaces it.
 - A proposal changes no status. The HCP Provider MUST NOT apply it. It MUST append a `conflict.proposed` event ([8.1](#81-required-log-events)) and surface the proposal with the conflict ([4.7.2](#472-consequences)).
-- The Context Subject accepts a proposal by performing the act it names, through a Management Client ([4.7.3](#473-resolution)). The act is theirs, and its `conflict.resolved` event records that it followed a proposal. A proposal the Context Subject declines is removed, and the conflict stays open.
+- The Context Subject accepts a proposal by performing the act it names, through a Management Client ([4.7.3](#473-resolution)). The act is theirs, and its `conflict.resolved` event records that it followed a proposal. A proposal the Context Subject declines, through the decline-proposal operation ([5.4](#54-governance-operations)), is removed, and the conflict stays open. The provider appends a `conflict.proposalDeclined` event ([8.1](#81-required-log-events)).
+- A decline names the `eventId` of the proposal the Management Client showed the Context Subject. Where the conflict no longer carries that proposal, because another replaced it or it was removed, the operation MUST fail with version conflict ([5.5](#55-errors)) and change nothing, so that a person never declines a proposal they have not seen.
+- The record of a decline lets a provider avoid repeating a proposal the person has turned down, and shows how often people accept proposals, which is evidence automated resolution waits for ([P1.4](path-to-v2-final.md#p14-later)).
 
 A proposal is never disclosed to a Context Client ([7.4](#74-disclosures-to-context-clients)).
 
@@ -1330,8 +1342,8 @@ No operations on stored entries other than the context operations are available 
 | Request field | Required | Description |
 |------------------|-------------|------------------------------------------------------------------|
 | `query` | Yes | Natural language query describing the context or task |
-| `categories` | No | Categories to query. An entry matches where any of its categories is among them. Omitted means every category the grant can read for the purpose named. An empty list is invalid request ([4.1.1](#411-processing-requirements)). |
-| `purpose` | Yes | A purpose code: one the grant approved for the categories queried ([6.1.5.2](#6152-purposes)) |
+| `categories` | No | Categories to query. An entry matches where any of its categories is among them. Omitted means every category the grant can read for the purpose named; on a management read, every category the caller's management authority reaches. An empty list is invalid request ([4.1.1](#411-processing-requirements)). |
+| `purpose` | Yes; optional on a management read | A purpose code: one the grant approved for the categories queried ([6.1.5.2](#6152-purposes)) |
 | `purposeDescription` | No | Plain language statement of the task. Recorded in the audit log. |
 | `maxEntries` | No | Maximum entries to return. Default 5; subject to the grant's ceiling ([7.2](#72-quantity-bound)). |
 
@@ -1340,11 +1352,13 @@ No operations on stored entries other than the context operations are available 
 | `entries` | The entries returned, in relevance order ([7.3](#73-relevance-ordering)): disclosures where the requester is a Context Client ([7.4](#74-disclosures-to-context-clients)) |
 | `retrievalId` | `urn:uuid:` identifier of this retrieval, recorded in the audit event |
 | `minimization` | The minimization report ([7.5](#75-reporting)) |
-| `categoriesSearched` | The categories searched: those named in the request, or, where it named none, every category the grant can read for the purpose named |
+| `categoriesSearched` | The categories searched: those named in the request, or, where it named none, the categories that an omitted `categories` means |
 | `directives` | The directives that apply, where the requester is a Context Client ([6.4](#64-directives)); absent for any other requester |
 | `timestamp` | Date-time of the response |
 
 A query naming any category outside the grant's scopes, or a purpose the grant did not approve for those categories, MUST fail with not authorized ([5.5](#55-errors)). Query results are not paginated ([7.2](#72-quantity-bound)). Both bindings return `categoriesSearched`.
+
+**Management reads.** A Management Client's query or get entry for management ([3.2.3](#323-hcp-client)) is made under management authority, not under a grant. The conditions that a grant cover the categories and approve the purpose therefore do not apply to it, nor do the use-policy conditions on purpose ([4.2.6.6](#4266-disclosure-of-earlier-versions)). A delegate's reaches only what is within the delegation's scope ([17.4](#174-scope-and-grants-under-a-delegation)). Where the request names a purpose, the purpose is recorded in the audit event ([8.2](#82-log-entry-structure)) and has no other effect; where it names none, the event's `purpose` is null. A Context Client's request without a purpose is invalid request ([5.5](#55-errors)).
 
 ### 5.2.2 Get Entry
 
@@ -1353,7 +1367,7 @@ Retrieves a single entry. A Context Client names it by the `ref` it was disclose
 | Request field | Required | Description |
 |------------------|-------------|------------------------------------------------------------------|
 | `ref` or `entryId` | Yes, one of them | The entry's `ref` (a Context Client) or its `id` (a Management Client) |
-| `purpose` | Yes | A purpose code: one the grant approved for a category of the entry ([6.1.5.2](#6152-purposes)) |
+| `purpose` | Yes; optional on a management read ([5.2.1](#521-query)) | A purpose code: one the grant approved for a category of the entry ([6.1.5.2](#6152-purposes)) |
 | `purposeDescription` | No | Plain language statement of the task. Recorded in the audit log. |
 | `version` | No | Integer. Returns the specified version rather than the current one. |
 
@@ -1367,12 +1381,13 @@ Retrieves a single entry. A Context Client names it by the `ref` it was disclose
 
 Requirements:
 
-- At least one of the entry's categories MUST be within the caller's authorized scopes with `purpose` among those the grant approved for it ([6.1.5.2](#6152-purposes)). The entry is subject to the bounds in 7.1: no standing rule may deny the caller's Client Operator any of its categories ([6.3](#63-standing-rules)), and the purpose MUST satisfy the selected and latest versions' applicable use-policy rules ([4.2.6](#426-use-policy-and-permitted-purposes)).
-- The HCP Provider MUST append a `context.read` event identical in structure to the event appended for a query, including the stated purpose.
+- Except on a management read ([5.2.1](#521-query)), at least one of the entry's categories MUST be within the caller's authorized scopes with `purpose` among those the grant approved for it ([6.1.5.2](#6152-purposes)). The entry is subject to the bounds in 7.1: no standing rule may deny the caller's Client Operator any of its categories ([6.3](#63-standing-rules)), and the purpose MUST satisfy the selected and latest versions' applicable use-policy rules ([4.2.6](#426-use-policy-and-permitted-purposes)).
+- The HCP Provider MUST append a `context.read` event identical in structure to the event appended for a query, including any stated purpose.
 - A Context Client receives a disclosure ([7.4](#74-disclosures-to-context-clients)), with its use-until time ([7.6](#76-use-until)), as for a query.
 - Entry-selection minimization under 7 is inapplicable by construction, since the caller has named a single entry. Conformance testing MUST NOT treat the absence of entry-selection filtering on this operation as non-conformance.
 - A Context Client can name only refs held under the same grant, including refs returned by an entry-narrowed own grant ([5.2.6](#526-read-own-grant)). Possession of a ref does not grant content-read authority.
-- A request for an entry that does not exist, that is outside the caller's authorized scopes, whose `ref` belongs to another grant, or that is not `active` ([4.2.4](#424-status)), MUST fail with not authorized ([5.5](#55-errors)), so that entry existence is not disclosed to unauthorized callers.
+- A request for an entry that does not exist, or that is outside the caller's authorized scopes, MUST fail with not authorized ([5.5](#55-errors)). So MUST a Context Client's request for an entry whose `ref` belongs to another grant, or that is not `active` ([4.2.4](#424-status)). The response does not say which applies, so that entry existence is not disclosed to unauthorized callers.
+- An otherwise authorized Management Client acting for the Context Subject may retrieve an entry the provider still holds whatever its status, `deleted` included, so that the person can inspect an entry before deciding what to do with it. A delegate's Management Client may do so only within the delegation's scope ([17.4](#174-scope-and-grants-under-a-delegation)). This bullet lifts only the check on the entry's status.
 
 The entry is returned inside a result rather than bare, so that the minimization report required by 7.5 has somewhere to sit.
 
@@ -1537,12 +1552,14 @@ Governance operations are performed only by a Management Client acting for the A
 | Disclosure summary | Summarizes what each client has received | 8.6 |
 | Hard delete | Permanently removes an entry | 5.4.2 |
 | Confirm or reject | Appends a confirmation record to an entry's current version | 3.8, 4.7.3 |
+| Keep both | Closes a conflict that changed no status, keeping both entries | 4.7.3 |
+| Decline a proposal | Removes a proposal from a conflict; the conflict stays open | 4.7.4 |
 | Change categories | Sets an entry's categories | 4.2.1, 4.5 |
 | Principal policy access | Reads or updates a selected version's principal rule | 5.4.4 |
 | Set or remove a standing rule | Denies context to named Client Operators, or to clients without a claim, across all categories or within some | 6.3 |
 | Set or remove a directive | States what clients may do with context they receive, or on the person's behalf | 6.4 |
 
-Confirm or reject and change categories MUST carry `expectedVersion`, the `record.version` the Management Client showed the Context Subject. Where it is not the entry's current version, the operation MUST fail with version conflict ([5.5](#55-errors)) and change nothing, so that a person never confirms, rejects, or recategorizes a version they have not seen.
+Confirm or reject and change categories MUST carry `expectedVersion`, the `record.version` the Management Client showed the Context Subject. Keep both MUST carry it for each of the two entries. Where it is not the entry's current version, the operation MUST fail with version conflict ([5.5](#55-errors)) and change nothing, so that a person never confirms, rejects, recategorizes, or keeps a version they have not seen. Decline a proposal names the proposal instead, under the same rule ([4.7.4](#474-proposals)).
 
 ### 5.4.1 Export
 
@@ -1731,7 +1748,7 @@ Core defines the following errors. Each has a code, which bindings carry: the HT
 | unauthenticated | `invalid-token` | Missing, malformed, or expired authorization evidence, or evidence issued under a grant that has been revoked or has expired ([6.2.2](#622-revocation-propagation)), except a token accepted for a sharing report ([5.2.8](#528-report-onward-sharing)) |
 | not authorized | `scope-denied` | The request falls outside the caller's grant — its categories, actions, or purposes — the entry does not exist, or no historical retry result is permitted ([9.6](#96-idempotency)). The response MUST NOT disclose which. |
 | conflict | `idempotency-conflict` | A retried request does not match the original, where 9.6 permits disclosing the mismatch |
-| version conflict | `version-conflict` | The expected latest content version or targeted rule-change token is stale ([5.2.4](#524-revise), [5.2.9](#529-issuer-policy-access), [5.4](#54-governance-operations)); no current state is disclosed |
+| version conflict | `version-conflict` | The expected latest content version or targeted rule-change token is stale ([5.2.4](#524-revise), [5.2.9](#529-issuer-policy-access), [5.4](#54-governance-operations)), or the proposal a decline names is no longer the conflict's current one ([4.7.4](#474-proposals)); no current state is disclosed |
 | credential invalid | `credential-invalid` | A credential that is an entry's content fails verification: its proof, its securing mechanism, its verification method, or its status ([14.6](#146-ingest)). The detail names which, and does not reveal status-list internals. Where an entry carries several credentials and none passes ([16.2](#162-health-context-profile)), the detail names each, by its index in `evidence` ([4.2.2](#422-evidence)), with the check it failed. |
 | subject unavailable | `subject-unavailable` | Under end-to-end encrypted storage, the request needs the Context Subject's trust domain, which cannot be reached ([4.8](#48-encrypted-storage)). The HCP Client MAY retry later. |
 | rate limited | `rate-limited` | The caller has exceeded a rate limit. Revocation is never rate limited ([6.2.1](#621-revocation-by-the-authorizing-principal)). |
@@ -1955,7 +1972,7 @@ A purpose is a code, an absolute URI, with a description the person can read. Pu
 - Every detail in a grant's `access` MUST carry at least one purpose. A grant is never issued without one.
 - Before the approving act, the Authorizing Principal MUST be shown the description of each purpose ([6.1.6](#616-authorization-is-distinct-from-authentication)).
 - Where a grant request names no purpose, the Authorization Service MUST either ask the Authorizing Principal to choose one or more before approving, or refuse the request. It MUST NOT approve a purpose the person did not choose, nor make one from the client's own description of itself. A request made by scope strings alone names no purpose ([13.3](#133-grant-request)), so an Authorization Service that refuses such requests refuses every request made that way. The HCP Client learns the purposes approved by reading its own grant ([5.2.6](#526-read-own-grant)).
-- Every query and get entry names a purpose code ([5.2.1](#521-query), [5.2.2](#522-get-entry)). Where that code is not among the purposes of a detail in the grant covering the categories requested, the request MUST fail with not authorized ([5.5](#55-errors)).
+- Every query and get entry names a purpose code, except a Management Client's management read, which may ([5.2.1](#521-query), [5.2.2](#522-get-entry)). For a read under a grant, where that code is not among the purposes of a detail in the grant covering the categories requested, the request MUST fail with not authorized ([5.5](#55-errors)).
 - The purposes of an existing grant MUST NOT be widened without a further affirmative act ([6.1.6](#616-authorization-is-distinct-from-authentication)).
 
 What a purpose binds is the client's declaration. The HCP Provider cannot observe what a client does with what it receives. A purpose fixes what the client may say it is doing, and what the Authorizing Principal approved, and the audit log records both ([8](#8-audit)). Use outside the declared purpose remains the client's responsibility ([3.11](#311-actor-invariants), invariant 14).
@@ -2257,7 +2274,7 @@ A response MUST contain only entries that the grant under which the request was 
 - an entry any of whose categories a standing rule denies to the client's Client Operator ([6.3](#63-standing-rules)); or
 - an entry for which any applicable selected-version or latest-version use-policy rule excludes the purpose the request names ([4.2.6](#426-use-policy-and-permitted-purposes)).
 
-This holds regardless of the relevance of the entry to the stated query.
+This holds regardless of the relevance of the entry to the stated query. A management read is not made under a grant, and the conditions on the grant and the purpose do not apply to it ([5.2.1](#521-query)).
 
 ## 7.2 Quantity Bound
 
@@ -2408,6 +2425,7 @@ The audit log is append-only, inspectable by the Context Subject, and required f
 | `directive.removed` | A directive is removed ([6.4](#64-directives)) |
 | `conflict.detected` | A conflict between two entries ([4.7](#47-conflicts)) |
 | `conflict.proposed` | A proposal is made for resolving a conflict ([4.7.4](#474-proposals)) |
+| `conflict.proposalDeclined` | The Context Subject declines a proposal; the conflict stays open ([4.7.4](#474-proposals)) |
 | `conflict.resolved` | A conflict is resolved: a conflicted entry leaves conflicted status through any transition in 4.7.3, an explicit authorized replacement settles the pair, or a conflict that changed no status ends ([4.7](#47-conflicts)) |
 | `revocation.notified` | Revocation notification sent to an HCP Client's notification endpoint ([6.2.3](#623-revocation-notification)) |
 
@@ -2461,7 +2479,7 @@ For `context.created`, `context.revised`, `context.withdrawn`, `context.policyRe
 
 `grantId` is the grant under which the operation was performed. For `grant.issued`, `grant.revoked`, `grant.expired`, `grant.narrowed` and `revocation.notified`, it is the grant the event concerns.
 
-For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId` identifies the conflicted entry and `relatedEntryId` identifies the authoritative entry ([4.7.1](#471-standing)). Where neither or both are authoritative, they identify the two entries. `relatedEntryId` is null for all other event types.
+For `conflict.detected`, `conflict.proposed`, `conflict.proposalDeclined`, and `conflict.resolved`, `entryId` identifies the conflicted entry and `relatedEntryId` identifies the authoritative entry ([4.7.1](#471-standing)). Where neither or both are authoritative, they identify the two entries. `relatedEntryId` is null for all other event types.
 
 `disclosed` is present on `context.read` and lists every entry disclosed by the retrieval: its stable `id`, the version disclosed, the `useUntil` it was given ([7.6](#76-use-until)), and `categories`, the categories the entry had when it was disclosed. It is also present on `context.created` and `context.revised` where the result disclosed the entry ([5.2.3](#523-create), [5.2.4](#524-revise)), rather than completion only ([5.6](#56-completion-and-response-disclosure)). Later recategorization does not change it. `provenance` is true where the disclosure carried provenance ([7.4.1](#741-provenance-on-request)), and omitted otherwise. Where a credential was disclosed in derived form, `revealed` names the evidence item by its index and lists the claims revealed ([14.9](#149-selective-disclosure)); it is omitted otherwise. The log names entries by their `id`, not by the `ref` the client received, because the log is the Context Subject's ([8.3](#83-access-to-the-audit-log)). The query text is not recorded: it can be as sensitive as the content it asks for.
 
@@ -2492,6 +2510,7 @@ For `conflict.detected`, `conflict.proposed`, and `conflict.resolved`, `entryId`
 | `directive.set`, `directive.removed` | `directiveId`, `action`, `effect`, `categories`, `operators`, `setBy` ([6.4](#64-directives)) |
 | `conflict.detected`, `conflict.resolved` | `transition` (resolved: `rejected`, `accepted`, or `superseded`, [4.7](#47-conflicts), [4.7.3](#473-resolution); `dismissed`, [4.7.3](#473-resolution); `ended`, [4.7](#47-conflicts); historical `asserter-superseded` records are preserved, but new replacement resolutions use `superseded`); `proposal` (resolved: true where the act followed a proposal, [4.7.4](#474-proposals)) |
 | `conflict.proposed` | `act`, `entry`, `weighed`, `proposedBy` ([4.7.4](#474-proposals)) |
+| `conflict.proposalDeclined` | `proposalEventId`, the `eventId` of the `conflict.proposed` event for the proposal declined; its `act`, `entry` and `proposedBy` ([4.7.4](#474-proposals)) |
 | `revocation.notified` | `outcome` (`delivered` or `abandoned`), `attempts`, `lastUseUntil` ([6.2.4](#624-when-notification-fails)) |
 
 New `context.created`/`context.revised` events for replacements MUST record every `supersedes` target in `data.supersedes`, including already-deprecated targets and targets whose visible status is masked. These are stable entry IDs in the person's audit, not Context Client refs; 17.7 limits delegated disclosure.
@@ -2614,6 +2633,8 @@ The base URL is implementation-defined. An implementation exposing the HTTP Bind
 | Hard delete ([5.4.2](#542-hard-deletion)) | Governance | DELETE | `/v2/entries/{entryId}?hardDelete=true` |
 | Confirm or reject ([3.8](#38-confirmation)) | Governance | POST | `/v2/entries/{entryId}/confirmation` |
 | Change categories ([4.2.1](#421-mutability)) | Governance | PUT | `/v2/entries/{entryId}/categories` |
+| Keep both ([4.7.3](#473-resolution)) | Governance | POST | `/v2/conflicts/keep-both` |
+| Decline a proposal ([4.7.4](#474-proposals)) | Governance | POST | `/v2/conflicts/proposal-decline` |
 | Principal policy access ([5.4.4](#544-principal-policy-access)) | Governance | GET, PUT | `/v2/entries/{entryId}/purposes` |
 | Issuer policy access ([5.2.9](#529-issuer-policy-access)) | Context | GET, PUT | `/v2/entries/{entryId}/use-policy/issuer` |
 | Import ([5.4.3](#543-import)) | Governance | POST | `/v2/import` |
@@ -2682,7 +2703,7 @@ Each item in `entries` is a disclosure where the caller is a Context Client ([7.
 
 ### 9.4.2 Get Entry
 
-`GET /v2/entries/{entryId}`, with the query parameters `purpose` (required, a purpose code), `purposeDescription` (optional), and `version` (optional), as defined in 5.2.2. Where the caller is a Context Client, the path segment is the entry's `ref` ([7.4](#74-disclosures-to-context-clients)); for a Management Client it is the entry's `id`. The same holds for every path below that names an entry.
+`GET /v2/entries/{entryId}`, with the query parameters `purpose` (a purpose code; required except on a management read), `purposeDescription` (optional), and `version` (optional), as defined in 5.2.2. Where the caller is a Context Client, the path segment is the entry's `ref` ([7.4](#74-disclosures-to-context-clients)); for a Management Client it is the entry's `id`. The same holds for every path below that names an entry.
 
 A Context Client asks for the entry by its `ref`:
 
@@ -2905,6 +2926,39 @@ If the requested export cannot faithfully represent an otherwise-included entry 
     { "disposition": "confirmed", "expectedVersion": 2 }
 
 The HCP Provider appends the confirmation record to the entry's current version ([3.8](#38-confirmation)) and applies the status transitions in 4.7.3. Response (200): the entry.
+
+A Management Client keeps both entries in a conflict ([4.7.3](#473-resolution)) with `POST /v2/conflicts/keep-both`, naming the two entries, in either order, each with the version the person was shown:
+
+**Request: Management Client → HCP Provider (HTTP)**
+
+    POST /v2/conflicts/keep-both HTTP/1.1
+    HCP-Version: 2.0-draft-4
+    Host: provider.example
+    Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
+    Content-Type: application/json
+
+    { "entries": [
+        { "entryId": "urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f", "expectedVersion": 2 },
+        { "entryId": "urn:uuid:2b8c6d4e-1f3a-4c5b-9d7e-8f0a1b2c3d4e", "expectedVersion": 1 } ] }
+
+Response (204), with no body.
+
+A Management Client declines a proposal ([4.7.4](#474-proposals)) with `POST /v2/conflicts/proposal-decline`, naming the two entries, in either order, and the proposal the person was shown, by its `eventId`:
+
+**Request: Management Client → HCP Provider (HTTP)**
+
+    POST /v2/conflicts/proposal-decline HTTP/1.1
+    HCP-Version: 2.0-draft-4
+    Host: provider.example
+    Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ…
+    Content-Type: application/json
+
+    { "entries": [
+        "urn:uuid:7d1e4b2a-0c9f-4a61-8e3d-5b6a7c8d9e0f",
+        "urn:uuid:2b8c6d4e-1f3a-4c5b-9d7e-8f0a1b2c3d4e" ],
+      "proposalEventId": "urn:uuid:c4d5e6f7-a8b9-4c0d-9e1f-2a3b4c5d6e7f" }
+
+Response (204), with no body.
 
 ### 9.4.10 Change Categories and Principal Policy Access
 
@@ -4171,7 +4225,7 @@ v1's matching rule — two entries with the same category and the same normalize
 
 ## 15.2 Candidates
 
-A candidate conflict is between an active `model-inferred` entry and an active entry that is `person-declared`, `issuer-attested`, or `model-inferred`: the pairs whose conflicts change status ([4.7](#47-conflicts)). Detection is symmetric and MUST be evaluated on every write, whichever of the two is written second. Under end-to-end encrypted storage, it is evaluated within the Context Subject's trust domain ([4.8](#48-encrypted-storage)).
+A candidate conflict is between a `model-inferred` entry and an entry that is `person-declared`, `issuer-attested`, or `model-inferred`, where each of the two is `active` or `conflicted`: the pairs whose conflicts change status ([4.7](#47-conflicts)). Conflicted entries are included so that a contradiction is recorded when it is written, rather than missed until a quarantined entry returns to `active`. Detection is symmetric and MUST be evaluated on every write, whichever of the two is written second. Under end-to-end encrypted storage, it is evaluated within the Context Subject's trust domain ([4.8](#48-encrypted-storage)).
 
 - The HCP Provider MUST apply a detection method — structural comparison, term overlap, semantic judgment, or any other — and MUST declare it in its discovery document as `conflict_detection` ([19](#19-discovery-document)). The set of values is open.
 - Where the method finds that the two entries cannot both be true, the HCP Provider MUST record a `contradicts` relationship between them ([4.2.3](#423-relationships)), with `assertedBy` naming the provider in the role `hcp-provider` ([3.9](#39-audit-participants)).
@@ -4184,6 +4238,14 @@ Which entry is set to `conflicted` once a conflict is asserted depends on standi
 ## 15.3 Re-evaluation
 
 Detection runs on every write, including a revision. Where a revision of an entry in a conflict means the method no longer finds the conflict, the HCP Provider removes the `contradicts` relationship it asserted, and the resolution rule in 4.7.3 applies: only an entry currently quarantined by that conflict may return to `active`, subject to other unresolved conflicts and lifecycle precedence; a deprecated target is not reactivated, and a `conflict.resolved` event is appended.
+
+**Return to active status.** An entry can become `active` without being written to: the Context Subject accepts it, the other entry in its conflict is rejected, withdrawn or revised ([4.7.3](#473-resolution)), or the suspension of its credential is lifted ([4.2.4](#424-status)). By whatever route an entry becomes `active`, the HCP Provider MUST evaluate it against its candidates ([15.2](#152-candidates)) before disclosing it to a Context Client. Until the evaluation is complete, including after a restart, the provider MUST NOT disclose it. A contradiction found is recorded, and its consequences follow ([4.7.2](#472-consequences)), as for one found on a write.
+
+**What evaluation leaves alone.**
+
+- A conflict that is already recorded and unresolved is not recorded a second time.
+- Where the Context Subject has kept both entries, or accepted one over the other, evaluation MUST NOT reopen the conflict between them until either is revised. The person may still change their mind ([4.7.3](#473-resolution)).
+- An entry is not newer because it was evaluated, or returned to `active`, later than another. Where the order of two entries from the same asserter matters, as when a proposal weighs `recency` ([4.7.4](#474-proposals)), it is the order of their `assertedAt` ([3.5](#35-provenance-layers)).
 # 16. Health and Education Context Profiles
 
 ## 16.1 Scope
@@ -4472,7 +4534,7 @@ Each capability below MUST be available through at least one modality the implem
 
 - The Context Subject can enumerate all stored entries, including those whose `record.status` is `conflicted`.
 - The Context Subject can correct their context through authorized content writes ([3.8](#38-confirmation), [4.2.6](#426-use-policy-and-permitted-purposes)). A correction to an issuer-attested entry is a separate person-declared assertion; it does not rewrite the issuer's attestation. The Context Subject can delete any entry and can request hard deletion ([5.4.2](#542-hard-deletion)).
-- The Context Subject can resolve a conflict by rejecting, accepting, or superseding an entry ([4.7.3](#473-resolution)).
+- The Context Subject can resolve a conflict by rejecting, accepting, or superseding an entry, or by keeping both where the conflict changed no status ([4.7.3](#473-resolution)), and can decline a proposal ([4.7.4](#474-proposals)).
 - The Authorizing Principal can enumerate and revoke all active grants, represented per 6.1.5, with the approved purposes shown ([6.1.5.2](#6152-purposes)) and any narrowing reflected per 6.1.5.1.
 - The Authorizing Principal can view the audit log ([8.3](#83-access-to-the-audit-log)), and the disclosure summary ([8.6](#86-disclosure-summary)).
 - The Authorizing Principal is told when a revocation notification could not be delivered, and when the client's copies stop being usable ([6.2.4](#624-when-notification-fails)).
@@ -4851,7 +4913,7 @@ Identifiers use the placeholder namespace ([1.7](#17-conformance-identifiers)). 
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry ([4.2](#42-entry)) | Not a processing requirement ([4.1.1](#411-processing-requirements)) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims ([18.1](#181-claims)) | Compared as exact strings; need not resolve ([1.7](#17-conformance-identifiers)) |
 
-**Core schemas.** Schemas for the applicable requests and results of query, get entry, create, revise, withdraw, reading one's own grant, reporting onward sharing, and issuer policy read/update ([5.2](#52-context-operations)), and of principal policy read/update, import, hard deletion, reading the audit log, listing grants, the disclosure summary, and the delegations list ([5.4.2](#542-hard-deletion), [5.4.3](#543-import), [5.4.4](#544-principal-policy-access), [8.3](#83-access-to-the-audit-log), [8.6](#86-disclosure-summary), [9.4.6](#946-grants), [9.4.7](#947-audit-log), [9.4.13](#9413-delegations)), plus the entry ([4.2](#42-entry), [11](#11-general-context-profile), [14](#14-vc-evidence-profile)), the export and import envelope ([5.4.1](#541-export), [5.4.3](#543-import)), the policy rule view ([5.2.9](#529-issuer-policy-access)), the disclosure ([7.4](#74-disclosures-to-context-clients)), the grant ([6.1.5](#615-grant-representation)), the delegation ([17.2](#172-delegations)), the standing rule ([6.3](#63-standing-rules)), the directive ([6.4](#64-directives)), the minimization report ([7.5](#75-reporting)), and the Core error ([5.5](#55-errors)), with HTTP problem details ([9.7](#97-errors)). Schemas are written in JSON Schema 2020-12, under a base that names the draft. They are open unless explicitly closed: they admit members this specification does not define, which an HCP Provider preserves ([A.3](#a3-extension-points)). Where a schema and the text of this specification differ, the text governs.
+**Core schemas.** Schemas for the applicable requests and results of query, get entry, create, revise, withdraw, reading one's own grant, reporting onward sharing, and issuer policy read/update ([5.2](#52-context-operations)), and of principal policy read/update, keeping both entries in a conflict, declining a proposal, import, hard deletion, reading the audit log, listing grants, the disclosure summary, and the delegations list ([4.7.3](#473-resolution), [4.7.4](#474-proposals), [5.4.2](#542-hard-deletion), [5.4.3](#543-import), [5.4.4](#544-principal-policy-access), [8.3](#83-access-to-the-audit-log), [8.6](#86-disclosure-summary), [9.4.6](#946-grants), [9.4.7](#947-audit-log), [9.4.13](#9413-delegations)), plus the entry ([4.2](#42-entry), [11](#11-general-context-profile), [14](#14-vc-evidence-profile)), the export and import envelope ([5.4.1](#541-export), [5.4.3](#543-import)), the policy rule view ([5.2.9](#529-issuer-policy-access)), the disclosure ([7.4](#74-disclosures-to-context-clients)), the grant ([6.1.5](#615-grant-representation)), the delegation ([17.2](#172-delegations)), the standing rule ([6.3](#63-standing-rules)), the directive ([6.4](#64-directives)), the minimization report ([7.5](#75-reporting)), and the Core error ([5.5](#55-errors)), with HTTP problem details ([9.7](#97-errors)). Schemas are written in JSON Schema 2020-12, under a base that names the draft. They are open unless explicitly closed: they admit members this specification does not define, which an HCP Provider preserves ([A.3](#a3-extension-points)). Where a schema and the text of this specification differ, the text governs.
 
 The completion-only result ([5.6](#56-completion-and-response-disclosure), [9.6](#96-idempotency)) is published as `operations/completion-result.json` and referenced by the create, revise, withdraw, issuer policy update and import result schemas. Unlike an ordinary extensible entry, it permits exactly its two fixed members. A result schema alone cannot prove that the operation committed, that the caller is authorized, or that the request permits this alternative: a dry-run import, hard deletion and principal policy update do not. Providers must enforce those operation and release rules separately.
 

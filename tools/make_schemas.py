@@ -130,7 +130,8 @@ provenance = obj({
     ['assertedBy', 'assertedAt', 'source', 'submittedByClient', 'authorizedUnder', 'recordedByProvider', 'recordedAt'],
     description='Who asserted, submitted, authorized, recorded and confirmed this version (3.5-3.8).')
 proposal = obj({'act': {'enum': ['reject', 'accept', 'supersede']}, 'entry': S, 'rationale': {'type': 'string', 'minLength': 1},
-                'weighed': arr(S, minItems=1), 'proposedBy': obj({'role': c('role'), 'id': S}, ['role', 'id']), 'proposedAt': DT},
+                'weighed': arr(S, minItems=1), 'proposedBy': obj({'role': c('role'), 'id': S}, ['role', 'id']), 'proposedAt': DT,
+                **({'eventId': c('urnUuid')} if D4 else {})},
                ['act', 'entry', 'rationale', 'weighed', 'proposedBy', 'proposedAt'],
                description='A proposal for resolving a conflict; it changes nothing until the Context Subject acts (4.7.4).')
 relationship = obj(dict({'type': c('relationshipType'), 'target': S, 'assertedBy': obj({'role': c('role'), 'id': S}, ['role', 'id']), 'recordedAt': DT},
@@ -277,9 +278,11 @@ def write_result(ordinary):
              '$comment': '5.6 and 9.6 govern when completion is permitted. Schema validity alone does not establish commit or authority; dry-run import and hard deletion do not gain this alternative.'}
             if D4 else ordinary)
 TS = DT
+MANAGEMENT_READ = "A Context Client must name a purpose. The schema cannot tell the caller's capacity, so it leaves purpose optional for a Management Client's management read; the text governs (5.2.1)."
 op('query-request', 'Query request', '5.2.1', {'type': 'object', 'properties': {
     'query': {'type': 'string', 'minLength': 1}, 'categories': arr(rc('category')), 'purpose': rc('purposeCode'),
-    'purposeDescription': S, 'maxEntries': {'type': 'integer', 'minimum': 1, 'default': 5}}, 'required': ['query', 'purpose']})
+    'purposeDescription': S, 'maxEntries': {'type': 'integer', 'minimum': 1, 'default': 5}}, 'required': ['query'] + ([] if D4 else ['purpose']),
+    **({'$comment': MANAGEMENT_READ} if D4 else {})})
 op('query-result', 'Query result', '5.2.1', {'type': 'object', 'properties': {
     'entries': arr(entry_or_disclosure, **({} if D4 else {'maxItems': 20})), 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'),
     'categoriesSearched': arr(rc('category')), 'timestamp': TS, **({'directives': arr(r('directive'))} if D3 else {})},
@@ -287,7 +290,8 @@ op('query-result', 'Query result', '5.2.1', {'type': 'object', 'properties': {
 named_entry = {'ref': {'type': 'string'}, 'entryId': rc('urnUuid')}
 op('get-entry-request', 'Get entry request', '5.2.2', {'type': 'object', 'properties': dict(named_entry, **{
     'purpose': rc('purposeCode'), 'purposeDescription': S, 'version': {'type': 'integer', 'minimum': 1}}),
-    'required': ['purpose'], '$comment': 'The HTTP Binding carries ref or entryId in the path (9.4.2); the MCP tool carries ref (10.3.2).'})
+    **({} if D4 else {'required': ['purpose']}),
+    '$comment': 'The HTTP Binding carries ref or entryId in the path (9.4.2); the MCP tool carries ref (10.3.2).' + (' ' + MANAGEMENT_READ if D4 else '')})
 op('get-entry-result', 'Get entry result', '5.2.2', {'type': 'object', 'properties': {
     'entry': entry_or_disclosure, 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'), 'timestamp': TS,
     **({'directives': arr(r('directive'))} if D3 else {})},
@@ -316,6 +320,14 @@ op('revise-request', 'Revise request', '5.2.4, 9.4.4', {'type': 'object', 'prope
     '$comment': 'A revision does not change subject or classification (5.2.4). The HTTP Binding names the entry in the path (9.4.4).'})
 op('revise-result', 'Revise result', '5.2.4, 5.6' if D4 else '5.2.4', write_result(entry_or_disclosure))
 op('withdraw-request', 'Withdraw request', '5.2.5', {'type': 'object', 'properties': dict(named_entry, reason={'type': 'string', 'minLength': 1}, **({'purpose': rc('purposeCode')} if D4 else {})), 'required': ['reason'] + (['purpose'] if D4 else [])})
+if D4:
+    op('keep-both-request', 'Keep both request', '4.7.3, 5.4, 9.4.9', {'type': 'object', 'properties': {
+        'entries': arr(obj({'entryId': rc('urnUuid'), 'expectedVersion': {'type': 'integer', 'minimum': 1}}, ['entryId', 'expectedVersion']),
+                       minItems=2, maxItems=2)},
+        'required': ['entries']})
+    op('decline-proposal-request', 'Decline proposal request', '4.7.4, 5.4, 9.4.9', {'type': 'object', 'properties': {
+        'entries': arr(rc('urnUuid'), minItems=2, maxItems=2), 'proposalEventId': rc('urnUuid')},
+        'required': ['entries', 'proposalEventId']})
 op('withdraw-result', 'Withdraw result', '5.2.5, 5.6, 9.4.5' if D4 else '5.2.5, 9.4.5', write_result({'type': 'object', 'properties': dict(named_entry, **{
     'status': {'const': 'deleted'}, 'hardDeleted': {'type': 'boolean'}, 'timestamp': TS}), 'required': ['status', 'timestamp'],
     ('oneOf' if D3 else 'anyOf'): [{'required': ['ref']}, {'required': ['entryId']}]}))
@@ -366,7 +378,7 @@ if D3:
 EVENTS = ['context.created', 'context.read', 'context.revised', 'context.recategorized', 'context.withdrawn', 'context.hardDeleted',
           'context.confirmed', 'context.exported', 'context.imported', 'context.expired', 'context.credentialStatus',
           'grant.issued', 'grant.revoked', 'grant.expired', *(['grant.narrowed'] if D4 else []), 'delegation.established', 'delegation.ended', 'rule.set', 'rule.removed',
-          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else []) + (['context.policyRead', 'revocation.notified'] if D4 else [])
+          'conflict.detected', 'conflict.resolved'] + (['context.restricted', 'conflict.proposed', 'directive.set', 'directive.removed', 'context.shared'] if D3 else []) + (['context.policyRead', 'revocation.notified', 'conflict.proposalDeclined'] if D4 else [])
 schema('audit-event', 'HCP audit event', 'One event in the Context Subject\'s audit log. Not listed in 25.2; offered for the conformance suite.', {
     'type': 'object',
     'properties': {
