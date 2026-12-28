@@ -63,6 +63,14 @@
           "items": {
             "$ref": "common.json#/$defs/governanceRecord"
           }
+        },
+        "processors": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/named"
+          },
+          "minItems": 1,
+          "description": "The operators of the processors the client may use under this grant (3.12, 6.1.5)."
         }
       },
       "required": [

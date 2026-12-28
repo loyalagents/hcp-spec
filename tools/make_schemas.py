@@ -682,6 +682,9 @@ if D4:
         '$comment': 'Shape only. Whether an attestation is in force (securing, status, operator, recognized scheme, validity) is established as 6.5.3 sets out.'}, '6.5.1')
     gov_list = arr(c('governanceRecord'))
     schemas['grant']['properties']['client']['properties']['governance'] = gov_list
+    # #56: the operators of the client's processors (3.12), shown at approval.
+    schemas['grant']['properties']['client']['properties']['processors'] = arr(c('named'), minItems=1,
+        description='The operators of the processors the client may use under this grant (3.12, 6.1.5).')
     rule = schemas['standing-rule']
     rule['properties']['governance'] = obj({'schemes': arr(URI, minItems=1, uniqueItems=True), 'verification': {'const': 'independently-verified'}},
                                            ['schemes'], additionalProperties=False)
