@@ -27,6 +27,13 @@
           "items": {
             "$ref": "governance-attestation.json"
           }
+        },
+        "processors": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/named"
+          },
+          "minItems": 1
         }
       },
       "required": [

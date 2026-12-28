@@ -694,7 +694,9 @@ if D4:
     disc = schemas['discovery']['properties']
     disc['governance_attestations'] = obj({'schemes': arr(obj({'id': URI, 'name': {'type': 'string', 'minLength': 1}}, ['id', 'name']), minItems=1)},
                                           ['schemes'])
-    disc['provider_operator'] = obj({'id': S, 'name': S, 'governance': arr(ref('governance-attestation'))}, ['id', 'name'])
+    disc['provider_operator'] = obj({'id': S, 'name': S, 'governance': arr(ref('governance-attestation')),
+                                     # #115: the operators of the provider's processors (3.2.4).
+                                     'processors': arr(c('named'), minItems=1)}, ['id', 'name'])
     schemas['operations/import-result']['anyOf'][0]['properties']['notApplied']['items']['properties']['reason']['enum'].append('not-evaluable')
 
 # Draft 4 grants batch (#96): the provider's maximum on a grant's entry ceiling.
