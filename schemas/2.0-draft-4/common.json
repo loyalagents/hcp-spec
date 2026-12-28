@@ -608,6 +608,40 @@
       "type": "string",
       "minLength": 1,
       "description": "Opaque change token for one version and rule, including absence (5.2.9). Not a hash of current values; it must not reveal activity outside this rule."
+    },
+    "governanceRecord": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scheme": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
+        },
+        "verification": {
+          "enum": [
+            "self-declared",
+            "independently-verified"
+          ]
+        },
+        "actsFor": {
+          "enum": [
+            "context-subject",
+            "requesting-party",
+            "organization"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "scheme",
+        "verification",
+        "actsFor"
+      ],
+      "description": "A governance attestation in force, as recorded on a grant or an audit event (6.5.5)."
     }
   }
 }

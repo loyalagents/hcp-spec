@@ -862,6 +862,33 @@ if D4:
                       'subjects': ['did:example:subject-a3f9'], 'auditKept': False, 'dryRun': True}),
           'import result reports a directive not applied under categoryMap, the subjects and auditKept (#24, #21, #26)')
 
+# Draft 4 batch 4 (#76, #77): governance attestations.
+if D4:
+    attestation = {'@context': ['https://www.w3.org/ns/credentials/v2'], 'id': 'urn:uuid:5f0c2b1a-9d8e-4c7b-a6f5-e4d3c2b1a0f9',
+                   'type': ['VerifiableCredential', 'HCPGovernanceAttestation'], 'issuer': 'https://verifier.example',
+                   'validFrom': '2026-12-01T00:00:00Z', 'validUntil': '2027-12-01T00:00:00Z',
+                   'credentialSubject': {'id': 'https://operator.example', 'role': 'client-operator', 'scheme': 'https://scheme.example/duties',
+                                         'verification': 'independently-verified', 'actsFor': 'context-subject'}}
+    v = validator('governance-attestation')
+    check(v.is_valid(attestation), 'governance attestation shape (#76)')
+    for role, acts, ok in (('client-operator', 'requesting-party', True), ('client-operator', 'organization', False),
+                           ('provider-operator', 'organization', True), ('provider-operator', 'requesting-party', False)):
+        x = copy.deepcopy(attestation); x['credentialSubject'].update(role=role, actsFor=acts)
+        check(v.is_valid(x) == ok, f'{role} acting for {acts}: {"accepted" if ok else "rejected"} (#76, #77)')
+    v = validator('standing-rule')
+    rule = {'ruleId': 'urn:uuid:3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', 'effect': 'deny',
+            'governance': {'schemes': ['https://scheme.example/duties'], 'verification': 'independently-verified'},
+            'categories': ['health_context'], 'setBy': 'context-subject', 'createdAt': '2026-12-22T12:00:00Z'}
+    check(v.is_valid(rule), 'a standing rule may name only a governance requirement (#76)')
+    check(not v.is_valid({**rule, 'governance': {'schemes': ['https://scheme.example/duties'], 'verification': 'self-declared'}}),
+          'a standing rule requires independent verification or says nothing (#76)')
+    record = {'id': attestation['id'], 'scheme': 'https://scheme.example/duties', 'verification': 'independently-verified', 'actsFor': 'context-subject'}
+    v = validator('audit-event', '#/$defs/storedEvent')
+    event = {'eventId': 'urn:uuid:11111111-1111-4111-8111-111111111112', 'eventType': 'context.read', 'timestamp': '2026-12-22T12:00:00Z',
+             'participants': {'initiator': {'role': 'context-client', 'id': 'https://client.example'},
+                              'clientOperator': {'id': 'https://operator.example', 'governance': [record]}, 'provider': {'id': 'https://provider.example'}}}
+    check(v.is_valid(event), 'an audit event records the attestation in force (#76)')
+
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)
 print('ALL PASS' if not fails else f'{len(fails)} FAIL')

@@ -41,6 +41,12 @@
               "properties": {
                 "id": {
                   "type": "string"
+                },
+                "governance": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.json#/$defs/governanceRecord"
+                  }
                 }
               },
               "required": [

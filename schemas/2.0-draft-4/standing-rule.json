@@ -41,6 +41,28 @@
         "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
       },
       "minItems": 1
+    },
+    "governance": {
+      "type": "object",
+      "properties": {
+        "schemes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "verification": {
+          "const": "independently-verified"
+        }
+      },
+      "required": [
+        "schemes"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -58,6 +80,11 @@
     {
       "required": [
         "requires"
+      ]
+    },
+    {
+      "required": [
+        "governance"
       ]
     }
   ]

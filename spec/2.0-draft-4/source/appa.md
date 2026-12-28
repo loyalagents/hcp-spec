@@ -56,7 +56,7 @@ No vocabulary is registered for `classification.dimension` (4.2), `record.metada
 
 ## A.2 Published Artifacts
 
-Δ CHANGED (v2-draft-4) --- Draft 4 schema identifiers and completion-only results; policy operations, import envelopes and the distinct stored-event validation target (#49, #38). Results of hard deletion, reading the audit log and listing grants (#60, #61).
+Δ CHANGED (v2-draft-4) --- Draft 4 schema identifiers and completion-only results; policy operations, import envelopes and the distinct stored-event validation target (#49, #38). Results of hard deletion, reading the audit log and listing grants (#60, #61). The governance attestation schema (#76).
 
 Identifiers use the placeholder namespace (1.7). Dates are given in each draft's memo, not here.
 
@@ -64,7 +64,7 @@ Identifiers use the placeholder namespace (1.7). Dates are given in each draft's
 |----------------------------|-------------------------------------------|----------------------------------------------|---------------------------------------------------|
 | Entry JSON Schema | https://hcp.example/schemas/2.0-draft-4/entry.json | Validating entries (4.1.1, 11.1) | The suite's first function depends on it (20) |
 | Core schemas | https://hcp.example/schemas/2.0-draft-4/ | The MCP tools' `inputSchema` and `outputSchema` (10.3) | Schemas for applicable requests and results (5) |
-| Audit event and discovery schemas | https://hcp.example/schemas/2.0-draft-4/audit-event.json, .../discovery.json | Testing stored audit events and authorized summary views (8.2, 17.7), and the discovery document (19) | Schema alternatives do not establish disclosure authority; used by the conformance suite (20) |
+| Audit event, discovery and governance attestation schemas | https://hcp.example/schemas/2.0-draft-4/audit-event.json, .../discovery.json, .../governance-attestation.json | Testing stored audit events and authorized summary views (8.2, 17.7), and the discovery document (19) | Schema alternatives do not establish disclosure authority; used by the conformance suite (20) |
 | Problem-type namespace | https://hcp.example/problems/ | HTTP error responses (9.7) | The type names are normative here and testable without the namespace resolving |
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry (4.2) | Not a processing requirement (4.1.1) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims (18.1) | Compared as exact strings; need not resolve (1.7) |
@@ -157,3 +157,27 @@ A custom value at any extension point below MUST be an absolute URI under a doma
 | Grant restriction (`narrowedTo` key) | URI | Rejected at issuance; a provider that cannot enforce it treats the detail as reaching no entry (fails closed) | 6.1.5.1 |
 | Purpose code | URI | Accepted; its description is what the person is shown | 6.1.5.2 |
 | Relevance method, conflict detection method | Any string | Declarative only; carries no behavior a client relies on | 7.3, 15.2 |
+
+# Appendix B. Recognizing a Governance Scheme (Informative)
+
+Δ NEW (v2-draft-4) --- A procedural test a provider may use when deciding which governance schemes to recognize (#78). From the GliaNet comments on Draft 3 (Richard Whitt, Nov 20, 2026).
+
+This appendix is informative. An HCP Provider that supports governance attestations decides which schemes it recognizes, and lists them in its discovery document (6.5.2, 19.3). HCP endorses no scheme and does not judge what any scheme's duties say. The test below looks only at how a scheme is constituted, so that a provider can apply it in the same way to any scheme.
+
+## B.1 The Test
+
+Δ NEW (v2-draft-4) --- The test (#78).
+
+A scheme passes where:
+
+1. **Its duties are published,** in a form a person can read and in a form a machine can read.
+2. **A legal entity owes them.** The scheme names an entity that owes those duties to the Context Subject, under a contract or a direct undertaking.
+3. **Conduct is checked over time.** The scheme provides for independent verification of that entity's conduct over a stated period, with revocation that a provider can check (14.7).
+
+## B.2 Using the Test
+
+Δ NEW (v2-draft-4) --- What the test does and does not settle (#78).
+
+- A provider may recognize a scheme that does not pass, and may decline one that does. The test is a way of explaining the decision, not a condition of conformance.
+- The test says nothing about whether a particular operator keeps its duties. That is the scheme's work, and the attestation's `verification` says only whether someone other than the operator issued it (6.5.1).
+- A scheme that passes can still be weak in substance. A person who relies on a scheme is better served by reading its published duties than by the fact that a provider recognizes it.

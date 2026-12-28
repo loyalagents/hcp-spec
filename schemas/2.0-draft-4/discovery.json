@@ -14,7 +14,25 @@
       "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
     },
     "provider_operator": {
-      "$ref": "common.json#/$defs/named"
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "governance": {
+          "type": "array",
+          "items": {
+            "$ref": "governance-attestation.json"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
     },
     "conformsTo": {
       "type": "array",
@@ -270,6 +288,36 @@
     "max_document_bytes": {
       "type": "integer",
       "minimum": 1
+    },
+    "governance_attestations": {
+      "type": "object",
+      "properties": {
+        "schemes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "schemes"
+      ]
     }
   },
   "required": [

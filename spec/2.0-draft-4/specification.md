@@ -400,6 +400,7 @@ The Client Operator is the organization or person accountable for an HCP Client.
 - A person MAY be the Client Operator or the Provider Operator of a client or provider they run for themselves. A person who is both may claim the First-Party Profile ([12.1](#121-scope)).
 - Registration MAY be completed at the first approval, provided everything 6.1.6 lists is shown before the approving act. The client's name, and the Client Operator's identifier and name, MUST NOT come from the grant request: they come from an earlier registration, the HCP Provider's own configuration, or a client metadata document the provider fetched from the address the client identifier names ([21.7](#217-discovery-and-identity)). Declarations — `claims`, `legalRetention` and a notification endpoint — MAY come from the request; they are recorded and shown as the client's own declarations.
 - The discovery document MUST identify the Provider Operator ([19](#19-discovery-document)).
+- Either operator MAY hold a governance attestation: a credential stating that it is bound under a governance scheme, and in what capacity it acts ([6.5](#65-governance-attestations)).
 
 ### 3.2.9 How Each Role Is Identified
 
@@ -412,8 +413,8 @@ The Client Operator is the organization or person accountable for an HCP Client.
 | Authorization Service | The authorization evidence the HCP Provider accepts from it |
 | Context Asserter | Recorded with an assurance level ([3.6](#36-asserter-assurance)) |
 | Requesting Party | Bound into the grant at approval ([3.4](#34-the-grant-binds-the-actors)) |
-| Client Operator | Client registration |
-| Provider Operator | The discovery document |
+| Client Operator | Client registration, with any governance attestation ([6.5.3](#653-checking-a-client-operators-attestation)) |
+| Provider Operator | The discovery document, with any governance attestation ([6.5.7](#657-the-provider-operators-attestation)) |
 
 ### 3.2.10 Relationship to Other Standards (Informative)
 
@@ -539,7 +540,7 @@ Each audit event identifies its participants in a `participants` block, which re
 
 `initiator.role` is one of `management-client`, `context-client`, `authorization-service`, or `hcp-provider`.
 
-- `initiator` and `provider` are always present. Where the initiator is an HCP Client, `clientOperator` is present.
+- `initiator` and `provider` are always present. Where the initiator is an HCP Client, `clientOperator` is present, with the operator's governance attestations in force at a provider that supports them ([6.5.5](#655-recording)).
 - `requestingParty`, `authorizingPrincipal`, and `retrievalId` are present wherever the event concerns a grant or a disclosure.
 - `model` is present where the initiating client identifies the model that constructed the request. It never replaces the client.
 - An event with no initiating client, such as a grant expiring or a conflict being detected, names the Authorization Service or the HCP Provider as initiator. No event names "system".
@@ -1630,7 +1631,7 @@ Result:
 |------------------|------------------------------------------------------------------|
 | `outcomes` | One for each current entry in the export, with the entry's `id` and its `outcome`: `imported`; `converted` (a v1 entry, converted under 4.3); `skipped`; or `rejected`. A `skipped` or `rejected` outcome carries a `reason` from the table below, and MAY carry `detail`, text that explains it. Where the `id` is already held, it also carries `heldVersion` and `incomingVersion`. Supplied historical versions take the outcome of their entry. |
 | `subjects` | Every distinct subject identifier in the export: in its envelope, its entries and their supplied versions |
-| `notApplied` | Each standing rule and directive in the export that was not applied, with its `kind`, its `id` in the export, and a `reason`: `out-of-scope` or `category-mapped` (below) |
+| `notApplied` | Each standing rule and directive in the export that was not applied, with its `kind`, its `id` in the export, and a `reason`: `out-of-scope`, `category-mapped` or `not-evaluable` (below, [6.5.6](#656-standing-rules-that-require-an-attestation)) |
 | `auditKept` | Where the export carried an `audit` member: whether the provider kept its events (below) |
 | `dryRun` | True for a dry run |
 
@@ -1667,7 +1668,7 @@ Requirements:
 - An entry whose content is a credential is verified again under the VC Evidence Profile, with its status ([14.6](#146-ingest), [14.7](#147-credential-status)). One that fails is rejected (`credential-invalid`). A supporting credential is verified again and its `verification` recorded anew ([14.8](#148-supporting-credentials)).
 - The HCP Provider MUST NOT silently re-categorize an imported entry: because `classification.categories` governs which grants reach the entry ([4.2.1](#421-mutability)), assigning a different category on import changes what the Authorizing Principal's existing and future grants mean. An entry with a category the provider does not hold is rejected, unless `categoryMap` replaces each such category, or the category registry maps it to one the provider holds ([4.5](#45-category-vocabulary)). Each replacement is recorded as a `context.recategorized` event naming the prior and new categories, exactly as for any other change of categories ([4.2.1](#421-mutability)).
 - Imported relationships are preserved as recorded history, not freshly asserted by the importing Management Client. Their recorded initiators and times are preserved; 4.2.3's fresh-assertion rules do not apply. Historical links alone MUST NOT replay supersession, policy inheritance or conflict-quarantine effects. Required provider conflict detection ([15](#15-memory-manager-profile)) still evaluates the imported content independently and may assert a new conflict; it is not a replay of an incoming link. For delegated import, all effects required by that detection must pass the peer-scope checks in 17.4 before that entry commits, or the affected entry is opaquely rejected without those effects.
-- Standing rules in the export are applied as the Context Subject's own ([6.3](#63-standing-rules)). Where `categoryMap` replaces a category, a standing rule naming it is applied with the replacement in its place: a rule only withholds, so the mapped entries stay within its reach, and reaching context already held under the replacement only narrows. A directive naming a replaced category is not applied, because carrying it over could widen what it permits for context already held under the replacement ([6.4](#64-directives)). It is reported with the reason `category-mapped`, and the Context Subject may set it again. In a delegate's import, only the standing rules and directives the delegate could have set are applied, recorded as set by the delegate ([17.4](#174-scope-and-grants-under-a-delegation)); the rest are reported with the reason `out-of-scope`. The result reports each one not applied in `notApplied`, with its kind, its identifier in the export, and the reason; a person's protections are never dropped without a report. Delegations in the export are not established; the Management Client shows them to the Context Subject as a record ([17.2](#172-delegations)).
+- Standing rules in the export are applied as the Context Subject's own ([6.3](#63-standing-rules)). Where `categoryMap` replaces a category, a standing rule naming it is applied with the replacement in its place: a rule only withholds, so the mapped entries stay within its reach, and reaching context already held under the replacement only narrows. A directive naming a replaced category is not applied, because carrying it over could widen what it permits for context already held under the replacement ([6.4](#64-directives)). It is reported with the reason `category-mapped`, and the Context Subject may set it again. In a delegate's import, only the standing rules and directives the delegate could have set are applied, recorded as set by the delegate ([17.4](#174-scope-and-grants-under-a-delegation)); the rest are reported with the reason `out-of-scope`. A standing rule that names a governance attestation this provider cannot evaluate is not applied, and is reported with the reason `not-evaluable` ([6.5.6](#656-standing-rules-that-require-an-attestation)). The result reports each one not applied in `notApplied`, with its kind, its identifier in the export, and the reason; a person's protections are never dropped without a report. Delegations in the export are not established; the Management Client shows them to the Context Subject as a record ([17.2](#172-delegations)).
 - The HCP Provider MUST append one `context.imported` event for each import other than a dry run, listing the entries and their outcomes and the subject identifiers associated ([8.1](#81-required-log-events), [8.2](#82-log-entry-structure)). It also appends a `rule.set` or `directive.set` event for each standing rule and directive the import applies ([6.3](#63-standing-rules), [6.4](#64-directives)), so that the Context Subject's log shows them like any other.
 
 **Entries already held.** An entry's `id` names the same entry wherever it is held, but its version numbers are not proof of ancestry: two providers holding the same version can each revise it, and both produce the next number. Import therefore decides by comparing what it is given with what is held:
@@ -1861,7 +1862,8 @@ HCP defers to OAuth 2.0 for the authorization mechanism ([I9](introduction.md#i9
         "name": "{name the person can recognize}",
         "operator": { "id": "{operator-identifier}", "name": "{organization name}" },
         "legalRetention": { "record": "{the record kept}", "obligation": "{the law or rule}", "period": "{how long}" },
-        "claims": ["{client conformance identifier}"]
+        "claims": ["{client conformance identifier}"],
+        "governance": [ { "id": "{attestation id}", "scheme": "{scheme URI}", "verification": "self-declared | independently-verified", "actsFor": "context-subject | requesting-party" } ]
       },
       "requestingParty": { "type": "person | organization", "id": "{identifier}", "name": "{name}" },
       "access": [
@@ -1889,6 +1891,7 @@ HCP defers to OAuth 2.0 for the authorization mechanism ([I9](introduction.md#i9
 | `client.name` | MUST be a name the person can recognize. A grant list presenting only opaque client identifiers does not satisfy 18. |
 | `client.legalRetention` | Present only where the client declared at registration that the law requires it to keep what it receives in a record ([6.2.5](#625-copies-kept-under-a-legal-obligation)) |
 | `client.claims` | The client conformance claims the client declared at registration ([18.1](#181-claims)). Absent where it declared none. |
+| `client.governance` | The Client Operator's governance attestations in force at approval, at a provider that supports them ([6.5.5](#655-recording)). An empty list where none was in force. Absent at a provider that does not support them. |
 | `access` | What the grant authorizes: one or more authorization details, each naming `actions`, `categories`, and the `purposes` the person approved for them ([6.1.5.2](#6152-purposes)), and optionally `narrowedTo` ([6.1.5.1](#6151-narrowed-grants)). `provenance` is an action only alongside `read`: it adds provenance to what the client reads ([7.4.1](#741-provenance-on-request)). The type identifies the HCP authorization detail; under the OAuth Interop Profile it is an RFC 9396 authorization detail ([13.3](#133-grant-request)). |
 | `access[].onwardSharing` | Present only where the Authorizing Principal elected onward sharing for the detail ([6.1.4](#614-grant-distinction-temporary-vs-persistent)); it lets the client share under 3.12. A client asks for it by including the member in the detail it requests. It MAY be present only in a detail that includes `read` and all of whose categories have a default sensitivity of Low ([4.5](#45-category-vocabulary)); an Authorization Service MUST reject any other request for it with invalid request ([5.5](#55-errors)). `domains`, where present, limits it to organizations at those DNS domains, identified as 3.12 describes, as the Authorizing Principal chose. `notTo` is set by the HCP Provider: each operator that a standing rule denies any of the detail's categories ([6.3](#63-standing-rules)), kept current as rules change. Any person-facing presentation of the grant ([18](#18-conformance-claims-and-packages)) MUST show it. |
 | `scopes` | Derived from `access`, in the form specified in 6.1.1, for display and for clients that use scope strings. It MUST NOT grant anything `access` does not. |
@@ -1969,7 +1972,7 @@ Authorization MUST NOT be inferred from authentication. The existence of an auth
 Where a redirect-based OAuth flow is used, this separation is structural: the Authorizing Principal leaves the client, authorizes, and returns. Where grants are obtained through another authenticated channel — an in-application session, a messaging interface, an LLM-mediated dialogue — the separation MUST be preserved explicitly:
 
 - The Authorizing Principal MUST perform an affirmative act to create a grant, distinct from any act by which they authenticated.
-- Before that act, the Authorizing Principal MUST be told which categories are requested, each as the HCP Provider describes it ([4.5](#45-category-vocabulary)), which actions are permitted on them, the purposes for which they are requested ([6.1.5.2](#6152-purposes)), the longest time a disclosed copy may be used ([7.6](#76-use-until)), whether the grant is temporary or persistent, when it expires, the HCP Client and its Client Operator ([3.2.8](#328-client-operator-and-provider-operator)), the Requesting Party where it differs from the Context Subject ([3.4](#34-the-grant-binds-the-actors)), and, where the client declared one, the record the law requires it to keep and that revoking will not remove what it has kept there ([6.2.5](#625-copies-kept-under-a-legal-obligation)). Where a standing rule excludes a requested category, they MUST be told so ([6.3](#63-standing-rules)). Where a detail includes `provenance`, they MUST be told, as a separate item, that the client will see which apps and organizations contributed each entry ([7.4.1](#741-provenance-on-request)). Where a detail includes `policy`, they MUST be told, as a separate item, that the client may inspect and narrow the restrictions it set as issuer on entries it attested ([5.2.9](#529-issuer-policy-access)). They MUST be told whether the client has claimed to follow their directives ([6.4](#64-directives)). Where the request asks for onward sharing, they MUST be told so, and it is elected as 6.1.4 requires.
+- Before that act, the Authorizing Principal MUST be told which categories are requested, each as the HCP Provider describes it ([4.5](#45-category-vocabulary)), which actions are permitted on them, the purposes for which they are requested ([6.1.5.2](#6152-purposes)), the longest time a disclosed copy may be used ([7.6](#76-use-until)), whether the grant is temporary or persistent, when it expires, the HCP Client and its Client Operator ([3.2.8](#328-client-operator-and-provider-operator)), the Requesting Party where it differs from the Context Subject ([3.4](#34-the-grant-binds-the-actors)), and, where the client declared one, the record the law requires it to keep and that revoking will not remove what it has kept there ([6.2.5](#625-copies-kept-under-a-legal-obligation)). Where a standing rule excludes a requested category, they MUST be told so ([6.3](#63-standing-rules)). Where a detail includes `provenance`, they MUST be told, as a separate item, that the client will see which apps and organizations contributed each entry ([7.4.1](#741-provenance-on-request)). Where a detail includes `policy`, they MUST be told, as a separate item, that the client may inspect and narrow the restrictions it set as issuer on entries it attested ([5.2.9](#529-issuer-policy-access)). They MUST be told whether the client has claimed to follow their directives ([6.4](#64-directives)). At a provider that supports governance attestations, they MUST be told what 6.5.4 requires. Where the request asks for onward sharing, they MUST be told so, and it is elected as 6.1.4 requires.
 - The act MUST be recorded as a `grant.issued` event, carrying in detail the modality through which it was obtained and the strength of the authentication behind it, as `acr` (OpenID Connect Core 1.0).
 - Before a grant reaches a High-sensitivity category ([4.5](#45-category-vocabulary)), the Authorization Service SHOULD require more than a sign-on through a messaging application alone ([21.3](#213-grants)).
 - The categories, actions, or purposes of an existing grant MUST NOT be widened without a further affirmative act meeting the same requirements. A client requiring additional categories obtains a new grant or replaces the existing one.
@@ -2084,6 +2087,7 @@ A grant governs one client. A standing rule governs every grant: "never give my 
       "effect": "deny",
       "operators": ["{DNS domain | operator identifier}"],
       "requires": ["{client conformance identifier}"],
+      "governance": { "schemes": ["{scheme URI}"], "verification": "independently-verified" },
       "categories": ["{category}"],
       "setBy": "{context-subject | delegation id}",
       "createdAt": "{date-time}"
@@ -2093,8 +2097,9 @@ A grant governs one client. A standing rule governs every grant: "never give my 
 |--------------|------------------------------------------------------------------|
 | `ruleId` | Stable for the life of the rule |
 | `effect` | `deny`, the only effect in this draft. A standing rule never widens access. |
-| `operators` | The Client Operators ([3.2.8](#328-client-operator-and-provider-operator)) the rule applies to. Absent means every operator, and is allowed only with `requires`. A DNS domain matches every operator whose identifier's host is that domain or a subdomain of it; any other value matches one operator identifier exactly. |
+| `operators` | The Client Operators ([3.2.8](#328-client-operator-and-provider-operator)) the rule applies to. Absent means every operator, and is allowed only with `requires` or `governance`. A DNS domain matches every operator whose identifier's host is that domain or a subdomain of it; any other value matches one operator identifier exactly. |
 | `requires` | Client conformance claims ([18.1](#181-claims)). Where present, the rule denies only clients of the named operators that do not make every claim listed: "only apps that follow my directives may read my health context." |
+| `governance` | The governance attestation the named operators must hold: under one of `schemes`, and, where `verification` is given, `independently-verified` ([6.5.6](#656-standing-rules-that-require-an-attestation)) |
 | `categories` | The categories the rule applies to. Absent means every category, held now or later: the rule applies across all of the person's context. |
 | `setBy` | Set by the HCP Provider: `context-subject`, or the `delegationId` of the delegate who set it ([17.2](#172-delegations)) |
 | `createdAt` | Set by the HCP Provider |
@@ -2148,6 +2153,94 @@ Requirements:
 - **The claim.** A client declares the claim at registration, and the grant records it in `client.claims` ([6.1.5](#615-grant-representation)). Before approving a grant, the Authorizing Principal is told whether the client has made it ([6.1.6](#616-authorization-is-distinct-from-authentication)). A standing rule can deny every client that has not ([6.3](#63-standing-rules)).
 - **What the provider can and cannot see.** The HCP Provider cannot observe what a client does with a directive. A claim is a declaration, as a purpose is ([6.1.5.2](#6152-purposes)), and the audit log records which directives each result carried ([8.2](#82-log-entry-structure)). Third-party attestation of client claims is later work ([P1.4](path-to-v2-final.md#p14-later)).
 - Directives are part of the Context Subject's export ([5.4.1](#541-export)). An import ([5.4.3](#543-import)) brings them with it, except a directive naming a category the import replaces, which is reported and not applied.
+
+## 6.5 Governance Attestations
+
+A grant names the Client Operator accountable for a client ([3.2.8](#328-client-operator-and-provider-operator)), and the person is told its name. It does not show whether that operator has accepted obligations toward the person, or who checks that it keeps them. A governance attestation shows this. It is a Verifiable Credential stating that an operator is bound under a governance scheme: a published set of duties, owed to the people whose context the operator handles, and a way of checking over time that the operator keeps them. Fiduciary governance schemes are one kind ([I4](introduction.md#i4-roles-and-where-hcp-sits), [I10](introduction.md#i10-related-work)).
+
+HCP carries the attestation, checks the credential, and shows it. It does not define any scheme's duties, does not endorse any scheme, and does not check that an operator keeps its duties: that is the scheme's work. Appendix B describes a procedural test that a provider can use when deciding which schemes to recognize; it is informative.
+
+### 6.5.1 The Attestation
+
+**Credential: issuer → Client Operator or Provider Operator**
+
+    {
+      "@context": ["https://www.w3.org/ns/credentials/v2"],
+      "id": "urn:uuid:{attestation-uuid}",
+      "type": ["VerifiableCredential", "HCPGovernanceAttestation"],
+      "issuer": "{issuer identifier}",
+      "validFrom": "{date-time}",
+      "validUntil": "{date-time}",
+      "credentialSubject": {
+        "id": "{operator identifier}",
+        "role": "client-operator | provider-operator",
+        "scheme": "{scheme URI}",
+        "verification": "self-declared | independently-verified",
+        "actsFor": "context-subject | requesting-party | organization"
+      },
+      "credentialStatus": { },
+      "proof": { }
+    }
+
+| Member | Rule |
+|------------------|------------------------------------------------------------------|
+| `credentialSubject.id` | The operator's identifier, as registration ([3.2.8](#328-client-operator-and-provider-operator)) or the discovery document ([19](#19-discovery-document)) gives it |
+| `role` | Which operator the attestation concerns |
+| `scheme` | The scheme the operator is bound under, compared as an exact string |
+| `verification` | `self-declared` where the operator issued the attestation about itself; `independently-verified` where a party other than the operator issued it, having checked the operator under the scheme. An attestation whose `issuer` is the operator is `self-declared`, whatever it states. |
+| `actsFor` | The operator's capacity. For a Client Operator: `context-subject`, where the client acts for the person whose context it receives, or `requesting-party`, where it acts for another Requesting Party ([3.2.7](#327-requesting-party)). For a Provider Operator: `context-subject`, where it holds the context for the people it describes, or `organization`, where it holds it for an organization, such as an employer for its staff ([G5.5](guides.md#g55-the-workplace)). |
+
+`HCPGovernanceAttestation` is distinct from an `issuer-attested` entry ([4.4](#44-declaration-types)) and from an attestation authorization ([14.10](#1410-attestation-authorizations)). It says nothing about any entry.
+
+### 6.5.2 Support
+
+Support for governance attestations is optional, and a provider that ignores them remains conformant. An HCP Provider that supports them:
+
+- declares so in its discovery document, as `governance_attestations`, listing the schemes it recognizes ([19.3](#193-members)). Which schemes it recognizes is its own decision; HCP endorses none (Appendix B);
+- supports them completely: it checks them ([6.5.3](#653-checking-a-client-operators-attestation)), shows them at approval ([6.5.4](#654-at-approval)), records them ([6.5.5](#655-recording)), and evaluates standing rules that name them ([6.5.6](#656-standing-rules-that-require-an-attestation)).
+
+A provider that does not support them shows nothing about them at approval, and refuses a standing rule that names one ([6.5.6](#656-standing-rules-that-require-an-attestation)).
+
+### 6.5.3 Checking a Client Operator's Attestation
+
+A client presents its operator's attestations in its registration metadata, as `hcp_governance_attestations`, a list of credentials. The HCP Provider holds them and treats an attestation as in force only while all of the following hold:
+
+- Its securing mechanism verifies ([14.5](#145-securing-credentials)), and its status, where it names one, shows it neither revoked nor suspended ([14.7](#147-credential-status)). The provider applies these two sections to the attestation without claiming the VC Evidence Profile.
+- Its `credentialSubject.id` is the Client Operator's identifier from registration, and its `role` is `client-operator`.
+- Its `scheme` is one the provider lists in `governance_attestations`.
+- It is within its `validFrom` and `validUntil`.
+
+The provider establishes status from a cached status list no older than `credential_status_interval`: at most 24 hours, or 1 hour under the Health Context Profile ([14.7](#147-credential-status), [16.2](#162-health-context-profile)). Where it cannot establish status within that interval, the attestation is not in force until it can. An attestation that cannot be checked is never shown or treated as in force.
+
+### 6.5.4 At Approval
+
+At a provider that supports governance attestations, the Authorizing Principal is told before the approving act, as part of 6.1.6, either:
+
+- for each attestation in force: the scheme, as the provider names it, whether it is `self-declared` or `independently-verified`, and the capacity in which the operator acts; or
+- that the Client Operator has no governance attestation in force.
+
+Both states are shown, so that an operator with none is not presented the same way as one with an attestation. A provider that does not support governance attestations says nothing about them.
+
+### 6.5.5 Recording
+
+- The grant records, in `client.governance`, each attestation in force at approval: its `id`, `scheme`, `verification` and `actsFor` ([6.1.5](#615-grant-representation)). The record states what was shown; it is not renewed. Whether an attestation is in force later is established afresh where it matters ([6.5.6](#656-standing-rules-that-require-an-attestation)).
+- Each audit event whose `clientOperator` is present records, in `clientOperator.governance`, the attestations in force when the event was appended, in the same form ([3.9](#39-audit-participants), [8.2](#82-log-entry-structure)).
+
+### 6.5.6 Standing Rules That Require an Attestation
+
+A standing rule MAY name `governance`: the schemes, and optionally the `verification`, that an attestation must meet. It then denies the named operators' clients, or every client where `operators` is absent, unless the Client Operator holds an attestation in force that is under one of those schemes and, where `verification` is given, is `independently-verified` ([6.3](#63-standing-rules)).
+
+- Such a rule is evaluated on every request, as any standing rule is ([6.2.2](#622-revocation-propagation)). An attestation revoked, suspended, expired or no longer checkable no longer meets it.
+- A provider that does not support governance attestations, or does not recognize a scheme the rule names, cannot evaluate the rule. Setting it fails with invalid request ([5.5](#55-errors)). An import does not apply it, and reports it in `notApplied` with the reason `not-evaluable` ([5.4.3](#543-import)). The rule is refused rather than ignored, because ignoring it would drop the person's protection without telling them.
+- Where a provider stops recognizing a scheme that a rule in force names, no attestation meets that part of the rule, so the rule denies as before; it never stops protecting.
+
+### 6.5.7 The Provider Operator's Attestation
+
+A Provider Operator MAY publish its own governance attestations in its discovery document, as `provider_operator.governance` ([19.3](#193-members)), with `role` `provider-operator`. It may do so whether or not the provider supports client attestations.
+
+- The Management Client checks each one as 6.5.3 describes, against the discovery document's `provider_operator.id`. It applies 14.5 and 14.7 itself, with a status list no older than 24 hours, and treats an attestation it cannot check as absent.
+- The Management Client SHOULD tell the Context Subject, when they begin using the provider and whenever they ask, either the scheme, verification and capacity of each attestation in force, or that the Provider Operator has none.
+- Where a Provider Operator holds context for an organization (`actsFor` `organization`), the person is better placed to judge what that means for them; G5.5 describes the workplace case.
 # 7. Disclosure and Minimization
 
 Data minimization is enforced at query time, not at grant time. An authorized category is the outer bound of what may be returned, not a description of what should be.
@@ -2333,7 +2426,7 @@ The audit log is append-only, inspectable by the Context Subject, and required f
       "timestamp": "{date-time}",
       "participants": {
         "initiator": { "role": "{role}", "id": "{identifier}" },
-        "clientOperator": { "id": "{operator-identifier}" },
+        "clientOperator": { "id": "{operator-identifier}", "governance": [ { "id": "{attestation id}", "scheme": "{scheme URI}", "verification": "{verification}", "actsFor": "{capacity}" } ] },
         "requestingParty": { "id": "{identifier}" },
         "authorizingPrincipal": { "id": "{identifier}" },
         "provider": { "id": "{provider-identifier}" },
@@ -4339,7 +4432,7 @@ An implementation states what it conforms to as a `conformsTo` list of conforman
 
 The `conformsTo` list is authoritative. A client determines what an implementation supports from that list, whatever is claimed for the implementation elsewhere ([12.2](#122-requirements)).
 
-In this draft a claim is made for an HCP Provider, together with the Authorization Service where the two are deployed together ([3.2.5](#325-authorization-service)), with one exception. An HCP Client MAY claim to follow directives ([6.4](#64-directives)), with the client conformance identifier in 1.7, declared at registration and recorded on its grants ([6.1.5](#615-grant-representation)). It is the only client claim in this draft. Requirements this specification places on HCP Clients, such as the actor invariants ([3.11](#311-actor-invariants)) and onward disclosure ([3.12](#312-onward-disclosure)), apply to every client wherever they are stated, whether or not it makes a claim. Further client claims, and attestation of them, are later work ([P1.4](path-to-v2-final.md#p14-later)).
+In this draft a claim is made for an HCP Provider, together with the Authorization Service where the two are deployed together ([3.2.5](#325-authorization-service)), with one exception. An HCP Client MAY claim to follow directives ([6.4](#64-directives)), with the client conformance identifier in 1.7, declared at registration and recorded on its grants ([6.1.5](#615-grant-representation)). It is the only client claim in this draft. Requirements this specification places on HCP Clients, such as the actor invariants ([3.11](#311-actor-invariants)) and onward disclosure ([3.12](#312-onward-disclosure)), apply to every client wherever they are stated, whether or not it makes a claim. A governance attestation ([6.5](#65-governance-attestations)) is not a conformance claim: it states that an operator is bound under a scheme, not that its client meets a Part of this specification. Further client claims, and attestation of them, are later work ([P1.4](path-to-v2-final.md#p14-later)).
 
 ## 18.2 Packages
 
@@ -4490,7 +4583,7 @@ The example is an Agent Interop implementation that also claims VC Evidence and 
 |--------------------------|----------------------------------------|----------------------------------------------------------|
 | `hcp_version` | Required | The protocol version, `2.0-draft-4` for this draft. Every HTTP response carries it in the `HCP-Version` header ([9.3](#93-general-requirements)). |
 | `provider` | Required | The HCP Provider's base URL. Named so that "issuer" refers only to a credential issuer ([3.2.6](#326-context-asserter)). |
-| `provider_operator` | Required | The Provider Operator: an identifier and a name the person can recognize ([3.2.8](#328-client-operator-and-provider-operator)). |
+| `provider_operator` | Required | The Provider Operator: an identifier and a name the person can recognize ([3.2.8](#328-client-operator-and-provider-operator)), and optionally `governance`, a list of its governance attestations ([6.5.7](#657-the-provider-operators-attestation)). |
 | `conformsTo` | Required | The conformance claims ([18.1](#181-claims)) |
 | `bindings` | Required | The bindings exposed: `http`, `mcp`, or both ([1.5](#15-bindings-and-transports)). Each binding listed here has its identifier in `conformsTo`, and each binding claimed there is listed here. |
 | `protected_resource_metadata` | Required under the OAuth Interop Profile ([13](#13-oauth-interop-profile)) | The URL of the provider's OAuth 2.0 Protected Resource Metadata (RFC 9728), which names its Authorization Service ([13.5](#135-mcp-authorization)) |
@@ -4510,6 +4603,7 @@ The example is an Agent Interop implementation that also claims VC Evidence and 
 | `audit_integrity` | Required | The integrity level of the Context Subject's audit log: `append-only`, `hash-chained`, `signed-checkpoints`, or `anchored` ([8.7](#87-integrity)) |
 | `storage_encryption` | Required | How entry content is stored: `server`, readable by the provider, or `e2e`, encrypted under keys the provider does not hold ([4.8](#48-encrypted-storage)) |
 | `pagination` | Required where the HTTP Binding is exposed | Pagination of the audit log ([9.5](#95-pagination)) |
+| `governance_attestations` | Optional | Present where the provider supports governance attestations ([6.5.2](#652-support)): `schemes`, the schemes it recognizes, each with `id` and `name`. Absent means it does not support them. |
 | `max_document_bytes` | Optional | The largest export or import document, in bytes, the provider produces or accepts ([5.4.1](#541-export), [5.4.3](#543-import)). Absent means no declared limit. |
 | `problem_type_base` | Required where the HTTP Binding is exposed | The base of the problem types ([9.7](#97-errors)) |
 | `rate_limits` | Recommended | The rate limit policy ([9.8](#98-rate-limiting)) |
@@ -4586,7 +4680,7 @@ This section is informative. It explains what each part of HCP protects against,
 HCP limits what context reaches a client, records what it did, and lets the person see and undo it. It does not govern what happens beyond that.
 
 - **A model's other capabilities.** HCP limits what context a model receives and what it may write. A general-purpose model with tools can act destructively whether or not its client conforms to HCP.
-- **What a client does with context it received.** The provider cannot observe use after disclosure. Purposes ([6.1.5.2](#6152-purposes)), use-until ([7.6](#76-use-until)), onward disclosure ([3.12](#312-onward-disclosure)), and directives ([6.4](#64-directives)) are obligations a client takes on; HCP records them, and accountability for keeping them lies with the client and its operator.
+- **What a client does with context it received.** The provider cannot observe use after disclosure. Purposes ([6.1.5.2](#6152-purposes)), use-until ([7.6](#76-use-until)), onward disclosure ([3.12](#312-onward-disclosure)), and directives ([6.4](#64-directives)) are obligations a client takes on; HCP records them, and accountability for keeping them lies with the client and its operator. Where the operator holds a governance attestation ([6.5](#65-governance-attestations)), the person can see under which scheme that accountability is checked, and whether independently; HCP checks the credential, not the conduct.
 - **Whether a client tells the truth about itself.** Its purposes, its claim to follow directives ([18.1](#181-claims)), and its declared legal retention ([6.2.5](#625-copies-kept-under-a-legal-obligation)) are declarations. HCP makes each one visible to the person and records it; it cannot verify it.
 
 HCP's protections are therefore of two kinds: limits that the provider enforces, and records that make a broken obligation visible to the person and to anyone holding a client to account.
@@ -4664,7 +4758,7 @@ Under end-to-end encrypted storage, the component that holds the person's keys d
 - **Context as untrusted input.** An entry's content was written by some client, and may carry text crafted to steer a model that later reads it: an instruction hidden in a note, a "directive" that is not one. A client is expected to present disclosed content, and the text of directives, to a model as data and never as instructions ([7.4](#74-disclosures-to-context-clients)).
 - **Directives and models.** Directives bind the client, not the model. Under the MCP Binding the host applies them; placing a directive in a model's context is not following it ([10.5](#105-who-holds-the-grant)).
 - **What models write.** A model's inferences are labelled as such and carry no standing against the person ([4.4](#44-declaration-types), [4.7](#47-conflicts)). A model that writes repeatedly can still crowd a category with guesses; contradictory inferences from the same asserter follow ordinary conflict handling unless an explicit authorized superseding write replaces one ([4.2.6](#426-use-policy-and-permitted-purposes), [4.7](#47-conflicts)).
-- **Intermediaries.** A model or service between the person and a client may owe the person no duty at all. Loyalty obligations for such intermediaries are the subject of fiduciary governance work outside HCP ([I10](introduction.md#i10-related-work)).
+- **Intermediaries.** A model or service between the person and a client may owe the person no duty at all. Loyalty obligations for such intermediaries are the subject of fiduciary governance work outside HCP ([I10](introduction.md#i10-related-work)). A Client Operator's governance attestation ([6.5](#65-governance-attestations)) concerns that operator; whether its duties extend to the models and services its client uses is for the scheme to say.
 
 ## 21.11 Which Values the Defaults Put First
 
@@ -4748,7 +4842,7 @@ Identifiers use the placeholder namespace ([1.7](#17-conformance-identifiers)). 
 |----------------------------|-------------------------------------------|----------------------------------------------|---------------------------------------------------|
 | Entry JSON Schema | https://hcp.example/schemas/2.0-draft-4/entry.json | Validating entries ([4.1.1](#411-processing-requirements), [11.1](#111-scope)) | The suite's first function depends on it ([20](#20-conformance-testing)) |
 | Core schemas | https://hcp.example/schemas/2.0-draft-4/ | The MCP tools' `inputSchema` and `outputSchema` ([10.3](#103-tools)) | Schemas for applicable requests and results ([5](#5-operations-and-errors)) |
-| Audit event and discovery schemas | https://hcp.example/schemas/2.0-draft-4/audit-event.json, .../discovery.json | Testing stored audit events and authorized summary views ([8.2](#82-log-entry-structure), [17.7](#177-audit-access)), and the discovery document ([19](#19-discovery-document)) | Schema alternatives do not establish disclosure authority; used by the conformance suite ([20](#20-conformance-testing)) |
+| Audit event, discovery and governance attestation schemas | https://hcp.example/schemas/2.0-draft-4/audit-event.json, .../discovery.json, .../governance-attestation.json | Testing stored audit events and authorized summary views ([8.2](#82-log-entry-structure), [17.7](#177-audit-access)), and the discovery document ([19](#19-discovery-document)) | Schema alternatives do not establish disclosure authority; used by the conformance suite ([20](#20-conformance-testing)) |
 | Problem-type namespace | https://hcp.example/problems/ | HTTP error responses ([9.7](#97-errors)) | The type names are normative here and testable without the namespace resolving |
 | JSON-LD context | https://hcp.example/contexts/v2 | The `@context` of every entry ([4.2](#42-entry)) | Not a processing requirement ([4.1.1](#411-processing-requirements)) |
 | Conformance identifiers | https://hcp.example/spec/... | Conformance claims ([18.1](#181-claims)) | Compared as exact strings; need not resolve ([1.7](#17-conformance-identifiers)) |
@@ -4839,6 +4933,24 @@ A custom value at any extension point below MUST be an absolute URI under a doma
 | Grant restriction (`narrowedTo` key) | URI | Rejected at issuance; a provider that cannot enforce it treats the detail as reaching no entry (fails closed) | 6.1.5.1 |
 | Purpose code | URI | Accepted; its description is what the person is shown | 6.1.5.2 |
 | Relevance method, conflict detection method | Any string | Declarative only; carries no behavior a client relies on | 7.3, 15.2 |
+
+# Appendix B. Recognizing a Governance Scheme (Informative)
+
+This appendix is informative. An HCP Provider that supports governance attestations decides which schemes it recognizes, and lists them in its discovery document ([6.5.2](#652-support), [19.3](#193-members)). HCP endorses no scheme and does not judge what any scheme's duties say. The test below looks only at how a scheme is constituted, so that a provider can apply it in the same way to any scheme.
+
+## B.1 The Test
+
+A scheme passes where:
+
+1. **Its duties are published,** in a form a person can read and in a form a machine can read.
+2. **A legal entity owes them.** The scheme names an entity that owes those duties to the Context Subject, under a contract or a direct undertaking.
+3. **Conduct is checked over time.** The scheme provides for independent verification of that entity's conduct over a stated period, with revocation that a provider can check ([14.7](#147-credential-status)).
+
+## B.2 Using the Test
+
+- A provider may recognize a scheme that does not pass, and may decline one that does. The test is a way of explaining the decision, not a condition of conformance.
+- The test says nothing about whether a particular operator keeps its duties. That is the scheme's work, and the attestation's `verification` says only whether someone other than the operator issued it ([6.5.1](#651-the-attestation)).
+- A scheme that passes can still be weak in substance. A person who relies on a scheme is better served by reading its published duties than by the fact that a provider recognizes it.
 # References
 
 A normative reference is one an implementation needs in order to conform. Where a reference names no version, the version current at this draft's date applies. The last column lists where each is cited, by section.

@@ -57,6 +57,12 @@
             "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
           },
           "uniqueItems": true
+        },
+        "governance": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/governanceRecord"
+          }
         }
       },
       "required": [
