@@ -889,6 +889,12 @@ if D4:
              'participants': {'initiator': {'role': 'context-client', 'id': 'https://client.example'},
                               'clientOperator': {'id': 'https://operator.example', 'governance': [record]}, 'provider': {'id': 'https://provider.example'}}}
     check(v.is_valid(event), 'an audit event records the attestation in force (#76)')
+    # #122: a Management Client's read has no useUntil; a Context Client's has one (8.2).
+    item = {'entryId': 'urn:uuid:11111111-1111-4111-8111-111111111113', 'version': 1, 'categories': ['general_preferences']}
+    dated = {**item, 'useUntil': '2026-12-22T13:00:00Z'}
+    for role, disclosed, ok in (('management-client', item, True), ('management-client', dated, True), ('context-client', dated, True), ('context-client', item, False)):
+        read = copy.deepcopy(event); read['participants']['initiator']['role'] = role; read['disclosed'] = [disclosed]
+        check(v.is_valid(read) == ok, f'a {role} read {"with" if disclosed is dated else "without"} useUntil is {"accepted" if ok else "rejected"} (#122)')
 
 # Draft 4 grants batch (#96, #69).
 if D4:

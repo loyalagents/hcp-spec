@@ -699,6 +699,15 @@ if D4:
                                      'processors': arr(c('named'), minItems=1)}, ['id', 'name'])
     schemas['operations/import-result']['anyOf'][0]['properties']['notApplied']['items']['properties']['reason']['enum'].append('not-evaluable')
 
+# Draft 4, Turn.io's review (#122): a Management Client receives the entry, not a disclosure, and has no useUntil (8.2).
+if D4:
+    stored = schemas['audit-event']['$defs']['storedEvent']
+    stored['properties']['disclosed']['items']['required'].remove('useUntil')
+    stored.setdefault('allOf', []).append({
+        'if': {'not': {'properties': {'participants': {'properties': {'initiator': {'properties': {'role': {'const': 'management-client'}}}}}}}},
+        'then': {'properties': {'disclosed': {'items': {'required': ['useUntil']}}}},
+        '$comment': 'A new Management Client event omits useUntil (8.2). It is not forbidden, because history recorded under an earlier draft may carry it.'})
+
 # Draft 4 conformance and discovery batch (#70, #105).
 IMPLEMENTS = ['query', 'get-entry', 'create', 'revise', 'withdraw', 'read-own-grant', 'relinquish-own-grant', 'report-sharing', 'issuer-policy',
               'list-grants', 'revoke-grant', 'read-audit-log', 'read-disclosure-summary', 'export', 'import', 'hard-delete', 'confirm-entry',
