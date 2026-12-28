@@ -528,6 +528,15 @@ An issuer authorizes a client in one of two ways, and the provider records which
 
 When an issuer revokes an authorization, or it expires, the provider refuses further `issuer-attested` writes under it. Entries already written keep the assurance recorded with them: provenance belongs to a version and records how the asserter was established when it was written ([3.5](#35-provenance-layers)).
 
+**Statements by another private person.** A flatmate, a relative or a friend may tell an HCP Client something about the Context Subject. Such a person is not an issuer, and what they say is not `issuer-attested`.
+
+- An HCP Client MUST NOT record the statement until the Context Subject has stated or confirmed it, and MUST NOT record it as `model-inferred` instead. The client MAY ask the Context Subject.
+- Once the Context Subject has stated or confirmed it, it is their statement. It is recorded as `person-declared`, with the Context Subject as its asserter, and with the assurance set out above.
+- Someone who speaks for an organization in their work, such as a nurse for her clinic, is not covered here. Their statement is the organization's, and the rules above on `issuer-attested` entries apply. The issuer of a credential is an issuer, whether an organization or an individual ([14.3](#143-roles)).
+- Nothing here limits what a delegate may do for the Context Subject within the delegation's scope ([17](#17-delegated-authorization-profile)).
+
+The HCP Provider cannot see who spoke. The HCP Client is responsible for following this rule.
+
 Attestation authorization permits terms on a newly attested version ([4.2.6](#426-use-policy-and-permitted-purposes)), not in-place administration of an existing version's policy. Direct issuer policy access requires its own current identity binding and explicitly approved action ([5.2.9](#529-issuer-policy-access)).
 
 ## 3.8 Confirmation
@@ -1154,7 +1163,7 @@ v1 recorded neither the submitting client nor the grant. Where the HCP Provider 
 |---------------------|------------------------------------------------------------------|
 | `person-declared` | The Context Subject stated it |
 | `model-inferred` | A model derived it from the Context Subject's activity, without the Context Subject having stated it |
-| `issuer-attested` | A party other than the Context Subject and other than an inferring model asserted it — a credential issuer, an institutional integration, or an assessing platform |
+| `issuer-attested` | A party other than the Context Subject and other than an inferring model asserted it — a credential issuer, an institutional integration, or an assessing platform. What another private person says about the Context Subject is not `issuer-attested` ([3.7](#37-statements-attributed-to-the-context-subject)) |
 
 - `assertion.confidence` is required and non-null only for `model-inferred` entries. For `issuer-attested` entries the assurance is the proof of a credential that is the entry's content ([14](#14-vc-evidence-profile)), or otherwise the recorded provenance, not a confidence estimate.
 - Where `assertion.declarationType` is `model-inferred`, the model is identified as set out in 3.5. A confidence value is not interpretable without knowing what produced it, and a Context Subject deciding whether to accept a quarantined inference ([4.7.3](#473-resolution)) is entitled to know what made it. A `derivedFrom` relationship ([4.2.3](#423-relationships)) can name the entries an inference was drawn from, and `assertion.basis` what else it was drawn from, the task and the setting ([4.2.5](#425-basis)).
@@ -4863,7 +4872,7 @@ HCP's protections are therefore of two kinds: limits that the provider enforces,
 
 ## 21.2 Entries
 
-- **False attribution.** A client can claim that the person said something they did not. Such an entry is recorded as `unverified` until the person confirms it, and has no standing in a conflict ([3.7](#37-statements-attributed-to-the-context-subject), [4.7.1](#471-standing)).
+- **False attribution.** A client can claim that the person said something they did not. Such an entry is recorded as `unverified` until the person confirms it, and has no standing in a conflict ([3.7](#37-statements-attributed-to-the-context-subject), [4.7.1](#471-standing)). A client can likewise pass off what a friend or a relative said as the person's own statement. The provider cannot tell, so the rule against it rests on the client ([3.7](#37-statements-attributed-to-the-context-subject)).
 - **Inferences presented as facts.** A model's guess is labelled `model-inferred`, carries the asserter's own confidence and, ideally, its basis ([4.2.5](#425-basis)). It cannot outrank the person or an attestation ([4.7](#47-conflicts)). In health it is withheld until confirmed ([16.2](#162-health-context-profile)).
 - **Institutional records.** An attestation is never quarantined or deprecated by a conflict or by the person's acceptance of another entry ([4.4](#44-declaration-types), [4.7.3](#473-resolution)). The person's correction therefore cannot silently rewrite it, and it cannot silently override the person.
 - **Institutional records without a signature.** A clinic or a school the provider has authenticated may record a statement it does not sign ([16.5](#165-when-an-issuer-writes-for-itself)). Only the provider can say that the institution made it: a provider that recorded one falsely, or authenticated the wrong person, could not be caught by examining the entry. A client making a consequential decision asks for a credential it can verify itself ([3.6](#36-asserter-assurance)).
