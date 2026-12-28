@@ -188,12 +188,13 @@ schema('grant', 'HCP grant', 'The record of an authorization.', {
         'requestingParty': obj({'type': {'enum': ['person', 'organization']}, 'id': S, 'name': S}, ['type', 'id']),
         'access': arr(c('accessDetail'), minItems=1),
         'scopes': arr({'type': 'string', 'pattern': '^hcp:[^:]+(:[^:]+)*:(read|write)$'}),
+        **({'maxEntries': {'type': 'integer', 'minimum': 1}} if D4 else {}),
         'grantType': {'enum': ['temporary', 'persistent']},
         'issuedAt': DT, 'expiresAt': nullable(DT),
         'status': {'enum': ['active', 'revoked', 'expired']}},
     'required': ['grantId', 'subject', 'authorizingPrincipal', 'client', 'access', 'grantType', 'issuedAt', 'expiresAt', 'status'],
     'allOf': [{'if': {'properties': {'grantType': {'const': 'temporary'}}}, 'then': {'properties': {'expiresAt': DT}}},
-              {'if': {'properties': {'grantType': {'const': 'persistent'}}}, 'then': {'properties': {'expiresAt': {'type': 'null'}}}}]}, '6.1.5')
+              {'if': {'properties': {'grantType': {'const': 'persistent'}}}, 'then': {'properties': {'expiresAt': nullable(DT) if D4 else {'type': 'null'}}}}]}, '6.1.5')
 
 # ------------------------------------------------------------------ standing rule (6.3)
 schema('standing-rule', 'HCP standing rule', 'A deny rule the Context Subject sets across every grant.', {
@@ -280,7 +281,7 @@ op('query-request', 'Query request', '5.2.1', {'type': 'object', 'properties': {
     'query': {'type': 'string', 'minLength': 1}, 'categories': arr(rc('category')), 'purpose': rc('purposeCode'),
     'purposeDescription': S, 'maxEntries': {'type': 'integer', 'minimum': 1, 'default': 5}}, 'required': ['query', 'purpose']})
 op('query-result', 'Query result', '5.2.1', {'type': 'object', 'properties': {
-    'entries': arr(entry_or_disclosure, maxItems=20), 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'),
+    'entries': arr(entry_or_disclosure, **({} if D4 else {'maxItems': 20})), 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'),
     'categoriesSearched': arr(rc('category')), 'timestamp': TS, **({'directives': arr(r('directive'))} if D3 else {})},
     'required': ['entries', 'retrievalId', 'minimization', 'categoriesSearched', 'timestamp']})
 named_entry = {'ref': {'type': 'string'}, 'entryId': rc('urnUuid')}
@@ -680,6 +681,10 @@ if D4:
                                           ['schemes'])
     disc['provider_operator'] = obj({'id': S, 'name': S, 'governance': arr(ref('governance-attestation'))}, ['id', 'name'])
     schemas['operations/import-result']['anyOf'][0]['properties']['notApplied']['items']['properties']['reason']['enum'].append('not-evaluable')
+
+# Draft 4 grants batch (#96): the provider's maximum on a grant's entry ceiling.
+if D4:
+    schemas['discovery']['properties']['max_grant_entries'] = {'type': 'integer', 'minimum': 1}
 
 for name, s in schemas.items():
     p = os.path.join(OUT, name + '.json'); os.makedirs(os.path.dirname(p), exist_ok=True)

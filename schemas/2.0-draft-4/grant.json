@@ -106,6 +106,10 @@
         "pattern": "^hcp:[^:]+(:[^:]+)*:(read|write|provenance|policy)$"
       }
     },
+    "maxEntries": {
+      "type": "integer",
+      "minimum": 1
+    },
     "grantType": {
       "enum": [
         "temporary",
@@ -180,7 +184,15 @@
       "then": {
         "properties": {
           "expiresAt": {
-            "type": "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

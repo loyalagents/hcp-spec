@@ -889,6 +889,18 @@ if D4:
                               'clientOperator': {'id': 'https://operator.example', 'governance': [record]}, 'provider': {'id': 'https://provider.example'}}}
     check(v.is_valid(event), 'an audit event records the attestation in force (#76)')
 
+# Draft 4 grants batch (#96, #69).
+if D4:
+    v = validator('grant')
+    grant = {'grantId': 'urn:uuid:0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', 'subject': {'id': 'pseudonym-1'}, 'authorizingPrincipal': {'id': 'pseudonym-1'},
+             'client': {'id': 'https://client.example', 'name': 'Example Assistant', 'operator': {'id': 'https://operator.example', 'name': 'Example Ltd'}},
+             'access': [{'type': 'https://hcp.example/spec/authorization/context-access', 'actions': ['read'], 'categories': ['work_context'],
+                         'purposes': [{'code': 'https://purposes.example/onboarding', 'description': 'Onboarding'}]}],
+             'grantType': 'persistent', 'issuedAt': '2026-12-28T00:00:00Z', 'expiresAt': None, 'status': 'active'}
+    check(v.is_valid(grant), 'a grant without maxEntries is valid; its ceiling is 20 (#96)')
+    check(v.is_valid({**grant, 'maxEntries': 35}) and not v.is_valid({**grant, 'maxEntries': 0}), 'a grant may set a ceiling above 20, never below 1 (#96)')
+    check(v.is_valid({**grant, 'expiresAt': '2027-01-27T00:00:00Z'}), 'a persistent grant may carry an end date (#69)')
+
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)
 print('ALL PASS' if not fails else f'{len(fails)} FAIL')

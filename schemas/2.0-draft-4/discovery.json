@@ -318,6 +318,10 @@
       "required": [
         "schemes"
       ]
+    },
+    "max_grant_entries": {
+      "type": "integer",
+      "minimum": 1
     }
   },
   "required": [
