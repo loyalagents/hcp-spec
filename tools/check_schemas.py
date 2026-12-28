@@ -769,6 +769,7 @@ if D4:
          'minimization_method': 'semantic', 'audit_durability': {'default': 'synchronous'}, 'audit_integrity': 'append-only',
          'storage_encryption': 'server', 'vc_securing': {'issues': [], 'verifies': ['eddsa-rdfc-2022']},
          'credential_status_interval': 86400}
+    discovery_ok = copy.deepcopy(d)   # kept as valid; the checks below change d
     check(v.is_valid(d), 'synthetic discovery fixture is valid (#8) ' + '; '.join(e.message[:80] for e in v.iter_errors(d)))
     d['audit_durability']['bounded'] = {'context.read': 10000}
     check(v.is_valid(d), 'discovery accepts a 10,000 ms read-audit window (#8)')
@@ -921,6 +922,11 @@ if D4:
     model_co = {'id': 'https://model.example', 'name': 'Model Co'}
     check(v.is_valid({**grant, 'client': {**grant['client'], 'processors': [model_co]}}), 'a grant may name the operators of the client\'s processors (#56)')
     check(not v.is_valid({**grant, 'client': {**grant['client'], 'processors': [{'id': 'https://model.example'}]}}), 'a processor operator is named so the person can recognize it (#56)')
+    # #115: the operators of the provider's processors, in discovery (3.2.4).
+    v = validator('discovery')
+    d2 = copy.deepcopy(discovery_ok); d2['provider_operator']['processors'] = [model_co]
+    ok = v.is_valid(d2); d2['provider_operator']['processors'] = [{'id': 'https://model.example'}]
+    check(ok and not v.is_valid(d2), 'discovery names the operators of the provider\'s processors, each with a name (#115)')
 
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)

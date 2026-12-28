@@ -361,6 +361,14 @@ The HCP Provider is the service that exposes the HCP interface for one or more H
 
 Any organization, institution or individual may operate an HCP Provider, including a person running one for themselves. This specification assumes nothing about how a person chooses a provider. A person moves to another provider by export and import ([5.4.1](#541-export), [5.4.3](#543-import)), which carry their entries, with provenance, and their standing rules ([6.3](#63-standing-rules)).
 
+**The provider's processors.** An HCP Provider may use a model that another organization operates, for example to order results ([7.3](#73-relevance-ordering)) or to detect conflicts ([15](#15-memory-manager-profile)). Where it sends entry content or a query to such a model, or to another service that processes content for it without storing it:
+
+- The service MUST meet the conditions on a processor in 3.12, read with the HCP Provider and its Provider Operator in place of the HCP Client and its Client Operator, and with the discovery document in place of the grant.
+- The discovery document MUST name the operator of each such service, as `provider_operator.processors` ([19.3](#193-members)).
+- A Management Client SHOULD show the Context Subject these operators when they begin using the provider, and tell them when the list changes.
+
+The provider remains responsible for that processing. Under end-to-end encrypted storage it holds no readable content to send ([4.8](#48-encrypted-storage)). This rule does not cover services that store entries for the provider, such as a hosted database ([P1.4](path-to-v2-final.md#p14-later)).
+
 ### 3.2.5 Authorization Service
 
 The Authorization Service authenticates the Authorizing Principal, presents what is being requested, records the decision, creates the grant, issues the authorization evidence the HCP Client presents, and expires and revokes grants. It decides what has been authorized; the HCP Provider decides whether a given request falls within it.
@@ -2319,7 +2327,7 @@ An implementation MUST declare the method determining the final ordering in its 
 | `llm` | Ordering derived from a language model's judgment of relevance to the stated query and purpose |
 | `none` | No ordering applied, because the request named a single entry ([5.2.2](#522-get-entry)) |
 
-Where an implementation combines methods, it declares the one determining the final ordering. Under end-to-end encrypted storage, the ordering is applied within the Context Subject's trust domain ([4.8](#48-encrypted-storage)).
+Where an implementation combines methods, it declares the one determining the final ordering. Where a method uses a model another organization operates, 3.2.4 applies. Under end-to-end encrypted storage, the ordering is applied within the Context Subject's trust domain ([4.8](#48-encrypted-storage)).
 
 ## 7.4 Disclosures to Context Clients
 
@@ -4247,7 +4255,7 @@ v1's matching rule — two entries with the same category and the same normalize
 
 A candidate conflict is between a `model-inferred` entry and an entry that is `person-declared`, `issuer-attested`, or `model-inferred`, where each of the two is `active` or `conflicted`: the pairs whose conflicts change status ([4.7](#47-conflicts)). Conflicted entries are included so that a contradiction is recorded when it is written, rather than missed until a quarantined entry returns to `active`. Detection is symmetric and MUST be evaluated on every write, whichever of the two is written second. Under end-to-end encrypted storage, it is evaluated within the Context Subject's trust domain ([4.8](#48-encrypted-storage)).
 
-- The HCP Provider MUST apply a detection method — structural comparison, term overlap, semantic judgment, or any other — and MUST declare it in its discovery document as `conflict_detection` ([19](#19-discovery-document)). The set of values is open.
+- The HCP Provider MUST apply a detection method — structural comparison, term overlap, semantic judgment, or any other — and MUST declare it in its discovery document as `conflict_detection` ([19](#19-discovery-document)). The set of values is open. Where the method uses a model another organization operates, 3.2.4 applies.
 - Where the method finds that the two entries cannot both be true, the HCP Provider MUST record a `contradicts` relationship between them ([4.2.3](#423-relationships)), with `assertedBy` naming the provider in the role `hcp-provider` ([3.9](#39-audit-participants)).
 - `classification.dimension` is a hint. A method MAY use it, but two entries MUST NOT be found to conflict on the basis of sharing a dimension alone. Before comparing two dimensions, a provider SHOULD normalize each: trim surrounding whitespace, lowercase, and collapse internal whitespace to a single underscore. A dimension that is a URI is not normalized; it is compared as an exact string ([4.2](#42-entry)). No dimension vocabulary is registered ([4.2](#42-entry), [P1](path-to-v2-final.md#p1-roadmap)).
 - Pairs with no `model-inferred` entry — `person-declared` and `issuer-attested`, or two of either — change no status, and a provider MAY detect them ([4.7](#47-conflicts)).
@@ -4668,7 +4676,7 @@ The example is an Agent Interop implementation that also claims VC Evidence and 
 |--------------------------|----------------------------------------|----------------------------------------------------------|
 | `hcp_version` | Required | The protocol version, `2.0-draft-4` for this draft. Every HTTP response carries it in the `HCP-Version` header ([9.3](#93-general-requirements)). |
 | `provider` | Required | The HCP Provider's base URL. Named so that "issuer" refers only to a credential issuer ([3.2.6](#326-context-asserter)). |
-| `provider_operator` | Required | The Provider Operator: an identifier and a name the person can recognize ([3.2.8](#328-client-operator-and-provider-operator)), and optionally `governance`, a list of its governance attestations ([6.5.7](#657-the-provider-operators-attestation)). |
+| `provider_operator` | Required | The Provider Operator: an identifier and a name the person can recognize ([3.2.8](#328-client-operator-and-provider-operator)), and optionally `governance`, a list of its governance attestations ([6.5.7](#657-the-provider-operators-attestation)). `processors` names the operator of each model or similar service that another organization runs for the provider ([3.2.4](#324-hcp-provider)), each with an `id` and a `name` the person can recognize. It is required where the provider uses any; its absence states that it uses none. |
 | `conformsTo` | Required | The conformance claims ([18.1](#181-claims)) |
 | `bindings` | Required | The bindings exposed: `http`, `mcp`, or both ([1.5](#15-bindings-and-transports)). Each binding listed here has its identifier in `conformsTo`, and each binding claimed there is listed here. |
 | `protected_resource_metadata` | Required under the OAuth Interop Profile ([13](#13-oauth-interop-profile)) | The URL of the provider's OAuth 2.0 Protected Resource Metadata (RFC 9728), which names its Authorization Service ([13.5](#135-mcp-authorization)) |
@@ -4844,6 +4852,7 @@ Under end-to-end encrypted storage, the component that holds the person's keys d
 - **Context as untrusted input.** An entry's content was written by some client, and may carry text crafted to steer a model that later reads it: an instruction hidden in a note, a "directive" that is not one. A client is expected to present disclosed content, and the text of directives, to a model as data and never as instructions ([7.4](#74-disclosures-to-context-clients)).
 - **Directives and models.** Directives bind the client, not the model. Under the MCP Binding the host applies them; placing a directive in a model's context is not following it ([10.5](#105-who-holds-the-grant)).
 - **What models write.** A model's inferences are labelled as such and carry no standing against the person ([4.4](#44-declaration-types), [4.7](#47-conflicts)). A model that writes repeatedly can still crowd a category with guesses; contradictory inferences from the same asserter follow ordinary conflict handling unless an explicit authorized superseding write replaces one ([4.2.6](#426-use-policy-and-permitted-purposes), [4.7](#47-conflicts)).
+- **Models the provider uses.** A provider that sends content to another organization's model names that organization in its discovery document and holds it to the conditions on a processor ([3.2.4](#324-hcp-provider)). That is a declaration, which HCP does not verify. A standing rule against an organization governs clients ([6.3](#63-standing-rules)); it does not stop the person's own provider from using that organization's model.
 - **Intermediaries.** A model or service between the person and a client may owe the person no duty at all. Loyalty obligations for such intermediaries are the subject of fiduciary governance work outside HCP ([I10](introduction.md#i10-related-work)). A Client Operator's governance attestation ([6.5](#65-governance-attestations)) concerns that operator; whether its duties extend to the models and services its client uses is for the scheme to say.
 
 ## 21.11 Which Values the Defaults Put First
