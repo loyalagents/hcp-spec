@@ -915,6 +915,13 @@ if D4:
     check(validator('operations/query-request').is_valid({'query': 'conflicted entries'}) and validator('operations/get-entry-request').is_valid({'entryId': keep['entries'][0]['entryId']}),
           'a management read may omit purpose (#54)')
 
+# Draft 4 (#56): the client's processors on the grant.
+if D4:
+    v = validator('grant')
+    model_co = {'id': 'https://model.example', 'name': 'Model Co'}
+    check(v.is_valid({**grant, 'client': {**grant['client'], 'processors': [model_co]}}), 'a grant may name the operators of the client\'s processors (#56)')
+    check(not v.is_valid({**grant, 'client': {**grant['client'], 'processors': [{'id': 'https://model.example'}]}}), 'a processor operator is named so the person can recognize it (#56)')
+
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)
 print('ALL PASS' if not fails else f'{len(fails)} FAIL')
