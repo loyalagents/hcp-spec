@@ -1,0 +1,121 @@
+{
+  "about": "Informative. The same sentence stored twice: once as test data, and once as a statement a person reviewed and approved. Explained in G1.6; checked by tools/check_examples.py. All data is invented.",
+  "testData": {
+    "@context": [
+      "https://hcp.example/contexts/v2"
+    ],
+    "schema": "https://hcp.example/spec/entry/2.0-draft-4",
+    "id": "urn:uuid:3a7c5e19-0d82-4b64-9f1a-c8e6b2d4f075",
+    "type": [
+      "ContextEntry"
+    ],
+    "subject": {
+      "id": "did:example:test-subject-01",
+      "relationship": null
+    },
+    "content": {
+      "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+      "value": "I prefer short summaries.",
+      "language": "en"
+    },
+    "assertion": {
+      "declarationType": "person-declared",
+      "confidence": null,
+      "validUntil": null
+    },
+    "classification": {
+      "categories": [
+        "general_preferences"
+      ],
+      "dimension": null
+    },
+    "evidence": [],
+    "usePolicy": {
+      "rules": {}
+    },
+    "record": {
+      "status": "active",
+      "version": 1,
+      "provenance": {
+        "assertedBy": {
+          "id": "did:example:test-subject-01",
+          "assurance": "unverified"
+        },
+        "assertedAt": "2026-12-15T10:00:00Z",
+        "source": "test-data:set-3",
+        "submittedByClient": {
+          "id": "https://provider.example/clients/fixture-loader",
+          "name": "Test data loader",
+          "operator": {
+            "id": "https://provider.example",
+            "name": "Example Provider"
+          }
+        },
+        "authorizedUnder": "urn:uuid:0c9b8a76-5432-4e10-8fed-cba987654321",
+        "recordedByProvider": "https://provider.example",
+        "recordedAt": "2026-12-15T10:00:00Z",
+        "confirmations": []
+      },
+      "relationships": []
+    }
+  },
+  "personApproved": {
+    "@context": [
+      "https://hcp.example/contexts/v2"
+    ],
+    "schema": "https://hcp.example/spec/entry/2.0-draft-4",
+    "id": "urn:uuid:f61b0d4e-8a35-4c72-a9e7-2d5c1b8f3960",
+    "type": [
+      "ContextEntry"
+    ],
+    "subject": {
+      "id": "did:example:subject-a3f9",
+      "relationship": null
+    },
+    "content": {
+      "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+      "value": "I prefer short summaries.",
+      "language": "en"
+    },
+    "assertion": {
+      "declarationType": "person-declared",
+      "confidence": null,
+      "validUntil": null
+    },
+    "classification": {
+      "categories": [
+        "general_preferences"
+      ],
+      "dimension": null
+    },
+    "evidence": [],
+    "usePolicy": {
+      "rules": {}
+    },
+    "record": {
+      "status": "active",
+      "version": 1,
+      "provenance": {
+        "assertedBy": {
+          "id": "did:example:subject-a3f9",
+          "assurance": "authenticated"
+        },
+        "assertedAt": "2026-12-15T14:07:31Z",
+        "source": "person-input:first-setup",
+        "submittedByClient": {
+          "id": "https://provider.example/clients/my-context",
+          "name": "My Context",
+          "operator": {
+            "id": "https://provider.example",
+            "name": "Example Provider"
+          }
+        },
+        "authorizedUnder": "urn:uuid:d5e4f3a2-b1c0-4987-a654-3210fedcba98",
+        "recordedByProvider": "https://provider.example",
+        "recordedAt": "2026-12-15T14:07:32Z",
+        "confirmations": []
+      },
+      "relationships": []
+    }
+  }
+}

@@ -49,9 +49,80 @@ Core governs behavior at the interface boundary, not internal storage (Part I). 
 Under `e2e`, the HCP Provider stores ciphertext, and a component the person controls does the work that needs to read it ([4.8](specification.md#48-encrypted-storage)). That has consequences a deployment should plan for.
 
 - **Reachability.** A query needs the trust-domain component. Where it runs on a phone that is off or out of coverage, the query fails with subject unavailable and the client tries later. Deployments where people are often offline, or share devices, should weigh this before choosing `e2e` ([G3](#g3-health-guide)).
-- **Keys.** If the person loses every copy of their keys, their content is lost with them. Recovery that does not hand the keys to the operator needs designing: a recovery key the person keeps, or keys held by several of their own devices.
+- **Keys.** If the person loses every copy of their keys, their content is lost with them. Recovery that does not hand the keys to the operator needs designing; the patterns below are a starting point.
 - **What the operator still sees.** Categories, timing and provenance stay readable ([4.8](specification.md#48-encrypted-storage)). For some people, which categories they hold is itself sensitive; `e2e` does not hide it.
 - **Erasure.** Destroying keys is a dependable way to make content unrecoverable, backups included ([5.4.2](specification.md#542-hard-deletion)).
+
+**Recovering keys.** Each pattern trades one risk for another, and a deployment may combine them.
+
+| Pattern | What the operator sees | Main risk |
+|---|---|---|
+| **Several of the person's own devices** each hold the keys, and a new device gets them from an existing one | That a device was added | All the devices are lost together, or the person has only one |
+| **A recovery key** the person writes down or stores elsewhere | Nothing, or an encrypted backup it cannot read | The key is lost, or someone finds it. Whoever holds it can read everything |
+| **A trusted contact** holds a recovery share, released after a waiting period | That recovery was asked for, and perhaps who the contact is | The contact misuses it, or is pressed to. This matters most where the contact is someone the person needs protection from |
+| **A split key**, where any three of five contacts or devices, for example, can restore it | That recovery was asked for, and perhaps how many shares exist | Enough holders act together, or too few can still be reached |
+
+Whichever is used:
+
+- Tell the person on every channel they have when recovery starts, and let them stop it. A waiting period helps only if they hear about it.
+- If the operator holds one share, make sure it cannot complete recovery alone, or with others it controls. Otherwise the storage is not `e2e` ([4.8](specification.md#48-encrypted-storage)).
+- Let the person change or remove a contact at any time, and replace the keys when they do.
+- Try recovery with the person at setup, and say plainly what is lost if it fails.
+
+## G1.5 Keeping the Audit Log Whole Through a Crash
+
+A provider declares whether its audit log is durable at once, or within a stated window for reads ([8.4](specification.md#84-durability)). Checking how ordinary transactions are committed is not enough: a storage engine can also write when it is first set up, when it is opened, and when it recovers from a crash. Before a pilot starts, answer four questions:
+
+1. **What can write before the first ordinary transaction?** List the steps from opening the store to serving a request, and the durability settings in force at each. Some engines repair themselves on opening, before settings made later apply. SQLite, for example, can replay a journal left by a crash the first time the database is read, so set its synchronization options before that.
+2. **What must be true before the first request is served?** Recovery is complete, entries and events agree, and everything is durably stored. If any step fails, refuse to start.
+3. **Can setup be interrupted safely?** A half-finished setup should be recognizable as such, and trying again should not repeat what was done.
+4. **What has been tested?** Stop the process at each point below, restart it, and compare the entries with the log. Stopping a process is not the same test as cutting the power. Say which was done.
+
+| The process stops | After restart |
+|---|---|
+| Before the event is written | Nothing was disclosed or changed, and there is no event |
+| Before the transaction commits | The change and its event are both gone |
+| After the commit, before the reply is sent | The change and its event both remain. The event records that the operation took place, not that the reply arrived ([5.6](specification.md#56-completion-and-response-disclosure), [8.4](specification.md#84-durability)) |
+| Within a declared window for reads | Recent `context.read` events may be missing, as the provider has told the person ([8.4](specification.md#84-durability)). No other event type may be |
+
+## G1.6 Test Data and Real Statements
+
+A pilot often starts with test data and later sets up real people. The two are recorded differently, because provenance says who said something and how that was established (3.5–3.7). Approving an installation or a data migration is not evidence that a person said anything.
+
+| | Test data | A statement the person approved |
+|---|---|---|
+| Whose record | A test subject, never a real person | The person's own |
+| Who submits it | A test data loader | A Management Client the person has signed in to |
+| What the person does | Nothing | Reads the exact statements, and approves writing them |
+| `assurance` | `unverified` | `authenticated` ([3.7](specification.md#37-statements-attributed-to-the-context-subject)) |
+| `confirmations` | None | None. Approving a statement as it is written is not a confirmation ([3.8](specification.md#38-confirmation)) |
+| `source` | Says that it is test data | Says how the person gave it |
+| `assertedAt`, `recordedAt` | When the loader ran | When the person approved it, and when it was recorded |
+
+- Do not turn test data into real statements by changing these values. Ask the person, and write new entries.
+- Give the setup client a temporary grant for writing, and end it when setup is done ([5.2.7](specification.md#527-relinquish-own-grant)).
+- If the reply to a write is lost, retry with the same `Idempotency-Key`, so that nothing is written twice ([9.6](specification.md#96-idempotency)).
+
+Both entries are in full in [test-data-and-statement.json](https://github.com/loyalagents/hcp-spec/blob/main/examples/2.0-draft-4/test-data-and-statement.json).
+
+## G1.7 Following One Entry
+
+The same entry takes three forms: what the provider holds, what a client receives, and what the log records. Confusing them can leak identifiers or leave the log incomplete, and a schema alone does not always catch it, because a query result may hold either stored entries or disclosures depending on who asked ([5.2.1](specification.md#521-query)).
+
+[one-entry-followed.json](https://github.com/loyalagents/hcp-spec/blob/main/examples/2.0-draft-4/one-entry-followed.json) follows two entries through two reads: one by a trip planner, and one by the person's own assistant, whose grant includes `provenance`.
+
+| | Stored entry ([4.2](specification.md#42-entry)) | Disclosure ([7.4](specification.md#74-disclosures-to-context-clients)) | Audit event ([8.2](specification.md#82-log-entry-structure)) |
+|---|---|---|---|
+| The entry is named by | `id` | `ref`, different under each grant | `id` |
+| Content | Whole | As stored | Never |
+| Who said it, and through what | Whole provenance | `standing` only. With `provenance`, also names, the kind of source, and times ([7.4.1](specification.md#741-provenance-on-request)) | Never; `provenance: true` marks that it was given |
+| Members HCP does not define | Kept | Kept inside `content`, `assertion` and `evidence`. Withheld elsewhere | Not copied |
+| Relationships | Whole, with who asserted each and when | Only to entries in the same response, by `ref` | Not recorded for a read |
+| Directives | Held separately | Whole, with the result | Their identifiers, in `data.directives` |
+
+One stored entry carries a member called `standing`, added by the client that wrote it and claiming the highest assurance. The provider keeps it, as it keeps any member it does not define ([A.3](specification.md#a3-extension-points)), and gives it no effect: the `standing` it discloses is worked out from its own record. A Management Client that shows a person such members should keep them apart from what the provider established.
+
+`python3 -I tools/check_examples.py`, in the repository, checks the example, then breaks it in more than a dozen ways and confirms that each is caught.
 # G2. Education Guide
 
 This guide assembles Core, the General Context Profile ([11](specification.md#11-general-context-profile)), the Education Context Profile ([16.4](specification.md#164-education-context-profile)), and the VC Evidence Profile ([14](specification.md#14-vc-evidence-profile)) for education pilots.
@@ -239,6 +310,15 @@ Saying so does not change what is withheld; it lets the person understand why an
 - Where the person corrects it ("only on Mondays"), the new entry states the correction.
 
 The new entry is `unverified` unless the Authorization Service obtained the person's confirmation when it was written ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). To give it standing in a conflict, the person confirms it through a Management Client ([3.8](specification.md#38-confirmation)).
+
+**The person's own language.** A client registered its purposes in English, and the person reads Spanish. The purpose code stays the same, and the description is what the person must understand ([6.1.5.2](specification.md#6152-purposes)).
+
+- **Who translates.** Either side can. The client can send a description in the language the person uses with it, or the Authorization Service can translate the one it received.
+- **What was approved.** The person approved the wording they saw. The grant's `description` for the purpose holds that wording, and not the original it was translated from ([6.1.5](specification.md#615-grant-representation)).
+- **Same meaning.** A translation that says more, or less, than the original misleads the person. Where the Authorization Service cannot translate a purpose reliably, it is better to refuse the request than to show a description the person cannot read.
+- **Everything else too.** Category names, durations and warnings in the disclosure ([6.1.6](specification.md#616-authorization-is-distinct-from-authentication)) need the same care. A translated purpose among English warnings is not informed approval.
+
+A grant carries one description for each purpose. Carrying several languages is later work ([P1.4](path-to-v2-final.md#p14-later)).
 
 **Something another person said.** What a private person tells a client about the Context Subject is recorded only once the Context Subject states or confirms it ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). Sam's flatmate tells Sam's household assistant that Sam is away every second weekend. The assistant records nothing yet, and asks Sam:
 

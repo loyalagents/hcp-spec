@@ -1,0 +1,636 @@
+{
+  "about": "Informative. Two of three stored entries, read by two Context Clients, and the audit event for each read. Explained in G1.7; checked by tools/check_examples.py. All data is invented. `refs` is the provider's private record of which entry each reference names; no client receives it.",
+  "stored": [
+    {
+      "@context": [
+        "https://hcp.example/contexts/v2"
+      ],
+      "schema": "https://hcp.example/spec/entry/2.0-draft-4",
+      "id": "urn:uuid:4b1f6a52-93c7-4d0e-8a2b-6e7f10c9d301",
+      "type": [
+        "ContextEntry"
+      ],
+      "subject": {
+        "id": "did:example:subject-a3f9",
+        "relationship": null
+      },
+      "content": {
+        "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+        "value": "I want to walk the coast path in May.",
+        "language": "en",
+        "journal:mood": "hopeful"
+      },
+      "assertion": {
+        "declarationType": "person-declared",
+        "confidence": null,
+        "validUntil": null
+      },
+      "classification": {
+        "categories": [
+          "goals_and_constraints"
+        ],
+        "dimension": "travel"
+      },
+      "evidence": [],
+      "usePolicy": {
+        "rules": {}
+      },
+      "record": {
+        "status": "active",
+        "version": 1,
+        "provenance": {
+          "assertedBy": {
+            "id": "did:example:subject-a3f9",
+            "assurance": "unverified"
+          },
+          "assertedAt": "2026-12-01T08:59:58Z",
+          "source": "conversation-id:journal-8841",
+          "submittedByClient": {
+            "id": "https://provider.example/clients/journal",
+            "name": "Journal",
+            "operator": {
+              "id": "https://journal.example",
+              "name": "Journal Ltd"
+            }
+          },
+          "authorizedUnder": "urn:uuid:1f8c3b7a-6d25-4e90-a1c4-58b2e7d09f63",
+          "recordedByProvider": "https://provider.example",
+          "recordedAt": "2026-12-01T09:00:00Z",
+          "confirmations": [
+            {
+              "disposition": "confirmed",
+              "confirmedBy": {
+                "id": "did:example:subject-a3f9"
+              },
+              "confirmedAt": "2026-12-02T18:30:00Z"
+            }
+          ]
+        },
+        "relationships": []
+      }
+    },
+    {
+      "@context": [
+        "https://hcp.example/contexts/v2"
+      ],
+      "schema": "https://hcp.example/spec/entry/2.0-draft-4",
+      "id": "urn:uuid:c27d9e08-51ab-4f36-9b74-0a8e3d5f6b12",
+      "type": [
+        "ContextEntry"
+      ],
+      "subject": {
+        "id": "did:example:subject-a3f9",
+        "relationship": null
+      },
+      "content": {
+        "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+        "value": "I can take one week off, not two.",
+        "language": "en"
+      },
+      "assertion": {
+        "declarationType": "person-declared",
+        "confidence": null,
+        "validUntil": null
+      },
+      "classification": {
+        "categories": [
+          "goals_and_constraints"
+        ],
+        "dimension": "time"
+      },
+      "evidence": [],
+      "usePolicy": {
+        "rules": {}
+      },
+      "record": {
+        "status": "active",
+        "version": 1,
+        "provenance": {
+          "assertedBy": {
+            "id": "did:example:subject-a3f9",
+            "assurance": "unverified"
+          },
+          "assertedAt": "2026-12-01T09:00:01Z",
+          "source": "conversation-id:journal-8841",
+          "submittedByClient": {
+            "id": "https://provider.example/clients/journal",
+            "name": "Journal",
+            "operator": {
+              "id": "https://journal.example",
+              "name": "Journal Ltd"
+            }
+          },
+          "authorizedUnder": "urn:uuid:1f8c3b7a-6d25-4e90-a1c4-58b2e7d09f63",
+          "recordedByProvider": "https://provider.example",
+          "recordedAt": "2026-12-01T09:00:03Z",
+          "confirmations": []
+        },
+        "relationships": [
+          {
+            "type": "derivedFrom",
+            "assertedBy": {
+              "role": "context-client",
+              "id": "https://provider.example/clients/journal"
+            },
+            "recordedAt": "2026-12-01T09:00:03Z",
+            "target": "urn:uuid:4b1f6a52-93c7-4d0e-8a2b-6e7f10c9d301"
+          },
+          {
+            "type": "derivedFrom",
+            "assertedBy": {
+              "role": "context-client",
+              "id": "https://provider.example/clients/journal"
+            },
+            "recordedAt": "2026-12-01T09:00:03Z",
+            "target": "urn:uuid:9e30b7c4-2f18-4a6d-b5e1-73c0d8a4f926"
+          }
+        ]
+      },
+      "standing": {
+        "assurance": "cryptographically-verified",
+        "confirmed": true
+      },
+      "journal:draftId": "draft-5520"
+    },
+    {
+      "@context": [
+        "https://hcp.example/contexts/v2"
+      ],
+      "schema": "https://hcp.example/spec/entry/2.0-draft-4",
+      "id": "urn:uuid:9e30b7c4-2f18-4a6d-b5e1-73c0d8a4f926",
+      "type": [
+        "ContextEntry"
+      ],
+      "subject": {
+        "id": "did:example:subject-a3f9",
+        "relationship": null
+      },
+      "content": {
+        "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+        "value": "My budget is tight until April.",
+        "language": "en"
+      },
+      "assertion": {
+        "declarationType": "person-declared",
+        "confidence": null,
+        "validUntil": null
+      },
+      "classification": {
+        "categories": [
+          "work_context"
+        ],
+        "dimension": null
+      },
+      "evidence": [],
+      "usePolicy": {
+        "rules": {}
+      },
+      "record": {
+        "status": "active",
+        "version": 1,
+        "provenance": {
+          "assertedBy": {
+            "id": "did:example:subject-a3f9",
+            "assurance": "unverified"
+          },
+          "assertedAt": "2026-12-01T08:59:00Z",
+          "source": "conversation-id:journal-8840",
+          "submittedByClient": {
+            "id": "https://provider.example/clients/journal",
+            "name": "Journal",
+            "operator": {
+              "id": "https://journal.example",
+              "name": "Journal Ltd"
+            }
+          },
+          "authorizedUnder": "urn:uuid:1f8c3b7a-6d25-4e90-a1c4-58b2e7d09f63",
+          "recordedByProvider": "https://provider.example",
+          "recordedAt": "2026-12-01T08:59:02Z",
+          "confirmations": []
+        },
+        "relationships": []
+      }
+    }
+  ],
+  "reads": {
+    "ordinary": {
+      "grant": {
+        "grantId": "urn:uuid:7c5a2e91-0b4d-4f68-83d7-e16f9a3c5b20",
+        "subject": {
+          "id": "p_7Hd2kQ"
+        },
+        "authorizingPrincipal": {
+          "id": "p_7Hd2kQ"
+        },
+        "client": {
+          "id": "https://provider.example/clients/planner",
+          "name": "Trip Planner",
+          "operator": {
+            "id": "https://planner.example",
+            "name": "Planner Inc"
+          }
+        },
+        "requestingParty": {
+          "type": "organization",
+          "id": "https://planner.example",
+          "name": "Planner Inc"
+        },
+        "access": [
+          {
+            "type": "https://hcp.example/spec/authorization/context-access",
+            "actions": [
+              "read"
+            ],
+            "categories": [
+              "goals_and_constraints"
+            ],
+            "purposes": [
+              {
+                "code": "https://purposes.example/trip-planning",
+                "description": "Planning a trip with you"
+              }
+            ]
+          }
+        ],
+        "scopes": [
+          "hcp:goals_and_constraints:read"
+        ],
+        "grantType": "temporary",
+        "issuedAt": "2026-12-21T08:55:00Z",
+        "expiresAt": "2026-12-21T20:55:00Z",
+        "status": "active"
+      },
+      "refs": {
+        "r_Zk4pQ1nXv7Lt": "urn:uuid:4b1f6a52-93c7-4d0e-8a2b-6e7f10c9d301",
+        "r_u8WmE3sYc0Hb": "urn:uuid:c27d9e08-51ab-4f36-9b74-0a8e3d5f6b12"
+      },
+      "request": {
+        "query": "plans for a walking holiday",
+        "categories": [
+          "goals_and_constraints"
+        ],
+        "purpose": "https://purposes.example/trip-planning",
+        "purposeDescription": "Suggesting a walking holiday",
+        "maxEntries": 5
+      },
+      "response": {
+        "entries": [
+          {
+            "ref": "r_Zk4pQ1nXv7Lt",
+            "version": 1,
+            "content": {
+              "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+              "value": "I want to walk the coast path in May.",
+              "language": "en",
+              "journal:mood": "hopeful"
+            },
+            "evidence": [],
+            "assertion": {
+              "declarationType": "person-declared",
+              "confidence": null,
+              "validUntil": null
+            },
+            "classification": {
+              "categories": [
+                "goals_and_constraints"
+              ],
+              "dimension": "travel"
+            },
+            "standing": {
+              "assurance": "unverified",
+              "confirmed": true
+            },
+            "useUntil": "2026-12-23T09:00:00Z"
+          },
+          {
+            "ref": "r_u8WmE3sYc0Hb",
+            "version": 1,
+            "content": {
+              "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+              "value": "I can take one week off, not two.",
+              "language": "en"
+            },
+            "evidence": [],
+            "assertion": {
+              "declarationType": "person-declared",
+              "confidence": null,
+              "validUntil": null
+            },
+            "classification": {
+              "categories": [
+                "goals_and_constraints"
+              ],
+              "dimension": "time"
+            },
+            "standing": {
+              "assurance": "unverified",
+              "confirmed": false
+            },
+            "useUntil": "2026-12-23T08:59:59Z",
+            "relationships": [
+              {
+                "type": "derivedFrom",
+                "target": "r_Zk4pQ1nXv7Lt"
+              }
+            ]
+          }
+        ],
+        "retrievalId": "urn:uuid:2b9f4c70-1e6a-4d83-b0c5-97a3f8e12d46",
+        "minimization": {
+          "method": "lexical"
+        },
+        "categoriesSearched": [
+          "goals_and_constraints"
+        ],
+        "directives": [
+          {
+            "directiveId": "urn:uuid:5d0e7f2c-84b1-4963-ae3f-b91c6a2d7e08",
+            "action": "transact",
+            "effect": "ask-first",
+            "text": "Ask me before you book anything.",
+            "setBy": "context-subject",
+            "createdAt": "2026-11-20T10:00:00Z"
+          }
+        ],
+        "timestamp": "2026-12-21T09:00:00Z"
+      },
+      "auditEvent": {
+        "eventId": "urn:uuid:b3a61d58-7f02-4c9e-8d14-05e2c9f7a631",
+        "eventType": "context.read",
+        "timestamp": "2026-12-21T09:00:00Z",
+        "participants": {
+          "initiator": {
+            "role": "context-client",
+            "id": "https://provider.example/clients/planner"
+          },
+          "clientOperator": {
+            "id": "https://planner.example"
+          },
+          "requestingParty": {
+            "id": "https://planner.example"
+          },
+          "authorizingPrincipal": {
+            "id": "did:example:subject-a3f9"
+          },
+          "provider": {
+            "id": "https://provider.example"
+          },
+          "retrievalId": "urn:uuid:2b9f4c70-1e6a-4d83-b0c5-97a3f8e12d46"
+        },
+        "entryId": null,
+        "relatedEntryId": null,
+        "categories": [
+          "goals_and_constraints"
+        ],
+        "purpose": "https://purposes.example/trip-planning",
+        "purposeDescription": "Suggesting a walking holiday",
+        "grantId": "urn:uuid:7c5a2e91-0b4d-4f68-83d7-e16f9a3c5b20",
+        "disclosed": [
+          {
+            "entryId": "urn:uuid:4b1f6a52-93c7-4d0e-8a2b-6e7f10c9d301",
+            "version": 1,
+            "useUntil": "2026-12-23T09:00:00Z",
+            "categories": [
+              "goals_and_constraints"
+            ]
+          },
+          {
+            "entryId": "urn:uuid:c27d9e08-51ab-4f36-9b74-0a8e3d5f6b12",
+            "version": 1,
+            "useUntil": "2026-12-23T08:59:59Z",
+            "categories": [
+              "goals_and_constraints"
+            ]
+          }
+        ],
+        "data": {
+          "maxEntries": 5,
+          "categoriesSearched": [
+            "goals_and_constraints"
+          ],
+          "directives": [
+            "urn:uuid:5d0e7f2c-84b1-4963-ae3f-b91c6a2d7e08"
+          ]
+        }
+      }
+    },
+    "withProvenance": {
+      "grant": {
+        "grantId": "urn:uuid:e84d1b36-a79c-4025-9f5e-2c6b0d7a8143",
+        "subject": {
+          "id": "p_m4XsT9"
+        },
+        "authorizingPrincipal": {
+          "id": "p_m4XsT9"
+        },
+        "client": {
+          "id": "https://provider.example/clients/assistant",
+          "name": "My Assistant",
+          "operator": {
+            "id": "https://assistant.example",
+            "name": "Assistant Co"
+          }
+        },
+        "access": [
+          {
+            "type": "https://hcp.example/spec/authorization/context-access",
+            "actions": [
+              "read",
+              "provenance"
+            ],
+            "categories": [
+              "goals_and_constraints"
+            ],
+            "purposes": [
+              {
+                "code": "https://purposes.example/trip-planning",
+                "description": "Planning a trip with you"
+              }
+            ]
+          }
+        ],
+        "scopes": [
+          "hcp:goals_and_constraints:read",
+          "hcp:goals_and_constraints:provenance"
+        ],
+        "grantType": "temporary",
+        "issuedAt": "2026-12-21T08:55:00Z",
+        "expiresAt": "2026-12-21T20:55:00Z",
+        "status": "active"
+      },
+      "refs": {
+        "r_N6gTj9dRa2Fo": "urn:uuid:4b1f6a52-93c7-4d0e-8a2b-6e7f10c9d301",
+        "r_x5CiB7lKq4Us": "urn:uuid:c27d9e08-51ab-4f36-9b74-0a8e3d5f6b12"
+      },
+      "request": {
+        "query": "plans for a walking holiday",
+        "categories": [
+          "goals_and_constraints"
+        ],
+        "purpose": "https://purposes.example/trip-planning",
+        "purposeDescription": "Suggesting a walking holiday",
+        "maxEntries": 5
+      },
+      "response": {
+        "entries": [
+          {
+            "ref": "r_N6gTj9dRa2Fo",
+            "version": 1,
+            "content": {
+              "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+              "value": "I want to walk the coast path in May.",
+              "language": "en",
+              "journal:mood": "hopeful"
+            },
+            "evidence": [],
+            "assertion": {
+              "declarationType": "person-declared",
+              "confidence": null,
+              "validUntil": null
+            },
+            "classification": {
+              "categories": [
+                "goals_and_constraints"
+              ],
+              "dimension": "travel"
+            },
+            "standing": {
+              "assurance": "unverified",
+              "confirmed": true
+            },
+            "useUntil": "2026-12-23T09:00:00Z",
+            "provenance": {
+              "submittedBy": {
+                "name": "Journal",
+                "operator": "Journal Ltd"
+              },
+              "source": "conversation",
+              "assertedAt": "2026-12-01T08:59:58Z",
+              "recordedAt": "2026-12-01T09:00:00Z"
+            }
+          },
+          {
+            "ref": "r_x5CiB7lKq4Us",
+            "version": 1,
+            "content": {
+              "profile": "https://hcp.example/spec/profiles/general-context/2.0",
+              "value": "I can take one week off, not two.",
+              "language": "en"
+            },
+            "evidence": [],
+            "assertion": {
+              "declarationType": "person-declared",
+              "confidence": null,
+              "validUntil": null
+            },
+            "classification": {
+              "categories": [
+                "goals_and_constraints"
+              ],
+              "dimension": "time"
+            },
+            "standing": {
+              "assurance": "unverified",
+              "confirmed": false
+            },
+            "useUntil": "2026-12-23T08:59:59Z",
+            "relationships": [
+              {
+                "type": "derivedFrom",
+                "target": "r_N6gTj9dRa2Fo"
+              }
+            ],
+            "provenance": {
+              "submittedBy": {
+                "name": "Journal",
+                "operator": "Journal Ltd"
+              },
+              "source": "conversation",
+              "assertedAt": "2026-12-01T09:00:01Z",
+              "recordedAt": "2026-12-01T09:00:03Z"
+            }
+          }
+        ],
+        "retrievalId": "urn:uuid:80d7e5a3-c94b-4f12-a6e8-3b1d0f5c7e29",
+        "minimization": {
+          "method": "lexical"
+        },
+        "categoriesSearched": [
+          "goals_and_constraints"
+        ],
+        "directives": [
+          {
+            "directiveId": "urn:uuid:5d0e7f2c-84b1-4963-ae3f-b91c6a2d7e08",
+            "action": "transact",
+            "effect": "ask-first",
+            "text": "Ask me before you book anything.",
+            "setBy": "context-subject",
+            "createdAt": "2026-11-20T10:00:00Z"
+          }
+        ],
+        "timestamp": "2026-12-21T09:00:00Z"
+      },
+      "auditEvent": {
+        "eventId": "urn:uuid:6f42c8b9-05ad-4e37-9b60-d8a7e1c3f514",
+        "eventType": "context.read",
+        "timestamp": "2026-12-21T09:00:00Z",
+        "participants": {
+          "initiator": {
+            "role": "context-client",
+            "id": "https://provider.example/clients/assistant"
+          },
+          "clientOperator": {
+            "id": "https://assistant.example"
+          },
+          "requestingParty": {
+            "id": "did:example:subject-a3f9"
+          },
+          "authorizingPrincipal": {
+            "id": "did:example:subject-a3f9"
+          },
+          "provider": {
+            "id": "https://provider.example"
+          },
+          "retrievalId": "urn:uuid:80d7e5a3-c94b-4f12-a6e8-3b1d0f5c7e29"
+        },
+        "entryId": null,
+        "relatedEntryId": null,
+        "categories": [
+          "goals_and_constraints"
+        ],
+        "purpose": "https://purposes.example/trip-planning",
+        "purposeDescription": "Suggesting a walking holiday",
+        "grantId": "urn:uuid:e84d1b36-a79c-4025-9f5e-2c6b0d7a8143",
+        "disclosed": [
+          {
+            "entryId": "urn:uuid:4b1f6a52-93c7-4d0e-8a2b-6e7f10c9d301",
+            "version": 1,
+            "useUntil": "2026-12-23T09:00:00Z",
+            "categories": [
+              "goals_and_constraints"
+            ],
+            "provenance": true
+          },
+          {
+            "entryId": "urn:uuid:c27d9e08-51ab-4f36-9b74-0a8e3d5f6b12",
+            "version": 1,
+            "useUntil": "2026-12-23T08:59:59Z",
+            "categories": [
+              "goals_and_constraints"
+            ],
+            "provenance": true
+          }
+        ],
+        "data": {
+          "maxEntries": 5,
+          "categoriesSearched": [
+            "goals_and_constraints"
+          ],
+          "directives": [
+            "urn:uuid:5d0e7f2c-84b1-4963-ae3f-b91c6a2d7e08"
+          ]
+        }
+      }
+    }
+  }
+}
