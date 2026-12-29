@@ -55,6 +55,7 @@ Technical follow-ups are tracked separately in [E2E confidentiality and delivery
 | `spec/2.0-draft-3/source/` | The Markdown source the Word document and the pages are built from, one file per page or section (`tools/restructure.py` lists them in order) |
 | `spec/2.0-draft-2/` | Draft 2's source, in its own layout: `title_clean.md` and `s1.md` to `s27.md` |
 | `schemas/2.0-draft-4/`, `schemas/2.0-draft-3/`, `schemas/2.0-draft-2/` | JSON Schemas (2020-12) for the objects and Core operations the specification lists (Draft 3: A.2; Draft 2: 25.2), plus the audit event, the discovery document and HTTP problem details |
+| `examples/2.0-draft-4/` | Connected examples: test data beside a real statement, and one entry followed from storage to disclosure to audit log. Explained in the guides (G1.6, G1.7) |
 | `tools/` | The build: the Word document, a redline between two drafts, the schemas, and the schema checks |
 | `template/` | The Word template the build uses (styles only) |
 | [docs/meetings/](docs/meetings/README.md) | Meeting notes and a simple template for HCP specification discussions |
@@ -114,7 +115,7 @@ Requires Python 3.10 or later and `jsonschema` (4.18 or later). The tracked-chan
     make docx      # build the Word document from the Markdown source
     make pages     # rebuild the four pages from the source (Draft 3 on)
 
-`make check` also tests two rules a grant's schema cannot express: that its scopes grant nothing its `access` does not, and that a temporary grant lasts at most 24 hours. To check a grant of your own, validate it against the schema and then run `python3 -I tools/check_grant.py GRANT.json`, which exits with status 1 if either rule fails.
+`make check` also tests two rules a grant's schema cannot express: that its scopes grant nothing its `access` does not, and that a temporary grant lasts at most 24 hours. It also runs `tools/check_examples.py`, which follows the examples in `examples/` from stored entry to disclosure to audit event, and confirms that deliberate mistakes are caught. To check a grant of your own, validate it against the schema and then run `python3 -I tools/check_grant.py GRANT.json`, which exits with status 1 if either rule fails.
 
 `tools/make_schemas.py` generates the schemas. Change it rather than editing the JSON by hand, then run `make check`.
 

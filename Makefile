@@ -11,6 +11,7 @@ schemas:
 
 check: schemas
 	python3 -I tools/check_schemas.py $(SCHEMAS) $(SPEC)
+	python3 -I tools/check_examples.py $(DRAFT)
 
 docx:
 	mkdir -p out
