@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hcp.example/schemas/2.0-draft-4/delivered-directive.json",
+  "title": "HCP directive, as a Context Client receives it",
+  "description": "The part of a directive (6.4) a client needs in order to follow it. The stored directive is directive.json. Defined in 6.4 of the HCP v2 specification (2.0-draft-4); where this schema and the text differ, the text governs.",
+  "type": "object",
+  "properties": {
+    "action": {
+      "anyOf": [
+        {
+          "enum": [
+            "share",
+            "sign",
+            "transact"
+          ]
+        },
+        {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
+        }
+      ]
+    },
+    "effect": {
+      "enum": [
+        "deny",
+        "ask-first",
+        "permit"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "$ref": "common.json#/$defs/category"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "action",
+    "effect",
+    "text"
+  ],
+  "additionalProperties": false
+}

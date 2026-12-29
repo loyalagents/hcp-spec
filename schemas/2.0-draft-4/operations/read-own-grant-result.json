@@ -11,7 +11,7 @@
     "directives": {
       "type": "array",
       "items": {
-        "$ref": "../directive.json"
+        "$ref": "../delivered-directive.json"
       }
     }
   },

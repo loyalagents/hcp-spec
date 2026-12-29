@@ -216,6 +216,14 @@ if D3:
                        'categories': arr(c('category'), minItems=1), 'operators': arr({'type': 'string', 'minLength': 1}, minItems=1),
                        'setBy': S, 'createdAt': DT},
         'required': ['directiveId', 'action', 'effect', 'text', 'setBy', 'createdAt']}, '6.4')
+if D4:   # #134: what a Context Client receives of a directive
+    schema('delivered-directive', 'HCP directive, as a Context Client receives it', 'The part of a directive (6.4) a client needs in order to follow it. The stored directive is directive.json.', {
+        'type': 'object',
+        'properties': {'action': {'anyOf': [{'enum': ['share', 'sign', 'transact']}, URI]},
+                       'effect': {'enum': ['deny', 'ask-first', 'permit']},
+                       'text': {'type': 'string', 'minLength': 1},
+                       'categories': arr(c('category'), minItems=1)},
+        'required': ['action', 'effect', 'text'], 'additionalProperties': False}, '6.4')
 
 # ------------------------------------------------------------------ delegation (17.2)
 schema('delegation', 'HCP delegation', 'One person\'s authority to act as Authorizing Principal for the Context Subject.', {
@@ -285,7 +293,7 @@ op('query-request', 'Query request', '5.2.1', {'type': 'object', 'properties': {
     **({'$comment': MANAGEMENT_READ} if D4 else {})})
 op('query-result', 'Query result', '5.2.1', {'type': 'object', 'properties': {
     'entries': arr(entry_or_disclosure, **({} if D4 else {'maxItems': 20})), 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'),
-    'categoriesSearched': arr(rc('category')), 'timestamp': TS, **({'directives': arr(r('directive'))} if D3 else {})},
+    'categoriesSearched': arr(rc('category')), 'timestamp': TS, **({'directives': arr(r('delivered-directive' if D4 else 'directive'))} if D3 else {})},
     'required': ['entries', 'retrievalId', 'minimization', 'categoriesSearched', 'timestamp']})
 named_entry = {'ref': {'type': 'string'}, 'entryId': rc('urnUuid')}
 op('get-entry-request', 'Get entry request', '5.2.2', {'type': 'object', 'properties': dict(named_entry, **{
@@ -294,7 +302,7 @@ op('get-entry-request', 'Get entry request', '5.2.2', {'type': 'object', 'proper
     '$comment': 'The HTTP Binding carries ref or entryId in the path (9.4.2); the MCP tool carries ref (10.3.2).' + (' ' + MANAGEMENT_READ if D4 else '')})
 op('get-entry-result', 'Get entry result', '5.2.2', {'type': 'object', 'properties': {
     'entry': entry_or_disclosure, 'retrievalId': rc('urnUuid'), 'minimization': rc('minimization'), 'timestamp': TS,
-    **({'directives': arr(r('directive'))} if D3 else {})},
+    **({'directives': arr(r('delivered-directive' if D4 else 'directive'))} if D3 else {})},
     'required': ['entry', 'retrievalId', 'minimization', 'timestamp']})
 op('create-request', 'Create request', '5.2.3, 9.4.3', {'type': 'object', 'properties': {
     **({'purpose': rc('purposeCode')} if D4 else {}),
@@ -594,7 +602,7 @@ if D4:
         'description': 'The identifier of the request the grant answered, where that request carried one (6.1.5).'}
     # #60: read own grant carries its directives; hard deletion has its own result; withdrawal's hardDeleted is false.
     op('read-own-grant-result', 'Read own grant result', '5.2.6, 9.4.6',
-       obj({'grant': r('grant'), 'directives': arr(r('directive'))}, ['grant', 'directives']))
+       obj({'grant': r('grant'), 'directives': arr(r('delivered-directive'))}, ['grant', 'directives']))
     schemas['operations/withdraw-result']['anyOf'][0]['properties']['hardDeleted'] = {
         'const': False, 'description': 'On a withdrawal, false; absent means false (5.2.5).'}
     op('hard-delete-result', 'Hard delete result', '5.4.2, 9.4.5',

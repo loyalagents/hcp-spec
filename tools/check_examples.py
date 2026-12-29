@@ -42,7 +42,7 @@ def problems(stored, read):
     found += shape('operations/query-request.json', read['request']) + shape('operations/query-result.json', read['response'])
     found += shape('audit-event.json#/$defs/storedEvent', read['auditEvent'])
     if found: return found
-    held, grant, response, event = {e['id']: e for e in stored}, read['grant'], read['response'], read['auditEvent']
+    rules = journey['storedDirectives']; held, grant, response, event = {e['id']: e for e in stored}, read['grant'], read['response'], read['auditEvent']
     covered = {c for d in grant['access'] if 'read' in d['actions'] for c in d['categories']}
     explained = {c for d in grant['access'] if 'provenance' in d['actions'] for c in d['categories']}
     if explained and 'requestingParty' in grant:   # omitted means the Context Subject (3.4)
@@ -77,7 +77,7 @@ def problems(stored, read):
         if abs(when(item['useUntil']) - limit) > timedelta(seconds=1): found.append('useUntil does not follow 7.6')
         expected.append({'entryId': entry['id'], 'version': item['version'], 'useUntil': item['useUntil'], 'categories': sorted(categories), **({'provenance': True} if with_provenance else {})})
     text = json.dumps(response, ensure_ascii=False)
-    private = {e['id'] for e in stored} | {e['subject']['id'] for e in stored} | {e['record']['provenance'][k] for e in stored for k in ('source', 'authorizedUnder')} | {e['record']['provenance']['submittedByClient']['id'] for e in stored}
+    private = {e['id'] for e in stored} | {e['subject']['id'] for e in stored} | {e['record']['provenance'][k] for e in stored for k in ('source', 'authorizedUnder')} | {e['record']['provenance']['submittedByClient']['id'] for e in stored} | {h['directiveId'] for h in rules}
     if any(value in text for value in private): found.append('the response carries an identifier only the provider and the person may see (7.4)')
     # the event the read appends (8.2)
     data, people = event.get('data', {}), event['participants']
@@ -85,7 +85,8 @@ def problems(stored, read):
     if people.get('retrievalId') != response['retrievalId'] or event.get('grantId') != grant['grantId'] or people['initiator'] != {'role': 'context-client', 'id': grant['client']['id']} or people.get('clientOperator', {}).get('id') != grant['client']['operator']['id']:
         found.append('the event does not name the retrieval, grant, client and operator (3.9, 8.2)')
     if event.get('purpose') != read['request']['purpose'] or read['request']['purpose'] not in {p['code'] for d in grant['access'] for p in d['purposes']}: found.append('the purpose is not one the grant approves, or is not the one recorded (6.1.5.2, 8.2)')
-    if data.get('directives') != [d['directiveId'] for d in response.get('directives', [])]: found.append('data.directives does not list the identifiers of the directives the result carried (8.2)')
+    given = [{k: h[k] for k in ('action', 'effect', 'text', 'categories') if k in h} for h in rules if h['directiveId'] in map(str, data.get('directives', []))]
+    if data.get('directives') != [h['directiveId'] for h in rules] or given != response.get('directives'): found.append('data.directives does not list the identifiers of the directives the result carried (8.2)')
     if data.get('maxEntries') != read['request']['maxEntries'] or data.get('categoriesSearched') != response['categoriesSearched']: found.append('data lacks what a query records (8.2)')
     if read['request']['query'] in json.dumps(event, ensure_ascii=False) or any(r in json.dumps(event) for r in read['refs']): found.append('the event records the query text or a client\'s reference (8.2)')
     return found
@@ -118,6 +119,7 @@ broken('a relationship to an entry not in the response', "relationships are not 
 broken('a relationship target named by its id', "relationships are not those", lambda h, r: second(r)['relationships'][0].update(target=h[0]['id']))
 broken('a relationship\'s stored attribution disclosed', "relationships are not those", lambda h, r: second(r)['relationships'][0].update(assertedBy=h[1]['record']['relationships'][0]['assertedBy']))
 broken('a stored relationship with no recorded asserter', "assertedBy' is a required", lambda h, r: h[1]['record']['relationships'][0].pop('assertedBy'))
+broken('a directive as the provider holds it', "'directiveId'", lambda h, r: r['response'].update(directives=copy.deepcopy(journey['storedDirectives'])))
 broken('whole directives in the event, not their identifiers', "data.directives does not", lambda h, r: r['auditEvent']['data'].update(directives=r['response']['directives']))
 broken('directives in the wrong place in the event', "data.directives does not", lambda h, r: r['auditEvent'].update(directives=r['auditEvent']['data'].pop('directives')))
 broken('no maxEntries in the event', "data lacks what", lambda h, r: r['auditEvent']['data'].pop('maxEntries'))
