@@ -1,4 +1,4 @@
-> **DRAFT — Not for distribution.** Human Context Protocol (HCP) v2, Draft Specification, version 2.0-draft-4. Pages: [Introduction](introduction.md) · [Specification](specification.md) · [Guides](guides.md) · [Path to v2 Final](path-to-v2-final.md)
+> **DRAFT.** Human Context Protocol (HCP) v2, Draft Specification, version 2.0-draft-4. Pages: [Introduction](introduction.md) · [Specification](specification.md) · [Guides](guides.md) · [Path to v2 Final](path-to-v2-final.md)
 
 # Guides
 
@@ -10,9 +10,9 @@ HCP is a protocol, not a user experience pattern. How applications elicit contex
 
 ## G1.1 Recommended Sequence
 
-**Availability.** This repository does not designate a validated reference implementation. Two independent test suites are available, and neither is part of HCP ([20.1](specification.md#201-suites-and-their-scope)). See the [artifact status](https://github.com/loyalagents/hcp-spec#drafts-and-available-artifacts) for available examples and implementation projects. Schema/example checks alone do not establish implementation conformance.
+**Availability.** This repository does not designate a validated reference implementation. Two independent test suites are available, and neither is part of HCP ([20.1](specification.md#201-suites-and-their-scope)). See the [artifact status](https://github.com/loyalagents/hcp-spec#drafts-and-available-artifacts) for available examples and implementation projects. Passing the schema and example checks does not show that an implementation conforms.
 
-1. Stand up an HCP Provider: the reference implementation or a conformant third-party implementation.
+1. Build an HCP Provider, or choose an existing implementation and check what it claims in its discovery document ([19](specification.md#19-discovery-document)).
 2. Choose a package ([18.2](specification.md#182-packages)). If every HCP Client the pilot uses is operated by the Provider Operator, the First-Party package is available. If any client is operated by another organization, Provider Interop is required ([18.3](specification.md#183-when-provider-interop-is-required)).
 3. Register each HCP Client, identifying its Client Operator by an identifier and a name the person can recognize ([3.2.8](specification.md#328-client-operator-and-provider-operator)).
 4. Define the category scopes the pilot needs ([6.1.1](specification.md#611-scope-naming-convention)).
@@ -214,7 +214,7 @@ In Core, the Authorizing Principal is the Context Subject ([3.3](specification.m
 - Pilots holding v1 guardian grants carry them over with an unspecified basis, and establish new delegations under 17.2 before issuing new grants ([17.8](specification.md#178-grants-carried-over-from-v1)).
 # G3. Health Guide
 
-This guide assembles Core, the General Context Profile ([11](specification.md#11-general-context-profile)), the Health Context Profile ([16](specification.md#16-health-and-education-context-profiles)), and the VC Evidence Profile ([14](specification.md#14-vc-evidence-profile)) for health pilots.
+This guide assembles Core, the General Context Profile ([11](specification.md#11-general-context-profile)), the Health Context Profile ([16.2](specification.md#162-health-context-profile)), and the VC Evidence Profile ([14](specification.md#14-vc-evidence-profile)) for health pilots.
 
 ## G3.1 Sensitivity and Token Lifetimes
 
@@ -236,11 +236,11 @@ A health pilot may scope grants to `health_context` while distinguishing prescri
 
 A model's inference about the person's health is not disclosed to any client until the person confirms it ([16.2](specification.md#162-health-context-profile)). A deployment that infers, for example, that a patient stopped a medication writes the inference as `model-inferred` and asks the person to confirm it, as Turn.io's maternal-health pilot does.
 
-A clinician's or clinical system's assertion is `issuer-attested` ([4.4](specification.md#44-declaration-types)). Where it contradicts an unconfirmed inference, the inference is held back ([4.7](specification.md#47-conflicts)). Where it contradicts something the person has declared, neither is held back and the conflict is never settled by the provider: it is shown to the person, who decides what to do ([4.4](specification.md#44-declaration-types)). Which should prevail is a domain judgment, and this is the case most likely to matter in health pilots. Evidence from them is the intended input to automated resolution ([P1](path-to-v2-final.md#p1-roadmap)).
+What a clinician or a clinical system records for a clinic is `issuer-attested`, with the clinic as its asserter ([4.4](specification.md#44-declaration-types), [3.2.6](specification.md#326-context-asserter)). Where it contradicts an unconfirmed inference, the inference is held back ([4.7](specification.md#47-conflicts)). Where it contradicts something the person has declared, neither is held back and the conflict is never settled by the provider: it is shown to the person, who decides what to do ([4.4](specification.md#44-declaration-types)). Which should prevail is a domain judgment, and this is the case most likely to matter in health pilots. Evidence from them is the intended input to automated resolution ([P1](path-to-v2-final.md#p1-roadmap)).
 
 ## G3.5 Credentials
 
-v1 committed that VC Evidence would be required for health pilots at v2. The Health Context Profile meets it: a clinician's or clinical system's assertion carries a credential, as its content or in support, and its status is checked at least hourly ([16.2](specification.md#162-health-context-profile), [14.7](specification.md#147-credential-status)), unless the clinic writes for itself, as below. What the person says about their own health does not need one.
+v1 committed that VC Evidence would be required for health pilots at v2. The Health Context Profile meets it: a clinic's assertion carries a credential, as its content or in support, and its status is checked at least hourly ([16.2](specification.md#162-health-context-profile), [14.7](specification.md#147-credential-status)), unless the clinic writes for itself, as below. What the person says about their own health does not need one.
 
 - **A clinic with no means to sign.** A nurse who signs in to the provider's own inbox, under an account her clinic authorized, can record a referral as `issuer-attested` with no credential ([16.5](specification.md#165-when-an-issuer-writes-for-itself)). The entry names the clinic as its asserter, with assurance `authenticated`. The provider should be able to show how it established that the account is the clinic's.
 - **Everyone else needs a credential.** A clinical system or an application that writes on a clinic's behalf carries one, even where the clinic authorized it. Pilots that depend on such systems should plan for issuance early.
@@ -284,7 +284,7 @@ In every modality, what the Authorizing Principal is told before they act is set
 
 *Not satisfying:* a single affirmative accepted at the end of a long combined disclosure.
 
-*Spoken agreement on a voice call.* The system speaks the disclosure, pauses, and asks the person to say a word or phrase to confirm the grant. Persistence, if offered, is a second spoken question after the grant is confirmed. The spoken confirmation is recorded as the affirmative act, and the modality is recorded in the `grant.issued` event ([6.1.4](specification.md#614-grant-distinction-temporary-vs-persistent)).
+*Spoken agreement on a voice call.* The system speaks the disclosure, pauses, and asks the person to say a word or phrase to confirm the grant. Persistence, if offered, is a second spoken question after the grant is confirmed. The spoken confirmation is recorded as the affirmative act, and the modality is recorded in the `grant.issued` event ([6.1.6](specification.md#616-authorization-is-distinct-from-authentication)).
 
 *Voice call paired with a messaging channel.* The disclosure is spoken, and confirmation is completed by a reply in an associated messaging channel — a two-tap confirm-and-then-persist in the messaging thread — so the person has a written record of what they agreed to alongside the spoken disclosure. Grant and persistence remain two distinct acts across the two moments.
 

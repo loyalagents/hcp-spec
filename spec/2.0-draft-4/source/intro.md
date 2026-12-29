@@ -1,6 +1,8 @@
 # Introduction
 
-This page introduces HCP: what it is for, how it works in brief, who takes part, worked use cases, what it covers, and how it relates to other work. It is informative. The Specification follows, then the Guides, and the Path to v2 Final, which says what remains open. Readers new to HCP can begin with I3, and I8 says where each audience will find what it needs.
+Δ CHANGED (v2-draft-4) --- Points to the reading guide (I8).
+
+This page introduces HCP: what it is for, how it works in brief, who takes part, worked use cases, what it covers, and how it relates to other work. It is informative. The Specification follows, then the Guides, and the Path to v2 Final, which says what remains open. Readers new to HCP can begin with I3, and I8 says which sections each reader needs.
 
 ## I1 Purpose
 
@@ -18,13 +20,15 @@ This is a philosophical and architectural principle. Every design decision in th
 
 ## I3 HCP in Brief
 
+Δ CHANGED (v2-draft-4) --- A confirmed inference keeps its label (3.8).
+
 Δ CHANGED (v2-draft-4) --- What the log can show: HCP accesses and disclosures through the provider, not later use of a copy (#20).
 
 An AI assistant is more useful when it knows something about the person it is helping: that she is vegetarian, that he is studying for a nursing exam, that her blood pressure medication changed last month. Today each assistant keeps what it learns in its own store. The person cannot take that context to another assistant, cannot easily see what is held, and cannot correct it. HCP gives that context a home the person controls.
 
 **Where context lives.** A person's context is held by an HCP Provider, a service the person chooses. It may be run by a company, a public institution or a community organization, or by the person on their own device (3.2.4). The person can move to another provider and take their context with them (5.4.1, 5.4.3).
 
-**How context is created.** Context arrives in one of three ways. The person states it. An application or a model infers it, for example from a conversation. Or an institution attests to it, as a clinic does when it records a vaccination, or a school when it records a completed course. Each piece of context records which of these it is, and who said it (3.5, 4.4). An inference stays labelled as an inference until the person confirms it (3.8).
+**How context is created.** Context arrives in one of three ways. The person states it. An application or a model infers it, for example from a conversation. Or an institution attests to it, as a clinic does when it records a vaccination, or a school when it records a completed course. Each piece of context records which of these it is, and who said it (3.5, 4.4). An inference always stays labelled as an inference. Where the person confirms it, the confirmation is recorded beside it (3.8).
 
 **How applications connect.** An application asks the person for access to some kinds of context, for purposes it states, and usually for a limited time. The person approves on a screen, in a chat or by voice (G4). The application then asks the provider for what it needs, over the web (9) or through the Model Context Protocol that AI assistants use (10), and receives only what the person's approval covers. Every access is recorded in a log the person can read, and the person can withdraw access at any time.
 
@@ -73,11 +77,13 @@ In a typical read, the person's assistant asks for a grant; the Authorization Se
 
 ## I5 Worked Use Cases
 
+Δ CHANGED (v2-draft-4) --- The nurse's inference is recorded as one and withheld until Nomsa confirms it, as 16.2 requires.
+
 **Nomsa: maternal care over WhatsApp.** This journey follows Turn.io's health demonstration at the Portable Memory workshop (October 2026), which ran on synthetic records. Nomsa is 26, twenty-eight weeks into her second pregnancy, and treated for mild anaemia. She keeps her health context in a record she controls, and talks to her clinics on WhatsApp.
 
 1. At her 28-week check-in, the AI nurse of her private clinic, Unjani, asks on WhatsApp whether it may open her record to help her today. She replies yes: a grant to the clinic's client for this conversation (6.1.4, G4).
 2. She asks when her last visit was and what her blood results showed. The nurse answers from documents the clinic attested to at her 27-week visit: her haemoglobin, the anaemia, and the iron, folic acid and calcium she was prescribed (3.7).
-3. In conversation, the nurse's model infers that Nomsa has stopped taking her medication. It records the inference only after Nomsa confirms it, as hers to agree to (16.2, 3.8).
+3. In conversation, the nurse's model infers that Nomsa has stopped taking her medication. It records this as an inference and asks her. Until she confirms it, no clinic or application receives it (16.2, 3.8).
 4. Nomsa wants to give birth at Hope Street, the public maternity unit, which today cannot get her history from Unjani. She taps Share. That approves a grant for Hope Street's own client: Unjani does not pass her record on (3.12).
 5. Hope Street messages her from its own number, already knowing that she is 28 weeks, when she is due, and her treatment, and that her sister is her support person, a fact Nomsa stated herself. Her log shows each clinic's access, and she can withdraw either grant (8.6). Any copy a clinic is required by law to keep in its own medical record, it declared when she approved (6.2.5).
 
@@ -121,27 +127,50 @@ HCP defines:
 
 ## I7 What HCP Does Not Cover
 
-The following are known open problems. Each is deferred to keep pilots tractable, and each has a home in this specification and a planned draft (P1).
+Δ CHANGED (v2-draft-4) --- On-device deployments conform today (G1.3). Elicitation is outside HCP, not deferred.
+
+The following are known open problems, deferred to keep pilots tractable. The roadmap says where each will land (P1.4).
 
 - Automated resolution of conflicts, without the person's own act
-- On-device or federated execution
+- Federated execution, and guidance for running models on the person's device, which Core already permits (G1.3)
 - Cross-HCP federation (person-to-person or institution-to-institution sharing)
-- Elicitation: how applications draw context out of a person in the first place
 - Emergency access, and approval by a person with no device of their own
 - Onward sharing beyond Low-sensitivity context, and assurance about the systems that receive context
 - Delegation beyond one level
 
+Elicitation, how applications draw context out of a person in the first place, is outside HCP and stays in the Guides.
+
 HCP limits what context a model receives and what it may write, and holds clients accountable for what they do with it. It does not constrain a model's other capabilities: a general-purpose model with access to tools may take destructive actions whether or not its client conforms to HCP.
 
-## I8 Intended Audiences
+## I8 What to Read
 
-HCP is written for several audiences:
+Δ CHANGED (v2-draft-4) --- A guide to which sections each reader needs, by role and by what they are building.
 
-- **Engineers building HCP Providers:** in the Specification, Part I (Core), the binding or bindings they expose (Part II), the profiles they claim (Part III), and Part IV (Conformance).
-- **Engineers building applications and agents that use HCP:** Part I, especially the actor invariants (3.11) and onward disclosure (3.12), and the binding they call (Part II).
-- **Authors of bindings, profiles, and implementation guides:** Specification §1, which sets the rules they follow.
-- **Pilot teams:** the Guides: pilot onboarding (G1), the guide for their domain (G2, G3), and the deployment patterns (G5).
-- **Non-technical stakeholders:** this page, especially HCP in brief (I3), the roles (I4) and the worked use cases (I5); the plain-language table of operations (5.1), and the Path to v2 Final (P1), which says what remains open without requiring the protocol sections.
+Few readers need the whole specification. Everyone can start with HCP in brief (I3) and the roles (I4).
+
+| If you are | Read | Then, only where it applies |
+|--------------------------|----------------------------------------|----------------------------------------|
+| **Deciding whether HCP fits,** without building it | The worked use cases (I5), what HCP covers and does not (I6, I7), the operations in plain language (5.1), and the roadmap (P1) | Deployment patterns (G5); which values the defaults put first (21.11) |
+| **Building an application or agent** that uses context | Actor invariants and onward disclosure (3.11, 3.12); the entry (4.2, 4.4, 4.5); context operations and errors (5.1, 5.2, 5.5); grants (6.1); directives (6.4); disclosures and use-until (7.4, 7.6); and the binding you call (9 or 10) | OAuth (13); the grant screens (G4); a client that uses a hosted model (3.12, G5.9); storing what a model infers (4.2.5, 4.7) |
+| **Building a provider** for your own applications only | Core (3--8), one binding (9 or 10), General Context (11), First-Party Authorization (12), and Conformance (18, 19) | The profiles for what you accept (next table); pilot onboarding (G1) |
+| **Building a provider** open to other organizations' applications | Core (3--8), the HTTP Binding (9), General Context (11), OAuth Interop (13), and Conformance (18, 19) | The MCP Binding (10); the profiles for what you accept (next table) |
+| **Building the person's own management application** | Governance operations (5.4), confirmation (3.8), conflicts (4.7), grants and rules (6), the audit log and disclosure summary (8), and person-facing capabilities (18.4) | Delegates (17); encrypted storage (4.8, G1.4) |
+| **An institution** that attests to facts about people, such as a clinic or a school | Declaration types (4.4), who may attest (3.7), and writing for yourself (16.5) | Credentials (14); your domain's profile and guide (16, G2, G3); changing the terms on what you attested (5.2.9) |
+| **Running a pilot** | Pilot onboarding (G1), the grant screens (G4), and the guide for your domain (G2, G3) | Deployment patterns (G5) |
+| **Testing an implementation** | Conformance testing (20), Conformance (18, 19), and the published schemas (A.2) | The worked cases for use policies (G4) |
+| **Carrying HCP over Trust Tasks,** or writing a binding, profile or guide | Section 1, Core (3--8), and carrying HCP as Trust Task documents (G6) | Extension points (A.3) |
+| **Reviewing security or privacy** | Security and Privacy Considerations (21), actor invariants (3.11), and disclosure (7) | Encrypted storage (4.8); audit integrity (8.7) |
+
+A provider adds a profile for each of these it does:
+
+| If the provider | It also needs |
+|------------------------------------------------------------|------------------------------------|
+| Accepts what a model infers | Memory Manager (15) |
+| Accepts entries whose content is a credential | VC Evidence (14) |
+| Accepts institutional health or education entries | The Health or Education Context Profile, and VC Evidence (16, 14) |
+| Lets anyone but the person approve grants, such as a parent | Delegated Authorization (17) |
+
+Some parts of Core apply only to a provider that offers what they describe: governance attestations (6.5), and end-to-end encrypted storage (4.8).
 
 ## I9 Relationship to Existing Standards
 

@@ -5,5 +5,3 @@
 **Status:** Working draft for review --- November 2026
 
 **Editor:** Beth Porter, Loyal Agents initiative
-
-*DRAFT --- Not for distribution*

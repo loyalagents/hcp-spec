@@ -729,7 +729,7 @@ if D4:
         make_pages.main(SRC, output, '2.0-draft-4')
         published = open(os.path.join(output, 'specification.md'), encoding='utf-8').read()
     for label, requirement in (
-        ('wire contract', 'Clients MUST select and check it as specified in 9.3 and 10.2'),
+        ('wire contract', 'clients MUST select and check the version as specified in 9.3 and 10.2'),
         ('separate authority', 'who may write or correct an entry, who may restrict how it is used, and who may receive it are three different questions'),
         ('issuer lineage', 'A revision MUST NOT make a version `issuer-attested` unless the current version is already `issuer-attested` by the same established issuer.'),
         ('replacement atomicity', 'The replacement content, the restrictions it inherits, the authorized lifecycle changes to its targets (including retained deprecation) and the required audit MUST commit together.'),
@@ -737,14 +737,14 @@ if D4:
         ('retained deprecation', 'The provider MUST emit `record.deprecated: true` whenever deprecation is masked'),
         ('explicit self-replacement', 'Self-replacement requires `supersedes` within an authorized create or revise'),
         ('replacement/conflict composition', '4.7.2 MUST NOT additionally quarantine either entry because of that pair.'),
-        ('retained-data safety', 'An upgrade MUST NOT discard retained data or silently widen its permitted uses.'),
-        ('retained-rule control', 'Conversion MUST use the following mapping, preserving rule kinds and version associations'),
-        ('issuer operation boundary', 'These are context operations under a grant; they do not authorize governance'),
+        ('retained-data safety', 'MUST NOT discard retained data or silently widen its permitted uses.'),
+        ('retained-rule control', "Conversion MUST follow this mapping, keeping each rule's kind and the version it belongs to."),
+        ('issuer operation boundary', 'Both are context operations under a grant, and give no access to governance operations.'),
         ('principal operation boundary', 'Only management authority for the Authorizing Principal or an authorized delegate'),
-        ('policy approval', 'It MUST be separately and affirmatively approved; existing grants do not acquire it automatically.'),
+        ('policy approval', 'It MUST be separately and affirmatively approved. An existing grant does not acquire it'),
         ('issuer HTTP address', '`{entryId}` MUST be a ref under the acting grant'),
-        ('MCP compatibility', 'the MCP host MUST verify that the provider\'s discovery document advertises `hcp_version: "2.0-draft-4"`'),
-        ('policy extension rejection', 'Unknown policy members and retired write fields MUST be rejected, never preserved uninterpreted.')):
+        ('MCP compatibility', "it MUST verify that the provider's discovery document gives `hcp_version` as `2.0-draft-4`"),
+        ('policy extension rejection', 'an unknown member of `usePolicy`, and a retired purpose field on a write, MUST be rejected')):
         check(requirement in published, label + ' requirement survives reading-page generation')
     registry_rows = {cells[0].strip(): cells[1].strip()
                      for line in published.split('## A.1 ', 1)[1].split('## A.2 ', 1)[0].splitlines()
