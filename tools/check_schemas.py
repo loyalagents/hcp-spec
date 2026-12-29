@@ -828,6 +828,11 @@ if D4:
     check(not v.is_valid({**withdrawn, 'hardDeleted': True}), 'withdraw result rejects hardDeleted true (#60)')
     v = validator('operations/read-own-grant-result')
     check(not v.is_valid({'grant': {}}), 'read-own-grant result requires directives (#60)')
+    v = validator('delivered-directive')
+    given = {'action': 'sign', 'effect': 'ask-first', 'text': 'Ask me before you sign anything.'}
+    check(v.is_valid(given) and v.is_valid(dict(given, categories=['health_context'])), 'a client receives action, effect, text and categories of a directive (#134)')
+    check(not any(v.is_valid(dict(given, **extra)) for extra in ({'directiveId': 'urn:uuid:5d0e7f2c-84b1-4963-ae3f-b91c6a2d7e08'}, {'setBy': 'context-subject'}, {'createdAt': '2026-12-22T12:00:00Z'}, {'operators': ['airline.example']})),
+          'a client is not given a directive\'s identifier, setter, time or operators (#134)')
     v = validator('operations/query-request')
     query = {'query': 'Travel preferences', 'purpose': 'https://purposes.example/trip-planning'}
     check(v.is_valid(query) and not v.is_valid({**query, 'categories': []}), 'query omits categories, or names at least one (#62)')

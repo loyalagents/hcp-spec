@@ -118,7 +118,7 @@ The same entry takes three forms: what the provider holds, what a client receive
 | Who said it, and through what | Whole provenance | `standing` only. With `provenance`, also names, the kind of source, and times ([7.4.1](specification.md#741-provenance-on-request)) | Never; `provenance: true` marks that it was given |
 | Members HCP does not define | Kept | Kept inside `content`, `assertion` and `evidence`. Withheld elsewhere | Not copied |
 | Relationships | Whole, with who asserted each and when | Only to entries in the same response, by `ref` | Not recorded for a read |
-| Directives | Held separately | Whole, with the result | Their identifiers, in `data.directives` |
+| Directives | Held separately, whole | `action`, `effect`, `text` and `categories`, with the result ([6.4](specification.md#64-directives)) | Their identifiers, in `data.directives` |
 
 One stored entry carries a member called `standing`, added by the client that wrote it and claiming the highest assurance. The provider keeps it, as it keeps any member it does not define ([A.3](specification.md#a3-extension-points)), and gives it no effect: the `standing` it discloses is worked out from its own record. A Management Client that shows a person such members should keep them apart from what the provider established.
 
