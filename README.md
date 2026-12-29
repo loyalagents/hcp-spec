@@ -102,7 +102,7 @@ This inventory describes the Draft 4 working schemas. Draft 3's frozen schema se
 
 For stored audit records, including the Context Subject's full log, validate against `audit-event.json#/$defs/storedEvent`. The root schema also accepts authorized delegate summary views; acceptance by that union does not establish that a value is a complete stored event.
 
-The schema checker validates the published schemas and selected examples enumerated in `tools/check_schemas.py`. Selected concrete examples are validated in full; selected templates with `{placeholders}` are compared member by member. Coverage is not exhaustive: some HTTP examples and behavioral requirements are outside these checks. Passing them does not establish implementation conformance.
+The schema checker validates the published schemas and selected examples enumerated in `tools/check_schemas.py`. Every JSON example it recognizes must parse. Selected concrete examples are validated in full; selected templates with `{placeholders}` are compared member by member. Coverage is not exhaustive: some HTTP examples and behavioral requirements are outside these checks. Passing them does not establish implementation conformance.
 
 ## Building and checking
 

@@ -583,16 +583,16 @@ Every field that identifies a party, or records how a party was identified, is l
 | `client.processors` | Grant | Client registration | Yes, in its own grant | 3.12, 6 |
 | `requestingParty` | Grant | Authorization Service, at approval | Yes, in its own grant | 6 |
 | `assertedBy.id` | Entry | Submitting HCP Client | No | 4 |
-| `assertedBy.assurance` | Entry | HCP Provider | Yes | 4 |
+| `assertedBy.assurance` | Entry | HCP Provider | Yes, as `standing.assurance` ([7.4](#74-disclosures-to-context-clients)) | 4 |
 | `assertedBy.via` | Entry | HCP Provider | No | 3.7, 4 |
 | `basis.parent` | Delegation | Authorization Service | No | 17.10 |
-| `assertedAt` | Entry | Submitting HCP Client | Yes | 4 |
-| `source` | Entry | Submitting HCP Client | No | 4 |
-| `submittedByClient` | Entry | HCP Provider | No | 4 |
+| `assertedAt` | Entry | Submitting HCP Client | Only with `provenance` ([7.4.1](#741-provenance-on-request)) | 4 |
+| `source` | Entry | Submitting HCP Client | No; its kind only, with `provenance` ([7.4.1](#741-provenance-on-request)) | 4 |
+| `submittedByClient` | Entry | HCP Provider | No; the client's and its operator's names only, with `provenance` ([7.4.1](#741-provenance-on-request)) | 4 |
 | `authorizedUnder` | Entry | HCP Provider | No | 4 |
-| `recordedByProvider` | Entry | HCP Provider | Yes | 4 |
-| `recordedAt` | Entry | HCP Provider | Yes | 4 |
-| `confirmations[].disposition`, `confirmedAt` | Entry | HCP Provider | Yes | 4 |
+| `recordedByProvider` | Entry | HCP Provider | No | 4 |
+| `recordedAt` | Entry | HCP Provider | Only with `provenance` ([7.4.1](#741-provenance-on-request)) | 4 |
+| `confirmations[].disposition`, `confirmedAt` | Entry | HCP Provider | No; `standing.confirmed` says whether the version is confirmed ([7.4](#74-disclosures-to-context-clients)) | 4 |
 | `confirmations[].confirmedBy` | Entry | HCP Provider | No | 4 |
 | `relationships[].assertedBy` | Entry | HCP Provider, from the asserting HCP Client or Memory Manager | No | 4 |
 | `conversion.convertedBy` | Entry | HCP Provider | No | 4 |
@@ -1632,7 +1632,7 @@ The document has this form:
 | `versions` | Superseded versions, each in the form of 4.2. Present only where requested. |
 | `rules` | The Context Subject's standing rules ([6.3](#63-standing-rules)) |
 | `directives` | The Context Subject's directives ([6.4](#64-directives)) |
-| `delegations` | The delegations made for the Context Subject, ended ones included, as a record ([17.2](#172-delegations)). An import does not establish them: a delegation is established by an Authorization Service. |
+| `delegations` | The delegations made for the Context Subject, ended ones included, as a record ([17.2](#172-delegations)). A delegate's export carries only those the delegate can list ([9.4.13](#9413-delegations)). An import does not establish them: a delegation is established by an Authorization Service. |
 | `audit` | The authorized audit view: stored-event or delegated-summary forms under 8.2 and 17.7. Present only where requested. |
 
 **Default content.** The current version of every entry across all categories that has not been hard-deleted. This includes entries whose `record.status` is `active`, `deprecated`, `conflicted`, `expired`, `revoked`, `suspended`, or `deleted`. Every entry carries its status. The export also carries the Context Subject's standing rules ([6.3](#63-standing-rules)).
@@ -2367,7 +2367,7 @@ Where the requester is a Context Client, a response MUST carry each entry as a *
 | `version`, `content`, `assertion` | As stored, for the version disclosed ([4.2](#42-entry)), including `basis` ([4.2.5](#425-basis)), but never the retired assertion-purpose field |
 | `evidence` | As stored, including each item's `verification` ([4.2.2](#422-evidence)), except that a credential may be disclosed in derived form. An item carrying a derived credential adds `revealed`, the JSON Pointers into the stored credential of the claims it reveals ([14.9](#149-selective-disclosure)). |
 | `classification` | The categories the requesting grant covers, the dimension, and the computed effective `permittedPurposes` for this disclosed version under 4.2.6, where limited. Absence means unrestricted by purpose policy; an empty effective set permits no content disclosure. The entry's other categories are withheld: they would tell the client what else the entry concerns. |
-| `standing` | `assurance` is `record.provenance.assertedBy.assurance`; `confirmed` is true where the most recent confirmation record on the version disclosed is `confirmed` ([3.8](#38-confirmation)) Where it rests on a credential the Context Subject's trust domain verified, the evidence item's `verification.by` says so ([4.8](#48-encrypted-storage)). |
+| `standing` | `assurance` is `record.provenance.assertedBy.assurance`; `confirmed` is true where the most recent confirmation record on the version disclosed is `confirmed` ([3.8](#38-confirmation)). Where it rests on a credential the Context Subject's trust domain verified, the evidence item's `verification.by` says so ([4.8](#48-encrypted-storage)). |
 | `useUntil` | The time after which the client may no longer use the copy ([7.6](#76-use-until)) |
 | `onwardSharing` | True where the detail of the requesting grant that reaches the entry carries `onwardSharing` ([6.1.5](#615-grant-representation)), and every category of the entry, including those withheld, has a default sensitivity of Low ([4.5](#45-category-vocabulary)). Omitted otherwise. It is how the client knows what it may share under 3.12; it reveals of the withheld categories only that none is above Low. |
 | `relationships` | Only relationships whose target is disclosed in the same response, with the target named by its `ref` ([4.2.3](#423-relationships)) |
@@ -2685,7 +2685,7 @@ The base URL is implementation-defined. An implementation exposing the HTTP Bind
 | Remove standing rule ([6.3](#63-standing-rules)) | Governance | DELETE | `/v2/rules/{ruleId}` |
 | List or set directives ([6.4](#64-directives)) | Governance | GET, POST | `/v2/directives` |
 | Remove directive ([6.4](#64-directives)) | Governance | DELETE | `/v2/directives/{directiveId}` |
-| Relinquish or end delegation ([17.6](#176-ending-a-delegation)) | Governance | DELETE | `/v2/delegations/{delegationId}`, with a delegate's Management Client token, or the Context Subject's for an appointed delegation |
+| Relinquish or end delegation ([17.6](#176-ending-a-delegation)) | Governance | DELETE | `/v2/delegations/{delegationId}`, with the Management Client token of a party that may end the delegation ([9.4.13](#9413-delegations)) |
 
 Where the discovery document has a member for an endpoint ([19.3](#193-members)), its value locates the endpoint. Any other endpoint is at the path above, relative to the provider's base URL, `provider`.
 
@@ -3171,8 +3171,14 @@ The import itself repeats the request with `dryRun` false and `"subjects": ["did
 
 An implementation conforming to the Delegated Authorization Profile ([17](#17-delegated-authorization-profile)) exposes:
 
-- `GET /v2/delegations`. Response (200): a `delegations` array of delegation objects ([17.2](#172-delegations)), with ended ones where `status=ended` is asked. A Management Client acting for the Context Subject receives every delegation for them; one acting for a delegate receives only the delegations naming that delegate.
-- `DELETE /v2/delegations/{delegationId}`, by a Management Client acting for the delegate it names: relinquishes the delegation ([17.6](#176-ending-a-delegation)). Where the delegation's basis is `appointed`, a Management Client acting for the Context Subject may also call it, which ends the delegation with reason `ended-by-subject`. Response (204). Ending a delegation that has already ended also responds 204, and appends no second `delegation.ended` event. Any other caller receives not authorized.
+- `GET /v2/delegations`. Response (200): a `delegations` array of delegation objects ([17.2](#172-delegations)). Without `status`, it holds only delegations that have not ended. With `status=ended`, it holds ended ones as well; no other value is defined. A Management Client acting for the Context Subject receives every delegation for them; one acting for a delegate receives the delegations naming that delegate, and the sub-delegations that delegate appointed ([17.10](#1710-sub-delegation)).
+- `DELETE /v2/delegations/{delegationId}` ends the delegation ([17.6](#176-ending-a-delegation)), and records the reason that fits the caller, as the table below shows. Response (204). Ending a delegation that has already ended also responds 204, and appends no second `delegation.ended` event. Any other caller receives not authorized.
+
+| Management Client acting for | May end | Reason recorded |
+|---|---|---|
+| The delegate the delegation names | That delegation | `relinquished` |
+| The Context Subject | A delegation whose basis is `appointed`, and a sub-delegation whose parent's basis is `appointed` ([17.5](#175-the-context-subjects-override), [17.10](#1710-sub-delegation)) | `ended-by-subject` |
+| The delegate who appointed a sub-delegate | That sub-delegation ([17.10](#1710-sub-delegation)) | `ended-by-delegate` |
 
 A delegation is established by the Authorization Service, not through this binding ([17.2](#172-delegations)).
 
@@ -4421,7 +4427,7 @@ A delegation records one person's authority to act as Authorizing Principal for 
 
 - The Authorization Service establishes a delegation and records `basis`. The HCP Provider MUST NOT take `basis`, `scope`, `term` or `mayDelegate` from a request by an HCP Client. It appends a `delegation.established` event when it records a delegation ([8.1](#81-required-log-events)).
 - `relationship` on a delegation is distinct from `subject.relationship` on an entry, which stays reserved and uninterpreted ([11.3](#113-relationship)).
-- The Context Subject and the delegate can each read the delegation, through a Management Client ([18.4](#184-person-facing-capabilities)). Neither may change it; a change is a new delegation.
+- The Context Subject and the delegate can each read the delegation, through a Management Client ([18.4](#184-person-facing-capabilities)). So can the delegate who appointed them, where it is a sub-delegation ([17.10](#1710-sub-delegation)). Neither may change it; a change is a new delegation.
 
 ## 17.3 Basis of Authority
 
@@ -4491,7 +4497,7 @@ A delegation ends:
 - at `term.endsAt` (reason `expiry`), or at the age of majority where `term.atMajority` is true (reason `majority`);
 - when the Authorization Service records that the basis has ended (reason `basis-ended`);
 - when the delegate relinquishes it, through a Management Client (reason `relinquished`); or
-- where its basis is `appointed`, when the Context Subject ends it, through a Management Client (reason `ended-by-subject`);
+- where its basis is `appointed`, or it is a sub-delegation whose parent's basis is `appointed`, when the Context Subject ends it, through a Management Client (reason `ended-by-subject`) ([17.5](#175-the-context-subjects-override), [17.10](#1710-sub-delegation));
 - for a sub-delegation, when the delegation it came from ends (reason `parent-ended`), or when the delegate who made it ends it (reason `ended-by-delegate`) ([17.10](#1710-sub-delegation)).
 
 When a delegation ends:
@@ -4612,7 +4618,7 @@ Each capability below MUST be available through at least one modality the implem
 - The Authorizing Principal is told when a new version of the category registry narrows onward sharing on a grant ([4.5](#45-category-vocabulary)).
 - Authorization interactions make temporary access the default outcome, and electing persistence requires a separate affirmative act ([6.1.4](#614-grant-distinction-temporary-vs-persistent)).
 - Where a bounded audit durability window is declared, it is disclosed wherever the audit log is presented ([8.4](#84-durability)).
-- Under the Delegated Authorization Profile: the Context Subject and each delegate can read the delegations that name them ([17.2](#172-delegations)); the Context Subject can revoke any grant made for them ([17.5](#175-the-context-subjects-override)); the person is shown the summary of a delegated period at the age of majority ([17.6](#176-ending-a-delegation)), and is told wherever their audit log is presented that a former delegate can read part of it ([17.7](#177-audit-access)).
+- Under the Delegated Authorization Profile: the Context Subject and each delegate can read the delegations that name them, and a delegate the sub-delegations they appointed ([17.2](#172-delegations)); the Context Subject can revoke any grant made for them ([17.5](#175-the-context-subjects-override)); the person is shown the summary of a delegated period at the age of majority ([17.6](#176-ending-a-delegation)), and is told wherever their audit log is presented that a former delegate can read part of it ([17.7](#177-audit-access)).
 
 An implementation exposing the HTTP Binding MAY provide these capabilities through a Management Client over that binding. An implementation whose only binding is MCP, permitted under the First-Party package, provides them through its own person-facing interface ([1.6](#16-context-plane-and-governance-plane)).
 
