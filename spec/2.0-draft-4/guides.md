@@ -76,7 +76,9 @@ Accommodations and accessibility needs may carry a different sensitivity from ma
 
 The learner tells a tutoring application how much time they have to study. The application, a Context Client, writes the statement. Because nothing establishes that the learner made it, the HCP Provider records assurance `unverified` ([3.7](specification.md#37-statements-attributed-to-the-context-subject)). The learner can confirm it later through a Management Client ([3.8](specification.md#38-confirmation)).
 
-**Request body: Context Client → HCP Provider (create, either binding)**
+The example shows the entry the HCP Provider then holds. It is not the request, which leaves out everything the provider assigns, such as the status, the version and most of the provenance ([5.2.3](specification.md#523-create)). Nor is it what another client receives, which is a disclosure ([7.4](specification.md#74-disclosures-to-context-clients)).
+
+**Example: the resulting entry, as the HCP Provider holds it**
 
     {
       "@context": ["https://hcp.example/contexts/v2"],

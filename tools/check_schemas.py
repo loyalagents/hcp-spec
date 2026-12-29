@@ -58,42 +58,48 @@ if os.path.exists(os.path.join(SRC, 'intro.md')):   # Draft 3 Group 8: examples 
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import restructure
     _OLD = restructure.old_layout(SRC)
+MALFORMED = []   # (file, section, form, parse error, first line): recognized JSON examples that do not parse (#15)
+def parse(f, sec, form, text):
+    """the parsed example in a list, or an empty list once the error is recorded"""
+    try: return [json.loads(text)]
+    except ValueError as err:
+        MALFORMED.append((f, sec, form, str(err), text.strip().split('\n')[0][:60])); return []
+def scan(f, lines):
+    sec = '?'; i = 0
+    while i < len(lines):
+        m = re.match(r'^#+ (\d[\d.]*)', lines[i])
+        if m: sec = m.group(1)
+        if re.match(r'^    (HTTP/1\.1 \d{3}|(GET|POST|PUT|DELETE|PATCH) /\S* HTTP/1\.1)', lines[i]):
+            # an HTTP message (Group 8c, RS9): the JSON body follows the first blank line
+            b = []
+            while i < len(lines) and (lines[i].startswith('    ') or not lines[i].strip()) and not (b and re.match(r'^    (HTTP/1\.1 \d{3}|(GET|POST|PUT|DELETE|PATCH) /)', lines[i])):
+                b.append(lines[i][4:] if lines[i].startswith('    ') else ''); i += 1
+            body = '\n'.join(b).split('\n\n', 1)
+            if len(body) == 2 and body[1].strip().startswith('{'):
+                for j in parse(f, sec, 'HTTP body', body[1].strip()): yield f, sec, j
+            continue
+        if lines[i].startswith(('    {', '    "')) and not (i and lines[i - 1].startswith('    ')):
+            member = lines[i].startswith('    "'); b = []
+            while i < len(lines) and (lines[i].startswith('    ') or not lines[i].strip()):
+                b.append(lines[i][4:]); i += 1
+            t = '\n'.join(b).strip()
+            if member:
+                for j in parse(f, sec, 'member fragment', '{' + t.rstrip(',') + '}'): yield f, sec + 'f', j
+            else:
+                for j in parse(f, sec, 'object', t): yield f, sec, j
+            continue
+        i += 1
 def blocks():
     for n in range(1, 28):
         f = f's{n}.md'
-        lines = (_OLD[f] if _OLD else open(os.path.join(SRC, f)).read()).split('\n'); sec = '?'; i = 0
-        while i < len(lines):
-            m = re.match(r'^#+ (\d[\d.]*)', lines[i])
-            if m: sec = m.group(1)
-            if re.match(r'^    (HTTP/1\.1 \d{3}|(GET|POST|PUT|DELETE|PATCH) /\S* HTTP/1\.1)', lines[i]):
-                # an HTTP message (Group 8c, RS9): the JSON body follows the first blank line
-                b = []
-                while i < len(lines) and (lines[i].startswith('    ') or not lines[i].strip()) and not (b and re.match(r'^    (HTTP/1\.1 \d{3}|(GET|POST|PUT|DELETE|PATCH) /)', lines[i])):
-                    b.append(lines[i][4:] if lines[i].startswith('    ') else ''); i += 1
-                body = '\n'.join(b).split('\n\n', 1)
-                if len(body) == 2 and body[1].strip().startswith('{'):
-                    try: yield f, sec, json.loads(body[1].strip())
-                    except ValueError: pass
-                continue
-            if lines[i].startswith('    {') and not lines[i - 1].startswith('    '):
-                b = []
-                while i < len(lines) and (lines[i].startswith('    ') or not lines[i].strip()):
-                    b.append(lines[i][4:]); i += 1
-                t = '\n'.join(b).strip()
-                try: yield f, sec, json.loads(t)
-                except ValueError: pass
-                continue
-            if lines[i].startswith('    "') and not lines[i - 1].startswith('    '):
-                b = []
-                while i < len(lines) and (lines[i].startswith('    ') or not lines[i].strip()):
-                    b.append(lines[i][4:]); i += 1
-                try: yield f, sec + 'f', json.loads('{' + '\n'.join(b).strip().rstrip(',') + '}')
-                except ValueError: pass
-                continue
-            i += 1
+        yield from scan(f, (_OLD[f] if _OLD else open(os.path.join(SRC, f)).read()).split('\n'))
 EX = {}
 for f, sec, j in blocks():
     EX.setdefault(sec, []).append(j)
+if MALFORMED:   # stop here, with where and why: the checks below look examples up, and would fail on a missing one
+    for f, s, form, err, first in MALFORMED:
+        print(f"FAIL {f} (section {s} in the checker's numbering), {form} does not parse: {err}; it starts {first!r} (#15)")
+    print(f'{len(MALFORMED)} FAIL'); sys.exit(1)
 
 PH = re.compile(r'\{[^{}]*\}|\.\.\.')
 def is_template(x):
@@ -1015,6 +1021,43 @@ if D4:
     d = copy.deepcopy(discovery_ok); d['provider_operator']['governance'] = [envelope, attestation | {'credentialSubject': {**attestation['credentialSubject'], 'role': 'provider-operator'}}]
     ok = validator('discovery').is_valid(d); d['provider_operator']['governance'] = [without(envelope, 'id')]
     check(ok and not validator('discovery').is_valid(d), 'discovery may publish a governance attestation in either form (#17)')
+
+# Every recognized JSON example parses, whether or not a check above uses it (#15).
+check(not MALFORMED, 'every recognized JSON example parses (#15)')
+for form, good, bad in (('HTTP body', '    POST /v2/x HTTP/1.1\n\n    { "a": 1 }', '    POST /v2/x HTTP/1.1\n\n    { "a" 1 }'),
+                        ('object', '    { "a": 1 }', '    { "a" 1 }'), ('member fragment', '    "a": { "b": 1 }', '    "a": { "b" 1 }')):
+    kept = len(MALFORMED)
+    ok = len(list(scan('test', ['## 9.9 Test', ''] + good.split('\n')))) == 1 and len(MALFORMED) == kept
+    list(scan('test', ['## 9.9 Test', ''] + bad.split('\n')))
+    check(ok and [x[2] for x in MALFORMED[kept:]] == [form], f'a malformed {form} is reported, and a well-formed one is not (#15)')
+    del MALFORMED[kept:]
+
+# Draft 4 (#4): the framing of every HTTP response shown in 9 (9.3, 9.7).
+if D4:
+    def framing(text):
+        """what is wrong with each response shown: its version header, and its media type where it has a body"""
+        wrong = []
+        for m in re.finditer(r'^    HTTP/1\.1 (\d{3})[^\n]*\n((?:    [^\n]+\n)*)(\n    \{)?', text, re.M):
+            status, headers, body = int(m[1]), m[2], bool(m[3]); line = text.count('\n', 0, m.start()) + 1
+            kind = re.search(r'^    Content-Type: (\S+)', headers, re.M); kind = kind and kind[1]
+            if 'HCP-Version: 2.0-draft-4' not in headers: wrong.append(f'line {line}: no HCP-Version')
+            expected = ('application/ld+json' if status < 300 else 'application/problem+json') if body else None
+            if kind != expected: wrong.append(f'line {line}: {status} has {kind}, expected {expected}')
+        return wrong
+    s9 = open(os.path.join(SRC, 's9.md'), encoding='utf-8').read().split('## 9.9 ', 1)[0]
+    check(not framing(s9), 'every response shown in 9 has the right version header and media type (#4)' + ''.join('\n       s9.md ' + w for w in framing(s9)))
+    ok200 = '    HTTP/1.1 200 OK\n    HCP-Version: 2.0-draft-4\n    Content-Type: application/ld+json\n\n    { }\n'
+    ok204 = '    HTTP/1.1 204 No Content\n    HCP-Version: 2.0-draft-4\n\n'
+    check(not framing(ok200) and not framing(ok204) and framing(ok200.replace('ld+json', 'json'))
+          and framing(ok200.replace('    HCP-Version: 2.0-draft-4\n', '')) and framing(ok204.replace('    HCP-Version: 2.0-draft-4\n', '')),
+          'a success with the wrong media type, or any response without its version header, is reported (#4)')
+
+# Draft 4 (#6): the provenance a client can receive is what 7.4.1 lists, and 3.10 agrees.
+if D4:
+    row = dict(re.findall(r'^\| `([^`|]+)`[^|]*\| Entry \|[^|]*\| ([^|]+?) \|', open(os.path.join(SRC, 's3.md'), encoding='utf-8').read(), re.M))
+    check(all('`provenance`' in row[k] for k in ('assertedAt', 'recordedAt', 'source', 'submittedByClient')) and row['recordedByProvider'] == 'No'
+          and '`standing.assurance`' in row['assertedBy.assurance'] and '`standing.confirmed`' in row['confirmations[].disposition'],
+          '3.10 says what a client receives of provenance as 7.4 and 7.4.1 do (#6)')
 
 print('\nFindings (template comparisons):' if findings else '\nNo template findings.')
 for f in findings: print('  - ' + f)
