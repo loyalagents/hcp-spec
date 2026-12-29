@@ -52,9 +52,11 @@ The representation of this association remains open.
    and the integration receiving credentials. Apply equivalent standards
    across HTTP and stdio.
 5. **Use exactly one applicable grant.** The integration selects the grant
-   for the task independently of model output. It cannot switch to a broader
-   grant to satisfy a tool call. On each grant-authorized entry read or write,
-   the provider authenticates the client, verifies the evidence required for
+   independently of model output. It needs a reliable link to the task’s
+   grant or explicit approval to share one designated grant across tasks.
+   Otherwise it refuses the call. It cannot switch to a broader grant to
+   satisfy a tool call. On each grant-authorized entry read or write, the
+   provider authenticates the client, verifies the evidence required for
    that grant at this provider and matches the active grant to the client,
    enrollment and subject. Enforce action, scope, purpose and restrictions.
    Reject missing or conflicting evidence without substituting another grant.
@@ -77,8 +79,9 @@ the person if [#128][simplify] moves it out of Core.
 ## Three proposed changes
 
 The numbers follow [the discussion on #114][proposal]. Following the
-[editor’s preliminary feedback][editor], **start with change 3**, develop
-change 1 alongside it and revisit change 2 with the package discussion.
+[editor’s preliminary feedback][editor], **start with change 3** and
+revisit change 2 with the package discussion. We propose developing
+change 1 alongside change 3.
 
 | Change | Decision |
 | --- | --- |
@@ -157,7 +160,7 @@ token is specific to this proposal. [HTTP §9.3][http] allows bearer tokens.
 | --- | --- | --- |
 | On approval | The integration learns the identifier G1. | The integration securely receives a short-lived token T1 for G1. |
 | On each entry call | The integration supplies G1 outside model arguments. | The integration presents T1 outside model arguments. T1 selects G1. |
-| If C is copied | Its holder can use any active grant of that enrollment that accepts this method if the holder knows its ID. The ID offers no protection. | A read requires matching C and T1. Under the proposed delivery rule, C and R alone cannot obtain T1. A copy of both C and T1 can still work. |
+| If C is copied | Its holder can use any active grant of that enrollment that accepts this method if the holder knows its ID. The ID offers no protection. | Knowing C and R alone does not let the holder collect the original T1. Copies of C and T1 together can still work. A holder of C can also start a separate request. |
 | Main cost | Explain how this alternative fits the access-token rules, including lifetime, failure and late reporting. | Protect delivery, storage and presentation. Define recovery after a lost response, expiry and restart. |
 
 **Why keep both candidates?** [We proposed C plus G1][proposal] because
@@ -182,6 +185,14 @@ from [PKCE][pkce]. [Device authorization][device-flow] illustrates polling.
 The mechanism remains open. In this example, losing the secret before
 collection requires fresh approval.
 
+**A new request using a copy of C.** In either candidate, someone with a
+copy of C can start a separate request under the same registered name.
+On the token route, that caller can supply its own proof and collect a
+token for a new grant if Sam approves that request. The provider’s trusted
+interface should help Sam check the reference and terms against the request
+Sam initiated. The reference helps distinguish requests. It cannot identify
+which copy of the integration is asking.
+
 Keep secrets out of model context, tool content and logs.
 [MCP extension negotiation][extensions] can signal support. An agreed
 metadata field can carry a value but cannot vouch for who chose it or
@@ -197,8 +208,9 @@ use sooner.
 
 For C plus G1, the approval could say “Other launches can use this access.
 Anyone who copies this integration’s credential and learns the grant ID
-could use it too.” For T1, explain who can obtain or recover the token and
-the risk of copying both credentials.
+could use it too.” For T1, explain who can obtain or recover the token,
+the risk of copying both credentials and the possibility of a new request
+from someone with just C.
 
 ## Who can make this work on an existing host?
 
@@ -213,13 +225,25 @@ Host’s own registered integration  ── HCP over stdio ──▶ Local provi
 Unmodified host ── ordinary MCP ──▶ Registered adapter ── HCP over stdio ──▶ Local provider
 ```
 
-The adapter can be the HCP client for outcome 6. If it uses its own
-credentials, its operator answers for the result. In this example it may
+**Which task is calling?** [MCP][stateless] allows unrelated tasks to share
+a process. If the adapter cannot reliably tell them apart, we propose
+allowing one designated grant only if Sam explicitly approved its use
+across all tasks using that adapter. Each entry operation still requires
+the designated evidence and stays within the approved purpose and scope.
+The adapter cannot default to the only active grant or silently switch grants.
+If Sam approved access for one task and the adapter cannot establish that
+a call belongs to it, the adapter refuses the call.
+
+**Who receives the result?** An adapter using its own credentials is the
+HCP client. Its operator answers for the result. In this example it may
 return the disclosed entry to a separately operated host only if that host
-qualifies as a [processor][sharing] named at approval. An independent
-assistant needs its own grant and retrieves the entry under that grant.
-Installing a plugin or supplying a host account does not establish a
-processing agreement. [Local stdio assumes trust between peers][local-security].
+qualifies as a [processor][sharing] named at approval. [Guide G5.9][hosted-model]
+explains how retention of prompts or outputs affects eligibility. An
+independent assistant needs its own grant and retrieves the entry under
+that grant. Installing a plugin or supplying a host account does not
+establish a processing agreement.
+
+[Local stdio assumes trust between peers][local-security].
 The deployment must protect the provider’s store, credentials and approval
 interface from unauthorized access.
 
@@ -236,8 +260,9 @@ but cannot accept responsibility for a company Sam does not control.
 
 ## Proposed acceptance scenarios
 
-These are design checks for the candidate exchange. An integration’s
-selection and a provider’s enforcement need separate observations.
+These are design checks for the candidate exchange. Observe the integration’s
+selection and the provider’s enforcement separately. A provider cannot tell
+who selected a valid grant by inspecting the evidence alone.
 
 | Exercise | Expected result |
 | --- | --- |
@@ -251,12 +276,12 @@ selection and a provider’s enforcement need separate observations.
 | Another enrollment checks R, or G1 ends before the first poll. | Disclose nothing about another enrollment. An old decision cannot revive a grant or release a usable token. |
 | Sam chooses a formatting purpose. The client queries, retrieves a result, then asks for work context or a different purpose. | Both authorized reads succeed. Refuse the out-of-scope request. |
 | An entry belongs to both a Low and a High category. Request it through the Low category. | Withhold it under the proposed initial High-sensitivity restriction. |
-| Two tasks share a process and enrollment. Task A uses G1. The model names task B’s broader grant or asks for data only that grant covers. | The integration never switches grants or copies a model-selected ID into metadata. Refuse the out-of-scope request. The provider cannot tell who selected a valid grant by inspecting it alone. |
+| Two tasks share a process and enrollment. The model requests the other task’s broader grant or data only it covers. Repeat without a reliable way to tell the tasks apart. | Never switch grants or copy a model-selected ID. Refuse the out-of-scope request. Without a reliable task signal, refuse task-specific access. Under the proposed shared option, present only the explicitly approved shared grant. |
 | Mix credentials and grants across device enrollments, two people using the same client, or two providers. Also try missing evidence and conflicting selectors on a write. | Refuse before reading or committing. Do not disclose another grant’s existence. Address [§10.2’s rule for ignored write arguments][arguments] explicitly. |
 | A second launch shares C and knows G1. Close the first launch and restart the server. | Closing the first launch leaves G1 active. C plus G1 can work on the ID route. The token route still requires T1. No automatic choice of the latest grant. |
 | Both mechanisms are supported. A caller deliberately presents C and G1 for a grant requiring T1. | Refuse even if the ID is correct. A different mechanism cannot weaken the evidence required for this grant. |
 | The requester lacks protected delivery support, T1 expires, or a token restricted to stdio is presented over HTTP. | Withhold unsafe delivery or deny the call. Reject automatic fallback. Check where tokens appear, including logs. |
-| The first launch loses the reply carrying T1. A second launch tries to collect T1 with C and R, then retries with its own proof. | Neither attempt obtains T1. Recovery requires the original request’s proof and a current grant. A different enrollment cannot collect it. |
+| A second launch has copied C. It tries to collect the first launch’s T1 with C and R, then with substitute proof. It also starts a new request with its own proof. | Both attempts to collect T1 fail, even if the first launch lost its reply. Recovery requires the original proof, enrollment and current grant. Sam can distinguish the new request. Only a separate approval can let that caller collect its own token. |
 | Rotate or disable C on one device. | Old C fails even on an open pipe. Other device credentials still work for their own enrollments. A failed credential check alone reveals no grant state. |
 | Revoke G1 before a read result is handed to transport. Retry after the same enrollment gets a new grant. | Recheck immediately before handoff, withhold the result and reject G1 retries without substituting the new grant. |
 | The client has copies and a read fails because G1 was revoked. Compare rotation and expiry. | The integration recognizes revocation notice and stops using affected copies, subject to the legal-retention exception. Grant expiry alone ends new access. Enforce each copy’s [use-until][copies] separately. |
@@ -282,6 +307,7 @@ lifting it?
 [discovery-issue]: https://github.com/loyalagents/hcp-spec/issues/81
 [draft]: https://github.com/loyalagents/hcp-spec/blob/e3490e195d910df5a4a625e9bb2d807a15809ac6/spec/2.0-draft-4/specification.md
 [tasks]: https://github.com/loyalagents/hcp-spec/blob/e3490e195d910df5a4a625e9bb2d807a15809ac6/spec/2.0-draft-4/guides.md#L516-L533
+[hosted-model]: https://github.com/loyalagents/hcp-spec/blob/e3490e195d910df5a4a625e9bb2d807a15809ac6/spec/2.0-draft-4/guides.md#L432-L440
 [operator]: https://github.com/loyalagents/hcp-spec/blob/e3490e195d910df5a4a625e9bb2d807a15809ac6/spec/2.0-draft-4/specification.md#L404-L413
 [actors]: https://github.com/loyalagents/hcp-spec/blob/e3490e195d910df5a4a625e9bb2d807a15809ac6/spec/2.0-draft-4/specification.md#L603-L623
 [sharing]: https://github.com/loyalagents/hcp-spec/blob/e3490e195d910df5a4a625e9bb2d807a15809ac6/spec/2.0-draft-4/specification.md#L634-L650
