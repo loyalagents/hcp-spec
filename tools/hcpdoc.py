@@ -104,6 +104,14 @@ class Renderer:
     def runs(self, text, base=''):
         """Inline markup -> runs. base: extra rPr for every run (e.g. table size)."""
         out = []
+        label = re.match(r'([' + MARKS + r']*)\*\*((?:[^*`]|`[^`]+`)*`[^`]+`(?:[^*`]|`[^`]+`)*)\*\*', text)
+        if label:   # a bold label that contains code, perhaps after a change marker
+            self._emit(out, label[1], base)
+            bold = '<w:b w:val="1"/><w:bCs w:val="1"/>' + base
+            for part in re.split(r'(`[^`]+`)', label[2]):
+                if part.startswith('`'): self._emit(out, part[1:-1], CODE_RPR)
+                elif part: self._emit(out, dashes(part), bold)
+            return ''.join(out) + self.runs(text[label.end():], base)
         parts = re.split(r'(`[^`]+`)', text)
         for part in parts:
             if part.startswith('`') and part.endswith('`') and len(part) > 1:
@@ -363,6 +371,8 @@ def build(tpl, src_text, out, header, mode='clean', track=False, doc_title='Huma
             data = numbering.encode('utf-8')
         elif item.filename == 'word/header1.xml':
             data = hdr.encode('utf-8')
+        elif item.filename == 'word/footer1.xml':
+            data = data.decode('utf-8').replace('DRAFT \u2014 Not for distribution', 'DRAFT').encode('utf-8')
         elif item.filename == 'docProps/core.xml':
             s = data.decode('utf-8')
             s = re.sub(r'<dc:title>[^<]*</dc:title>', f'<dc:title>{esc(doc_title)}</dc:title>', s)

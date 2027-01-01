@@ -38,13 +38,16 @@ that needs agreement. The normative text governs when it differs from a schema.
 
 Use Python 3.10 or later and the dependencies in the [README](README.md#building-and-checking).
 
-- Edit current-draft prose in `spec/2.0-draft-4/source/`, then run `make pages`
-  and include the generated Markdown and any affected diagrams in the PR.
+- Edit prose in the `source/` directory of the draft in preparation, then run
+  `make pages` and include the generated Markdown and any affected diagrams in
+  the PR. Draft 5's directories do not exist yet; until they do, propose a
+  change to the text as an issue.
 - Change schema generation in `tools/make_schemas.py`, then run `make check`;
   include generated schemas rather than editing them by hand.
 - Check local links and `git diff --check`. When changing an older draft,
-  explicitly explain why; do not silently revise a historical release. Draft 3
-  is frozen as published (tag `2.0-draft-3`); corrections to it go into Draft 4.
+  explicitly explain why; do not silently revise a historical release. Drafts
+  3 and 4 are frozen as published (tags `2.0-draft-3` and `2.0-draft-4`);
+  corrections to them go into Draft 5.
 - Describe the checks actually performed and remaining gaps. Schema/example
   validation and generated-page consistency do not establish implementation
   conformance, security, or pilot readiness.
