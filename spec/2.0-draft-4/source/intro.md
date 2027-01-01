@@ -270,9 +270,15 @@ Two efforts closer to HCP's own scope, 1EdTech's Trusted Portable Learning Conte
 
 ## I12 Acknowledgments
 
+Δ CHANGED (v2-draft-4) --- Contributors to Draft 4.
+
 The structure of this draft, its actor model, and its actor invariants come from research by Lucas Novak (Stanford).
 
 Reviewers: Lucas Novak, Andy Lu Dai, and Zexue He (Stanford); Turn.io; Jacksón Smith, Taylor Kendal, and Jim Goodell (Learning Economy Foundation).
+
+Contributions to Draft 4 in the repository: commits from Lucas Novak and Andy Lu Dai (Stanford), Glenn Gore (Affinidi), and Tejaswi Naidu (RankSaga Ltd); issues, comments and reviews from them and from Brendan Miller (Harvard John A. Paulson School of Engineering and Applied Sciences), Sankarshan Mukhopadhyay (QBF Consulting LLP), Shu Yang (visiting scholar, Stanford), Santiago Cardona and Simon de Haan (Turn.io), Sandro Vespucci (Azeon), Andrés Leone Gámez, and the GitHub user sabamiki.
+
+Comments on Draft 3: Richard Whitt (GliaNet), whose points on the fiduciary layer led to governance attestations (6.5); Faolan (Enkara), from implementing it; Turn.io, whose conformance suite came with 27 review notes; and the Trust over IP Trust Tasks Working Group.
 
 Inputs to Draft 2 from the October 2026 Portable Memory workshop and its follow-up: Gustav Praekelt, Simon de Haan, and Santiago Cardona (Turn.io); Jared Josleyn (Sanofi), with Thomas Hardjono and Sandy Pentland (MIT Connection Science); Drummond Reed (OpenVTC); Richard Whitt (GliaNet); Michael Feldstein (1EdTech); Taylor Kendal (Learning Economy Foundation); and Philippe-Alexandre Gilbert, Nancy Otero Ornelas, and Xiaoxue Du (Gates Foundation).
 
